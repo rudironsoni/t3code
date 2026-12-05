@@ -13544,5 +13544,12 @@
   "305873990baf4738": "Agrupa los hilos de la barra lateral en carpetas de proyecto. Los hilos fijados quedan arriba, y Pospuestos y Resueltos quedan debajo de las carpetas.",
   "6601877529f4e924": "Filas de carpeta en dos líneas",
   "56b3ec0ed2a93d48": "Muestra los hilos de las carpetas en dos líneas: el título y, debajo, la rama, la pull request y el agente.",
-  "2a3a1fa965c0e9b5": "La barra lateral simple de Experimentos no tiene sección En curso."
+  "2a3a1fa965c0e9b5": "La barra lateral simple de Experimentos no tiene sección En curso.",
+  "ba74e391e0b107cb": "No se pudo capturar la pantalla",
+  "e64c93044ac166cc": "Inspeccionar elemento",
+  "5fbb0c4aa0187270": "Adjuntar captura de pantalla",
+  "b7c494a23aadbf6e": "Toca un elemento para inspeccionarlo.",
+  "1011bed18e781abc": "No se pudo inspeccionar este elemento.",
+  "cd663c777e47df47": ["Elemento seleccionado: ", ["element"]],
+  "948e55075dcb4c18": "Adjuntar elemento"
 }

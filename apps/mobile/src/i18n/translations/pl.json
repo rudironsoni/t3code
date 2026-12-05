@@ -14597,5 +14597,12 @@
   "305873990baf4738": "Grupuj wątki na pasku bocznym w foldery projektów. Przypięte wątki zostają na górze, a Uśpione i Dokończone pod folderami.",
   "6601877529f4e924": "Dwuwierszowe wiersze folderów",
   "56b3ec0ed2a93d48": "Pokazuj wątki w folderach w dwóch wierszach: tytuł, a pod nim gałąź, pull request i agent.",
-  "2a3a1fa965c0e9b5": "Nudny pasek boczny w Laboratorium nie ma sekcji Działające."
+  "2a3a1fa965c0e9b5": "Nudny pasek boczny w Laboratorium nie ma sekcji Działające.",
+  "ba74e391e0b107cb": "Nie można wykonać zrzutu ekranu",
+  "e64c93044ac166cc": "Zbadaj element",
+  "5fbb0c4aa0187270": "Dołącz zrzut ekranu",
+  "b7c494a23aadbf6e": "Dotknij elementu, aby go zbadać.",
+  "1011bed18e781abc": "Nie można zbadać tego elementu.",
+  "cd663c777e47df47": ["Wybrano ", ["element"]],
+  "948e55075dcb4c18": "Dołącz element"
 }

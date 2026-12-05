@@ -13589,5 +13589,12 @@
   "305873990baf4738": "Regroupe les fils de la barre latérale dans des dossiers de projet. Les fils épinglés restent en haut, les fils reportés et clos restent sous les dossiers.",
   "6601877529f4e924": "Lignes de dossier sur deux lignes",
   "56b3ec0ed2a93d48": "Affiche les fils des dossiers sur deux lignes : le titre, puis la branche, la pull request et l’agent.",
-  "2a3a1fa965c0e9b5": "La barre latérale classique des Labs n’a pas de section En cours."
+  "2a3a1fa965c0e9b5": "La barre latérale classique des Labs n’a pas de section En cours.",
+  "ba74e391e0b107cb": "Impossible de faire une capture d’écran",
+  "e64c93044ac166cc": "Inspecter un élément",
+  "5fbb0c4aa0187270": "Joindre la capture d’écran",
+  "b7c494a23aadbf6e": "Touchez un élément pour l’inspecter.",
+  "1011bed18e781abc": "Impossible d’inspecter cet élément.",
+  "cd663c777e47df47": ["Élément sélectionné : ", ["element"]],
+  "948e55075dcb4c18": "Joindre l’élément"
 }

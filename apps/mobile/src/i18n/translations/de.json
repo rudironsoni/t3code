@@ -13582,5 +13582,12 @@
   "305873990baf4738": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
   "6601877529f4e924": "Zweizeilige Ordnerzeilen",
   "56b3ec0ed2a93d48": "Ordner-Threads zweizeilig anzeigen: den Titel, darunter Branch, Pull Request und Agent.",
-  "2a3a1fa965c0e9b5": "Die schlichte Seitenleiste in Labs hat keinen Bereich „In Arbeit“."
+  "2a3a1fa965c0e9b5": "Die schlichte Seitenleiste in Labs hat keinen Bereich „In Arbeit“.",
+  "ba74e391e0b107cb": "Screenshot konnte nicht aufgenommen werden",
+  "e64c93044ac166cc": "Element untersuchen",
+  "5fbb0c4aa0187270": "Screenshot anhängen",
+  "b7c494a23aadbf6e": "Tippe auf ein Element, um es zu untersuchen.",
+  "1011bed18e781abc": "Dieses Element konnte nicht untersucht werden.",
+  "cd663c777e47df47": [["element"], " ausgewählt"],
+  "948e55075dcb4c18": "Element anhängen"
 }
