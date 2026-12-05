@@ -13413,5 +13413,8 @@
   "f1b7ad070a2ebfee": "Remove provider?",
   "f217ad036423f17a": "custom models",
   "f5baead87cba50be": "Browse ACP Registry",
-  "fa094f2c71792953": "Reset provider settings"
+  "fa094f2c71792953": "Reset provider settings",
+  "20da9b174a688145": "The file changed on the host. Copy your edits before reopening the file.",
+  "2c06435d55ed1192": "Edit file",
+  "f63fb71a692af97e": "File contents"
 }
