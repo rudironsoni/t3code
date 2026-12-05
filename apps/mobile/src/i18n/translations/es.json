@@ -13551,5 +13551,10 @@
   "b7c494a23aadbf6e": "Toca un elemento para inspeccionarlo.",
   "1011bed18e781abc": "No se pudo inspeccionar este elemento.",
   "cd663c777e47df47": ["Elemento seleccionado: ", ["element"]],
-  "948e55075dcb4c18": "Adjuntar elemento"
+  "948e55075dcb4c18": "Adjuntar elemento",
+  "0a64b8e3c2f85eed": "Coincidencia siguiente",
+  "2fd8f7b2b667030c": "Sin coincidencias",
+  "4764ea56fa675e1b": "Buscar en el hilo",
+  "af52301cc40d02ae": [["current"], " de ", ["total"]],
+  "de15a761c845d969": "Coincidencia anterior"
 }

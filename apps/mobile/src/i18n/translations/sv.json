@@ -13409,5 +13409,10 @@
   "b7c494a23aadbf6e": "Tryck på ett element för att inspektera det.",
   "1011bed18e781abc": "Det gick inte att inspektera det här elementet.",
   "cd663c777e47df47": ["Valt element: ", ["element"]],
-  "948e55075dcb4c18": "Bifoga element"
+  "948e55075dcb4c18": "Bifoga element",
+  "0a64b8e3c2f85eed": "Nästa träff",
+  "2fd8f7b2b667030c": "Inga träffar",
+  "4764ea56fa675e1b": "Sök i tråden",
+  "af52301cc40d02ae": [["current"], " av ", ["total"]],
+  "de15a761c845d969": "Föregående träff"
 }

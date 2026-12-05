@@ -13539,5 +13539,10 @@
   "b7c494a23aadbf6e": "Toque em um elemento para inspecioná-lo.",
   "1011bed18e781abc": "Não foi possível inspecionar este elemento.",
   "cd663c777e47df47": ["Elemento selecionado: ", ["element"]],
-  "948e55075dcb4c18": "Anexar elemento"
+  "948e55075dcb4c18": "Anexar elemento",
+  "0a64b8e3c2f85eed": "Próximo resultado",
+  "2fd8f7b2b667030c": "Nenhuma correspondência",
+  "4764ea56fa675e1b": "Localizar na thread",
+  "af52301cc40d02ae": [["current"], " de ", ["total"]],
+  "de15a761c845d969": "Resultado anterior"
 }

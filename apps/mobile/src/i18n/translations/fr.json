@@ -13596,5 +13596,10 @@
   "b7c494a23aadbf6e": "Touchez un élément pour l’inspecter.",
   "1011bed18e781abc": "Impossible d’inspecter cet élément.",
   "cd663c777e47df47": ["Élément sélectionné : ", ["element"]],
-  "948e55075dcb4c18": "Joindre l’élément"
+  "948e55075dcb4c18": "Joindre l’élément",
+  "0a64b8e3c2f85eed": "Résultat suivant",
+  "2fd8f7b2b667030c": "Aucun résultat",
+  "4764ea56fa675e1b": "Rechercher dans le fil",
+  "af52301cc40d02ae": [["current"], " sur ", ["total"]],
+  "de15a761c845d969": "Résultat précédent"
 }

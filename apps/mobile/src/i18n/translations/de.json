@@ -13589,5 +13589,10 @@
   "b7c494a23aadbf6e": "Tippe auf ein Element, um es zu untersuchen.",
   "1011bed18e781abc": "Dieses Element konnte nicht untersucht werden.",
   "cd663c777e47df47": [["element"], " ausgewählt"],
-  "948e55075dcb4c18": "Element anhängen"
+  "948e55075dcb4c18": "Element anhängen",
+  "0a64b8e3c2f85eed": "Nächster Treffer",
+  "2fd8f7b2b667030c": "Keine Treffer",
+  "4764ea56fa675e1b": "Im Thread suchen",
+  "af52301cc40d02ae": [["current"], " von ", ["total"]],
+  "de15a761c845d969": "Vorheriger Treffer"
 }

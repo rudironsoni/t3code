@@ -13336,5 +13336,10 @@
   "b7c494a23aadbf6e": "Tap an element to inspect it.",
   "1011bed18e781abc": "Could not inspect this element.",
   "cd663c777e47df47": ["Selected ", ["element"]],
-  "948e55075dcb4c18": "Attach element"
+  "948e55075dcb4c18": "Attach element",
+  "0a64b8e3c2f85eed": "Next match",
+  "2fd8f7b2b667030c": "No matches",
+  "4764ea56fa675e1b": "Find in thread",
+  "af52301cc40d02ae": [["current"], " of ", ["total"]],
+  "de15a761c845d969": "Previous match"
 }
