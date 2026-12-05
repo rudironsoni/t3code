@@ -13576,5 +13576,8 @@
         "other": ["Versucht, MCP-Server ", ["count"], "-mal zu prüfen"]
       }
     ]
-  ]
+  ],
+  "20da9b174a688145": "Die Datei wurde auf dem Host geändert. Kopiere deine Änderungen, bevor du die Datei erneut öffnest.",
+  "2c06435d55ed1192": "Datei bearbeiten",
+  "f63fb71a692af97e": "Dateiinhalt"
 }

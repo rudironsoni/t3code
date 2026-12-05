@@ -13323,5 +13323,8 @@
         "other": ["Tried to check MCP servers ", ["count"], " times"]
       }
     ]
-  ]
+  ],
+  "20da9b174a688145": "The file changed on the host. Copy your edits before reopening the file.",
+  "2c06435d55ed1192": "Edit file",
+  "f63fb71a692af97e": "File contents"
 }

@@ -13526,5 +13526,8 @@
         "other": ["Tentou verificar os servidores MCP ", ["count"], " vezes"]
       }
     ]
-  ]
+  ],
+  "20da9b174a688145": "O arquivo mudou na máquina host. Copie suas alterações antes de abrir o arquivo novamente.",
+  "2c06435d55ed1192": "Editar arquivo",
+  "f63fb71a692af97e": "Conteúdo do arquivo"
 }

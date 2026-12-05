@@ -13396,5 +13396,8 @@
         "other": ["Försökte kontrollera MCP-servrar ", ["count"], " gånger"]
       }
     ]
-  ]
+  ],
+  "20da9b174a688145": "Filen ändrades på värddatorn. Kopiera dina ändringar innan du öppnar filen igen.",
+  "2c06435d55ed1192": "Redigera fil",
+  "f63fb71a692af97e": "Filinnehåll"
 }
