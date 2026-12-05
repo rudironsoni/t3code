@@ -320,17 +320,6 @@
   "79be67c8885af022": "Återanslut",
   "d3525873a1d4f72a": "Ny flik",
   "25ac3bfd75b701a9": ["Ny enhet inloggad på ", ["environment"]],
-  "eafabd7f251f7a5b": [
-    "Ny enhet inloggad på ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " miljö"],
-        "other": [["count"], " miljöer"]
-      }
-    ]
-  ],
   "dc169b011b0738a6": [
     ["device"],
     " anslöt via ",
@@ -349,25 +338,6 @@
     " anslöt via ",
     ["product"],
     ". Om det inte var du, ta bort dem under Inställningar → Åtkomst i T3 Code på den datorn."
-  ],
-  "264a434905bff2fe": [
-    ["device"],
-    " anslöt via ",
-    ["product"],
-    ". Om det inte var du, ta bort den under Inställningar → Åtkomst i T3 Code på varje dator."
-  ],
-  "6d9f3fb9c7f97392": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " enhet"],
-        "other": [["count"], " enheter"]
-      }
-    ],
-    " anslöt via ",
-    ["product"],
-    ". Om det inte var du, ta bort dem under Inställningar → Åtkomst i T3 Code på varje dator."
   ],
   "1b724aa461039271": "Neka",
   "24cb27df6ff1c9fc": "Godkänn",
@@ -903,14 +873,14 @@
   "c64ab020a8d1c210": "Modell",
   "aaefb2f83f151149": "Standard",
   "0487e070e5500e83": "Äldre",
+  "7c8d8879807f87f4": "Visa färre",
+  "31339673e5f0d894": "Visa fler",
   "9102cb0042528fe0": "Körläge",
   "7ea4418c69b344ce": "Alternativ",
   "3affeaee1763fbcb": "Favoriter",
   "64f1aeaf473ec492": "Inga matchande modeller",
   "7aad45683a1c4096": "Inga favoritmodeller",
   "d6fc8b1c41dc890e": "Inga tillgängliga modeller",
-  "056a7d2d40da10d3": "Endast favoriter",
-  "3810eda57e4cf9bb": "Visa äldre modeller",
   "c5d0d5f1f2266b17": "Hitta en modell",
   "8c56b3d0091c0616": "aktuell",
   "7b40332712128cb9": "worktree",
@@ -1491,8 +1461,6 @@
   "aab252b6f21fd9e3": "Redigera",
   "a23adc330fb9a3a3": "Visa mindre",
   "c269e209043238c5": "Visa mer",
-  "7c8d8879807f87f4": "Visa färre",
-  "31339673e5f0d894": "Visa fler",
   "9ff8fea51677383d": "Kontrollerna är klara",
   "157fff4c984665e4": "Kontroller misslyckas",
   "e4069c27c3532b77": "Kontrollerna körs",
@@ -6054,6 +6022,66 @@
       }
     ]
   ],
+  "aef5df95b3f3c660": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Kontrollerade MCP-servrar ", ["count"], " gång"],
+        "other": ["Kontrollerade MCP-servrar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte kontrollera MCP-servrar ", ["count"], " gång"],
+        "other": ["Försökte kontrollera MCP-servrar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "e9b9f9db57cc859f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Konfigurerade ", ["count"], " MCP-server"],
+        "other": ["Konfigurerade ", ["count"], " MCP-servrar"]
+      }
+    ]
+  ],
+  "f80b4b6d124f8863": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte konfigurera ", ["count"], " MCP-server"],
+        "other": ["Försökte konfigurera ", ["count"], " MCP-servrar"]
+      }
+    ]
+  ],
+  "b4bd920198f2446f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tog bort ", ["count"], " MCP-server"],
+        "other": ["Tog bort ", ["count"], " MCP-servrar"]
+      }
+    ]
+  ],
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte ta bort ", ["count"], " MCP-server"],
+        "other": ["Försökte ta bort ", ["count"], " MCP-servrar"]
+      }
+    ]
+  ],
   "615176df27d7c853": [
     [
       "count",
@@ -7777,6 +7805,8 @@
   "775c4a4f12684201": "Behöver din input",
   "7648cd8201317d85": "Misslyckades",
   "cfc3f175863ddf0f": "Stoppad",
+  "7b4c5b2f6a7cacd3": "Tråden har ändrats. Välj ett meddelande för att spola tillbaka igen.",
+  "b4166372ce095fd6": "Tidsgränsen nåddes i väntan på att tråden skulle spolas tillbaka.",
   "914c456caa0095e0": ["Läser in plugins för ", ["provider"]],
   "51922e4821d3a5fd": ["Startar MCP-servrar för ", ["provider"]],
   "c357fbf49a743a2a": ["Läser in hooks för ", ["provider"]],
@@ -9592,6 +9622,48 @@
       }
     ]
   ],
+  "51963f5d0bd9ccdf": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Listade MCP-servrar",
+        "declined": "Avböjde att lista MCP-servrar",
+        "failed": "Kunde inte lista MCP-servrar",
+        "inProgress": "Listar MCP-servrar",
+        "other": "Listar MCP-servrar",
+        "stopped": "Slutade lista MCP-servrar"
+      }
+    ]
+  ],
+  "e6cda34a73899236": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Konfigurerade en MCP-server",
+        "declined": "Avböjde att konfigurera en MCP-server",
+        "failed": "Kunde inte konfigurera en MCP-server",
+        "inProgress": "Konfigurerar en MCP-server",
+        "other": "Konfigurerar en MCP-server",
+        "stopped": "Slutade konfigurera en MCP-server"
+      }
+    ]
+  ],
+  "5ab61492f25b40ff": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Tog bort en MCP-server",
+        "declined": "Avböjde att ta bort en MCP-server",
+        "failed": "Kunde inte ta bort en MCP-server",
+        "inProgress": "Tar bort en MCP-server",
+        "other": "Tar bort en MCP-server",
+        "stopped": "Slutade ta bort en MCP-server"
+      }
+    ]
+  ],
   "18b653ce619754d2": [
     [
       "status",
@@ -10002,6 +10074,9 @@
   "4dd1e2dd1d52ded5": "Uppdatera miljöinställningar",
   "ed540e076c53684e": "Läs teman",
   "d2adc348f98c2ee6": "Välj tema",
+  "97c5edf5963a188d": "Lista MCP-servrar",
+  "eb9a5eca00ab1289": "Konfigurera en MCP-server",
+  "8c543c73a3b7c3f5": "Ta bort en MCP-server",
   "5d0073f8f89c6872": "Starta en projekttråd",
   "4409a4deca3eda41": "Lista projekt",
   "f9e808763f69d497": "Läs ett projekt",
@@ -10284,10 +10359,10 @@
   "06e3ce911dc8cc02": "Modellen är avstängd för det här projektet",
   "daa3a3fe99993cdb": "Slå på den igen från webben eller skrivbordet, eller välj en annan modell.",
   "95893f3af79e8bf9": ["Modellen för ", ["provider"], " är inte tillgänglig"],
-  "26192bf14d0bf04d": [
+  "4fdb2a526ade85cd": [
     "Konfigurera ",
     ["provider"],
-    " på webben eller skrivbordet, eller välj en annan modell."
+    " under Leverantörer i Inställningar eller välj en annan modell."
   ],
   "76dd7a460d949bda": "Servern returnerade ingen PDF. Kontrollera anslutningen och försök igen.",
   "aba2fe3ecdb4e1ed": [
@@ -10792,10 +10867,17 @@
   "950eea5fcee22343": "Läs in sidan igen",
   "1198db7616284396": "Maximera sidan",
   "f85063dff043ecce": ["Adress ", ["url"], ". Visa webbläsarens kontroller"],
+  "ba74e391e0b107cb": "Det gick inte att ta en skärmbild",
   "c2e9b932ea44799a": "Avsluta bild-i-bild",
   "ae2afe28c1d8d481": "Bild-i-bild",
+  "e64c93044ac166cc": "Inspektera element",
+  "5fbb0c4aa0187270": "Bifoga skärmbild",
   "ca6caf15eddf0fb3": "Uppladdningen nekades.",
   "1e1462aa94650d01": "Kunde inte spara nedladdningen",
+  "b7c494a23aadbf6e": "Tryck på ett element för att inspektera det.",
+  "1011bed18e781abc": "Det gick inte att inspektera det här elementet.",
+  "cd663c777e47df47": ["Valt element: ", ["element"]],
+  "948e55075dcb4c18": "Bifoga element",
   "e0dba26c06830eb7": "Välj filer",
   "2d953f6a28ba58e5": "Välj fil",
   "8b792eeab644546b": "Dialogsvar",
@@ -10859,6 +10941,36 @@
   "607d719bf7cd6933": ["Aktivera ", ["environment"]],
   "a35685d9ad9de747": "Läser in länkade molnmiljöer.",
   "91ca3ba7b2f9d6b6": "Inga ytterligare länkade molnmiljöer.",
+  "eafabd7f251f7a5b": [
+    "Ny enhet inloggad på ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " miljö"],
+        "other": [["count"], " miljöer"]
+      }
+    ]
+  ],
+  "264a434905bff2fe": [
+    ["device"],
+    " anslöt via ",
+    ["product"],
+    ". Om det inte var du, ta bort den under Inställningar → Åtkomst i T3 Code på varje dator."
+  ],
+  "6d9f3fb9c7f97392": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " enhet"],
+        "other": [["count"], " enheter"]
+      }
+    ],
+    " anslöt via ",
+    ["product"],
+    ". Om det inte var du, ta bort dem under Inställningar → Åtkomst i T3 Code på varje dator."
+  ],
   "30da3cd3e5597bc9": "Vad du kan prova",
   "561f8e3097bf9636": ["Fäll ihop detaljer för ", ["environment"]],
   "e3bd74271920fc48": ["Fäll ut detaljer för ", ["environment"]],
@@ -11004,6 +11116,13 @@
   "666bf5f70f91f9d2": "Bakåt 15 sekunder",
   "5971649eec406dd6": "Framåt 15 sekunder",
   "393214c42bc1b7a0": "Ljudet kunde inte spelas upp. Försök igen eller spara det för att öppna i en annan app.",
+  "f63fb71a692af97e": "Filinnehåll",
+  "1019f7f4e0084b01": "Kasta ändringarna?",
+  "93ba9bd4e6aea7c1": "Dina osparade ändringar går förlorade.",
+  "30276660969a337e": "Fortsätt redigera",
+  "a96c8598ac960564": "Kasta ändringar",
+  "20da9b174a688145": "Filen ändrades på värddatorn. Kopiera dina ändringar innan du öppnar filen igen.",
+  "844e7289a3f27db4": "Kunde inte spara filen",
   "21737fd15a710fa9": "Öppna fil",
   "e659068c7ee0070c": ["Läser in ", ["name"]],
   "d7d246c541306dd2": "Prova en annan sökning.",
@@ -11020,6 +11139,7 @@
   "e9ad5923798dfaa4": "Dölj filnavigatorn",
   "73d50a16866a58a6": "Visa filnavigatorn",
   "9888330e39630ded": "Öppnar filer...",
+  "2c06435d55ed1192": "Redigera fil",
   "db0ba6dfd35ed1db": "Klar med markering",
   "1215afca9f8fa0a9": "Öppna PDF",
   "19a9b9806761347e": "Uppdatera",
@@ -11034,7 +11154,6 @@
   "4999654db9f660b2": "Tillbaka till dokumentet",
   "5957c075ecbc3906": "Förhandsvisningen misslyckades",
   "8f9f08d81a3c0185": "Meddelandet har redan så många bilagor som det rymmer.",
-  "844e7289a3f27db4": "Kunde inte spara filen",
   "a92fc6af7fae6578": "Kunde inte lägga till filen i chatten",
   "d2415954f2e65c7a": ["Mappen ", ["path"]],
   "79e71935e7270c07": "Nedladdningsförlopp för ZIP",
@@ -11644,6 +11763,7 @@
   "2c5bf0d0534bc852": "Kunde inte läsa in diffen. Välj filen för att försöka igen.",
   "8787cd7cbc42d9c9": "Välj en diff",
   "96e7eff0afd7ffac": "Uppdatera aktuell diff",
+  "6a38f2d3be8b074b": ["Redigera kontot för ", ["account"]],
   "9c239cd8bbce4799": "Kontonamn",
   "58e26374ba52ebca": [["provider"], "-konfigurationsmapp"],
   "2ba0f280f63fb82d": ["Sök ", ["provider"], "-modeller"],
@@ -11677,6 +11797,56 @@
   "29ae57a173db626e": "Ingen nyare version är tillgänglig än.",
   "4e75e24839ff0af8": ["Ta bort ", ["name"], " från projektet"],
   "37e80263a4e725ab": "Ta bort",
+  "5d91deb6e6c5cb88": "Redo",
+  "15166c1be00d83be": "Otillgänglig",
+  "969c6dfdfacd5f51": "Behöver ses över",
+  "693ea2b78c273b2a": "Installerad",
+  "ddddc050f96d99f0": "Återställ leverantörens inställningar?",
+  "f1b7ad070a2ebfee": "Ta bort leverantören?",
+  "5aed4b52decb6bc4": "Detta kan stoppa trådar som använder leverantören. Historiken sparas.",
+  "b35f3e01cce70c76": "Återställ",
+  "df0b1926f0b24578": "Lägg till leverantör",
+  "414fa5c5df73621c": "Inga leverantörer konfigurerade.",
+  "e3bcbdf8ebce4b1f": "Konfigurera leverantör",
+  "a1dd2ca7b02c0f85": "ACP Registry",
+  "e2acb2fba965adf0": "Den här leverantören är inte längre tillgänglig.",
+  "f5baead87cba50be": "Bläddra i ACP-registret",
+  "49ad65368084a41a": "Agentleverantörer",
+  "a036c2568489f062": "Välj en annan leverantör",
+  "c2beebce85252a36": "Visningsnamn",
+  "c1700d02d01e7577": "Sök i ACP Registry",
+  "c62baa2578778179": "Inga agenter hittades.",
+  "4d08ef7e1e32caec": ["Installera ", ["provider"], "?"],
+  "4265e695f151ea5e": ["Detta hämtar och kör agenten på ", ["environment"], "."],
+  "00170ec99e166656": "Installera",
+  "0ebfdc9051cd91f8": "Använd befintligt CLI",
+  "3655b033c8a9821f": "Hanterad körmiljö",
+  "7612b822d2998dfd": "Konfigurationsläge",
+  "30a1ba2ff0c27d24": "Uppgifter sparade",
+  "bd70b4e4ab279652": "Konfiguration",
+  "d5042c871aa6729a": "Aktiverad",
+  "c83ff631bfff9488": "Dölj avancerade inställningar",
+  "91c2690e2324b11c": "Visa avancerade inställningar",
+  "11fa5f1c03bf5eca": "Ogiltig leverantörsinställning",
+  "be29610175cd8133": "Anpassade modeller",
+  "ad1802573ba5e116": "ID för anpassad modell",
+  "f0b98bfec9cb3338": "Modellnamn",
+  "16acdbf70471d4a5": "Ta bort anpassad modell",
+  "92ccd247163bf019": "Spara anpassad modell",
+  "e67fe0f46b00a2a3": "Lägg till modell",
+  "da82f21d1959a5dc": "Lägg till anpassad modell",
+  "fa094f2c71792953": "Återställ leverantörens inställningar",
+  "7471dec1deaa688e": "Ta bort leverantör",
+  "aa78a8ca0a26b798": "Installation",
+  "28b8d8e08db34237": "Automatisk installation är inte tillgänglig i den här miljön.",
+  "85c39a6b8c168241": "Avbryt installationen",
+  "de3c07c7c46e19f3": "Installera om leverantör",
+  "4b9c4c76be67e6fe": "Installera leverantör",
+  "0e6a9371d9d7ca3f": "Ta bort hanterad installation",
+  "0cecfefa048a21fc": "Ta bort den hanterade installationen?",
+  "a272c603e6cece3f": "Detta tar bort den körbara filen från miljön.",
+  "229961ee1c32a532": "Begränsade behörigheter",
+  "809fa4674096b00a": "Kunde inte slutföra konfigurationen",
   "fb3e47fd490abb12": "Rensa trådsökningen",
   "73c444d8a301d049": "Öppna ett formulär för schemalagd uppgift först.",
   "82d19e72f239570e": "Inga matchande trådar",
@@ -11748,7 +11918,6 @@
   "594e7e2af13a8e52": "Telefoner visar de fyra första aktiverade avsnitten; Android-surfplattors sidolist visar alla aktiverade avsnitt. Återstående avsnitt visas överst i Inställningar. Dolda avsnitt visas bara här. Inställningar ligger alltid sist. Sparas på den här enheten.",
   "e4ae57e5f7524e2b": "Välj länkarna i navigeringen. Inställningar visas alltid. Sparas på den här enheten.",
   "36c7621ada1896ee": "Navigeringsposter",
-  "d5042c871aa6729a": "Aktiverad",
   "6e25510bf3a902c4": ["Visa ", ["tab"]],
   "99d18c196f32dd0e": ["Dölj ", ["tab"]],
   "93e4cb5e21ff0d3c": ["Flytta upp ", ["tab"]],
@@ -11808,8 +11977,6 @@
   "f40cc9d7837350f8": "Döljer kontots e-postadress",
   "0adc7b8dee7ac46e": "Visar kontots e-postadress",
   "16bc6f6dc21e6167": "Välj en ansluten miljö.",
-  "229961ee1c32a532": "Begränsade behörigheter",
-  "7cc151a4ae532ee7": "Konfigurera en leverantör med inloggning i appen under Inställningar på webben eller skrivbordet.",
   "4072ed310308636f": [
     "Ange koden ",
     {
@@ -11819,6 +11986,7 @@
     " på inloggningssidan."
   ],
   "b10ae6065e6c2f3f": "Inte tillgängligt på den här plattformen",
+  "b43641ed4dc3539a": "Arbetsflöden",
   "2c4a1f91841daf05": "En tråd, samma konversation",
   "f6073c3a3b8a7b7a": "En tråd, ny session",
   "767c5d67fe1a1da5": [["label"], ", ", ["value"]],
@@ -11826,10 +11994,6 @@
   "88811154ed734369": "Inga miljöer matchar de här filtren. Ändra filtret ovan.",
   "a4a6198c6841fb28": "Sparar uppgiften",
   "2b79cc41a1d0bc6a": "Vänta tills uppgiften har sparats innan du lämnar.",
-  "1019f7f4e0084b01": "Kasta ändringarna?",
-  "93ba9bd4e6aea7c1": "Dina osparade ändringar går förlorade.",
-  "30276660969a337e": "Fortsätt redigera",
-  "a96c8598ac960564": "Kasta ändringar",
   "ca125bcb6f054c11": "Anslut en miljö för att skapa en schemalagd uppgift.",
   "6736b8861264ef69": "Inga miljöer matchar de aktuella filtren. Ändra filtren för att skapa en uppgift.",
   "88371b74f569f3ce": ["Tid, ", ["time"], " ", ["zone"]],
@@ -11914,15 +12078,36 @@
   "a8d3f1c412a28aa6": "Röstinmatning använder den första anslutna mikrofonen i listan. En trådbunden mikrofon eller Bluetooth-mikrofon läggs till med namn första gången du dikterar med den ansluten; fram till dess hamnar den under Annan. Svep åt vänster på en namngiven mikrofon för att glömma den.",
   "149b7764c5cbf7b3": [["title"], ", ", ["kind"], ", ", ["position"], " av ", ["count"]],
   "a71ffae963a09dca": "Välj en inställning",
+  "9064800223f7e641": "Textgeneratorer",
+  "d70970c7c2262b55": "Anslut ett modell-API för textgenerering.",
+  "9725ee77a6ba783e": "Lägg till textgenerator",
+  "53d3787f1630d071": "Redigera textgenerator",
+  "9a75e164308d1946": "API-typ",
+  "b9d02a686ed84303": "OpenAI-kompatibel",
+  "e49918b37679f2a3": "Bas-URL",
+  "0794036b19b42b35": "Ange en giltig bas-URL med HTTP eller HTTPS.",
+  "245c4473a9c5c88f": "Modeller",
+  "f1a040ab0109b4df": "Läs in modeller",
+  "bd25b528a9b8bf86": "Testa en modell",
+  "3afd68ce7b2d47e6": "Modellen svarade",
+  "685a060e2cfa4722": "Inga modeller hittades.",
+  "ee6fca7b65411a29": "Ta bort textgenerator",
+  "d725033c80fa1a30": "Ta bort textgeneratorn?",
   "d7b41088e0164ff1": "Dra hit ett objekt för att dölja det.",
   "e350a6fa48c9b2f8": "Dra hit ett objekt.",
   "98394a42ecdf8dd7": ["Flytta ", ["item"], " tidigare"],
   "1c86fec6cd534e04": ["Flytta ", ["item"], " senare"],
   "7a9aecbb0df4bf6b": ["Flytta ", ["item"], " till ", ["line"]],
   "2c1b72057929c0eb": ["Ta bort ", ["item"]],
+  "9d32746c0e493ffb": "Beta",
+  "ccc1e5c173b087a2": "Enkelt sidofält (gruppera per projekt)",
+  "305873990baf4738": "Gruppera trådar i sidofältet i projektmappar. Fästa trådar ligger överst, och Snoozade och Klara ligger under mapparna.",
+  "6601877529f4e924": "Mapprader på två rader",
+  "56b3ec0ed2a93d48": "Visa trådar i mappar på två rader: titeln, sedan gren, pull request och agent.",
   "c8c52fccfab3ed12": "Inaktiva dagar",
   "bd1801b4c1402c9f": "Standardvärdena för automatisk markering som klar skiljer sig åt",
   "a39859173ceced06": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder överst i listan när de behöver dig. När detta är på sorteras aktiva trådar efter tid och kan inte flyttas.",
+  "2a3a1fa965c0e9b5": "Det enkla sidofältet i Labs har inget avsnitt Arbetar.",
   "3a260203f2c67208": "Rapporter skickas till T3-teamet. En rapport du ber om visas för dig först i ett kort med en översikt över de senaste omgångarna. Slå på Ta med konversationen där för att lägga till meddelandena från de omgångar rapporten gäller.",
   "dd96626316161779": ["Ladda ned ", ["model"], "?"],
   "99efdf5c165f63db": [
@@ -12006,6 +12191,9 @@
   "c574c9ec59fa6145": "användningsgränser",
   "0fd8b9a4441ca901": "återuppta automatiskt",
   "4fa5f8de74277060": "trådbeteende",
+  "302e0389a4e90eec": "leverantörskonfiguration",
+  "f217ad036423f17a": "anpassade modeller",
+  "6dc27602649dcf1c": "textgeneratorer",
   "71f9ecae9e2b676f": "medförfattare",
   "b97458947ebf9019": "klona till värdmappar",
   "a9030c9eba6d00fd": "länka dator",
@@ -12466,6 +12654,8 @@
   "b502327429c3d723": "Feedback på godkännande",
   "95954cda3130bded": "Skicka feedback om godkännandet utan bilagor eller tillagd kontext.",
   "3dc87739c7bec663": "Kunde inte redigera meddelandet",
+  "eda253da04e29074": "Det gick inte att lägga till svaret",
+  "2e140f753ada3de8": "Ta bort ett kontextobjekt från utkastet och försök igen.",
   "2d70e3b344c65591": "Konversationen kunde inte visas",
   "3931dd33281646aa": "Startar uppgiften…",
   "1e4799a24780496c": "Kopiera promptlänk",
@@ -12473,7 +12663,9 @@
   "a2195e7a986c1341": "Väntar",
   "c2cd1abeed1da46d": "Kontextkomprimering",
   "c37f986818531665": "Redigera väntande meddelande",
+  "6e597eeb80483dda": "Redigera härifrån",
   "de5331276861cb54": "Kopiera meddelande",
+  "11fc20f20336b19a": "Svara på det här svaret",
   "afe99176d9110617": "Forka från det här svaret",
   "6742616f8bdf1698": ["Fork av ", ["title"]],
   "5280dada1f877583": "Dela svar",
@@ -12506,6 +12698,11 @@
   "ded43a280aed9f20": "Öppna tråd",
   "5097fdc4275cdf52": "Automatisering",
   "7635dd64bbbe10ec": "Öppna automatisering",
+  "2fd8f7b2b667030c": "Inga träffar",
+  "af52301cc40d02ae": [["current"], " av ", ["total"]],
+  "4764ea56fa675e1b": "Sök i tråden",
+  "de15a761c845d969": "Föregående träff",
+  "0a64b8e3c2f85eed": "Nästa träff",
   "36e611becc48c0fc": "Inga projektskript",
   "e4cc0c9d2dab4b7a": "Projektet har inga sparade skript än",
   "ff14af278ec777a8": ["Avvisa meddelande från ", ["guestName"]],
@@ -12585,7 +12782,9 @@
   "fd0e3dabf28f6c06": "Trådinställningar",
   "92482884b20a2264": "Avbryt trådinställningar",
   "686ff5c5493e3e5b": "Modellfilter",
+  "056a7d2d40da10d3": "Endast favoriter",
   "c1899370994a56c8": "Leverantör",
+  "3810eda57e4cf9bb": "Visa äldre modeller",
   "6981a79a41fb2188": "Spara",
   "58ca2fa0558f5710": "Klar",
   "44e006e05711cd76": "Alternativ",
@@ -12849,6 +13048,19 @@
       }
     ]
   ],
+  "a715ce72da3d53da": "Vänta tills bilagorna är förberedda innan du spolar tillbaka.",
+  "980cff31e6185c9d": "Gör plats för meddelandets bilagor i inmatningsfältet innan du spolar tillbaka.",
+  "c7b7ceb884664b8e": "Det här meddelandet har en bilaga som inte kan återställas.",
+  "0b183e0210f2132e": ["Could not restore attachment: ", ["name"]],
+  "93717e3bddedb02e": ["Some repositories were not rewound: ", ["repositories"]],
+  "9148aa99d92e4736": "Det gick inte att återställa trådens tillstånd.",
+  "610f839389fc092f": "Redigera härifrån?",
+  "ee747bf0474aae28": "Gå tillbaka till läget före det här meddelandet. Din text och dina bilagor kommer tillbaka till skrivfältet. Om du återställer repona ångras även ändringarna i den här chattens arbetsträd.",
+  "60b47cdaf099d2e1": "Gå tillbaka till läget före det här meddelandet. Din text och dina bilagor kommer tillbaka till skrivfältet. Om du återställer filerna ångras även dina egna ändringar.",
+  "cfc772bdf88d9238": "Gå tillbaka till läget före det här meddelandet. Din text och dina bilagor kommer tillbaka till skrivfältet.",
+  "0548d03c9b20dae3": "Återställ även repon",
+  "578c5e17788600b9": "Återställ även filer",
+  "50929c5aabf537e6": "Återställ och behåll ändringar",
   "5661986afecc9e5e": "Omstyrning · väntar på att läsas",
   "270bc6ec122a3a2f": "Styr om väntar på att agenten läser den när det pågående kommandot är klart",
   "f79d0bbc0cdc88f6": "Styr om",
@@ -13059,6 +13271,32 @@
   "6cd19936ba9f9f89": "Försök diktera igen",
   "136e886dfbe5951a": "Röstinspelaren är inte redo. Försök igen.",
   "8aa3e3ac3bbc5255": "Uppdatera T3 Code för att transkribera i en miljö.",
+  "c3c908dbd23cc9b6": "Definitioner för arbetsflöden",
+  "3a681867f2b88ae0": "Den här anslutningen kan inte läsa arbetsflödesfiler.",
+  "7ad749f81eeb244e": "Aktivera arbetsflöden i den här miljön för att komma åt definitionerna.",
+  "cffdc2b20cace254": "Läser in arbetsflödesfilerna…",
+  "1ce920b89708c841": "Inställningar för arbetsflöden",
+  "92ac6da04ef4bdfb": "Inga arbetsflödesfiler",
+  "8e999a3e77c6d9cc": "Ny fil",
+  "f1b07f6969cbae2f": "Filnamn",
+  "8239001150fd1c8a": "En fil med det här namnet finns redan.",
+  "2519cd8ff0d2b234": "Det gick inte att ta bort filen.",
+  "46d4a34f157e293d": "Filen har ändrats på servern. Läs in den aktuella versionen innan du fortsätter.",
+  "36b10cd94c2fcfd5": "Filen togs bort. Det finns fel i arbetsflödena.",
+  "9bede76932d0f612": "Sparad, men den körs inte än.",
+  "a88a5f313dac798f": "Sparat",
+  "63116f18ff3fa547": ["Vill du ta bort ", ["file"], "?"],
+  "827fe24206e6d7e0": "Du kan inte längre starta arbetsflödena i den här filen.",
+  "b2b0196ed100a298": "Osparade ändringar",
+  "71a025aee4f7fe1d": "Filen har ändrats på servern.",
+  "bb94dc68dfdef4fd": "Anslut eller välj en miljö för att hantera arbetsflöden.",
+  "a609c61010f71172": "Inställningarna för arbetsflöden är inte tillgängliga via den här anslutningen.",
+  "287867fea5d7fc43": "Aktivera arbetsflöden",
+  "f59e0f212df9788b": "Pågående körningar väntar tills du aktiverar arbetsflöden igen.",
+  "b02798098387a77e": "Sparade överhoppade körningar",
+  "a21412dfabab1370": "Antal överhoppade körningar som sparas per arbetsflöde. Körningar som har utfört arbete sparas alltid.",
+  "86653f8cd5deb1b7": ["Ange ett heltal mellan 0 och ", ["max"], "."],
+  "a8db80235fa5f820": "Återställ antal sparade överhoppade körningar till standard",
   "60fbd9ca94b40a70": ["Skäl för ", ["title"]],
   "5609160185fd6322": [
     "frågade",
@@ -13117,6 +13355,11 @@
       "v": "v"
     }
   ],
+  "9dbf917dfdea46b5": "Definitioner",
+  "0100d21265d952a6": "En arbetsflödesfil innehåller ett fel.",
+  "a57aea554e69fd27": "Öppna definitioner",
+  "a0c6c07c362d1f2f": "Ett arbetsflöde samlar agenter, kod, scheman och frågor till dig i en körning som fortsätter efter omstarter.",
+  "1f234f546c8cb9d5": "Alla arbetsflöden",
   "f86e230035fbc5eb": "Filtrera ärenden",
   "34bb3200495d37ad": "Filtrera pull requests",
   "51e4c77f8ed218f0": [
@@ -13291,254 +13534,5 @@
   "1ab119761e56e578": "Anger både ljust och mörkt utseende",
   "24acaf6376f08666": ["Temat ", ["theme"]],
   "fc81bc22e1922b68": ["Utseende ", ["mode"]],
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
-  "8c543c73a3b7c3f5": "Ta bort en MCP-server",
-  "97c5edf5963a188d": "Lista MCP-servrar",
-  "aef5df95b3f3c660": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Kontrollerade MCP-servrar ", ["count"], " gång"],
-        "other": ["Kontrollerade MCP-servrar ", ["count"], " gånger"]
-      }
-    ]
-  ],
-  "51963f5d0bd9ccdf": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Listade MCP-servrar",
-        "declined": "Avböjde att lista MCP-servrar",
-        "failed": "Kunde inte lista MCP-servrar",
-        "inProgress": "Listar MCP-servrar",
-        "other": "Listar MCP-servrar",
-        "stopped": "Slutade lista MCP-servrar"
-      }
-    ]
-  ],
-  "b4bd920198f2446f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tog bort ", ["count"], " MCP-server"],
-        "other": ["Tog bort ", ["count"], " MCP-servrar"]
-      }
-    ]
-  ],
-  "eb9a5eca00ab1289": "Konfigurera en MCP-server",
-  "e6cda34a73899236": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Konfigurerade en MCP-server",
-        "declined": "Avböjde att konfigurera en MCP-server",
-        "failed": "Kunde inte konfigurera en MCP-server",
-        "inProgress": "Konfigurerar en MCP-server",
-        "other": "Konfigurerar en MCP-server",
-        "stopped": "Slutade konfigurera en MCP-server"
-      }
-    ]
-  ],
-  "e9b9f9db57cc859f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Konfigurerade ", ["count"], " MCP-server"],
-        "other": ["Konfigurerade ", ["count"], " MCP-servrar"]
-      }
-    ]
-  ],
-  "5ab61492f25b40ff": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Tog bort en MCP-server",
-        "declined": "Avböjde att ta bort en MCP-server",
-        "failed": "Kunde inte ta bort en MCP-server",
-        "inProgress": "Tar bort en MCP-server",
-        "other": "Tar bort en MCP-server",
-        "stopped": "Slutade ta bort en MCP-server"
-      }
-    ]
-  ],
-  "f80b4b6d124f8863": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Försökte konfigurera ", ["count"], " MCP-server"],
-        "other": ["Försökte konfigurera ", ["count"], " MCP-servrar"]
-      }
-    ]
-  ],
-  "b9a1b086b2f18ed6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Försökte ta bort ", ["count"], " MCP-server"],
-        "other": ["Försökte ta bort ", ["count"], " MCP-servrar"]
-      }
-    ]
-  ],
-  "888e374f90f72c5c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Försökte kontrollera MCP-servrar ", ["count"], " gång"],
-        "other": ["Försökte kontrollera MCP-servrar ", ["count"], " gånger"]
-      }
-    ]
-  ],
-  "9d32746c0e493ffb": "Beta",
-  "ccc1e5c173b087a2": "Enkelt sidofält (gruppera per projekt)",
-  "305873990baf4738": "Gruppera trådar i sidofältet i projektmappar. Fästa trådar ligger överst, och Snoozade och Klara ligger under mapparna.",
-  "6601877529f4e924": "Mapprader på två rader",
-  "56b3ec0ed2a93d48": "Visa trådar i mappar på två rader: titeln, sedan gren, pull request och agent.",
-  "2a3a1fa965c0e9b5": "Det enkla sidofältet i Labs har inget avsnitt Arbetar.",
-  "ba74e391e0b107cb": "Det gick inte att ta en skärmbild",
-  "e64c93044ac166cc": "Inspektera element",
-  "5fbb0c4aa0187270": "Bifoga skärmbild",
-  "b7c494a23aadbf6e": "Tryck på ett element för att inspektera det.",
-  "1011bed18e781abc": "Det gick inte att inspektera det här elementet.",
-  "cd663c777e47df47": ["Valt element: ", ["element"]],
-  "948e55075dcb4c18": "Bifoga element",
-  "0a64b8e3c2f85eed": "Nästa träff",
-  "2fd8f7b2b667030c": "Inga träffar",
-  "4764ea56fa675e1b": "Sök i tråden",
-  "af52301cc40d02ae": [["current"], " av ", ["total"]],
-  "de15a761c845d969": "Föregående träff",
-  "00170ec99e166656": "Installera",
-  "0794036b19b42b35": "Ange en giltig bas-URL med HTTP eller HTTPS.",
-  "0cecfefa048a21fc": "Ta bort den hanterade installationen?",
-  "0e6a9371d9d7ca3f": "Ta bort hanterad installation",
-  "0ebfdc9051cd91f8": "Använd befintligt CLI",
-  "11fa5f1c03bf5eca": "Ogiltig leverantörsinställning",
-  "15166c1be00d83be": "Otillgänglig",
-  "16acdbf70471d4a5": "Ta bort anpassad modell",
-  "245c4473a9c5c88f": "Modeller",
-  "28b8d8e08db34237": "Automatisk installation är inte tillgänglig i den här miljön.",
-  "302e0389a4e90eec": "leverantörskonfiguration",
-  "30a1ba2ff0c27d24": "Uppgifter sparade",
-  "3655b033c8a9821f": "Hanterad körmiljö",
-  "3afd68ce7b2d47e6": "Modellen svarade",
-  "414fa5c5df73621c": "Inga leverantörer konfigurerade.",
-  "4265e695f151ea5e": ["Detta hämtar och kör agenten på ", ["environment"], "."],
-  "49ad65368084a41a": "Agentleverantörer",
-  "4b9c4c76be67e6fe": "Installera leverantör",
-  "4d08ef7e1e32caec": ["Installera ", ["provider"], "?"],
-  "4fdb2a526ade85cd": [
-    "Konfigurera ",
-    ["provider"],
-    " under Leverantörer i Inställningar eller välj en annan modell."
-  ],
-  "53d3787f1630d071": "Redigera textgenerator",
-  "5aed4b52decb6bc4": "Detta kan stoppa trådar som använder leverantören. Historiken sparas.",
-  "5d91deb6e6c5cb88": "Redo",
-  "685a060e2cfa4722": "Inga modeller hittades.",
-  "693ea2b78c273b2a": "Installerad",
-  "6a38f2d3be8b074b": ["Redigera kontot för ", ["account"]],
-  "6dc27602649dcf1c": "textgeneratorer",
-  "7471dec1deaa688e": "Ta bort leverantör",
-  "7612b822d2998dfd": "Konfigurationsläge",
-  "809fa4674096b00a": "Kunde inte slutföra konfigurationen",
-  "85c39a6b8c168241": "Avbryt installationen",
-  "9064800223f7e641": "Textgeneratorer",
-  "91c2690e2324b11c": "Visa avancerade inställningar",
-  "92ccd247163bf019": "Spara anpassad modell",
-  "969c6dfdfacd5f51": "Behöver ses över",
-  "9725ee77a6ba783e": "Lägg till textgenerator",
-  "9a75e164308d1946": "API-typ",
-  "a036c2568489f062": "Välj en annan leverantör",
-  "a1dd2ca7b02c0f85": "ACP Registry",
-  "a272c603e6cece3f": "Detta tar bort den körbara filen från miljön.",
-  "aa78a8ca0a26b798": "Installation",
-  "ad1802573ba5e116": "ID för anpassad modell",
-  "b35f3e01cce70c76": "Återställ",
-  "b9d02a686ed84303": "OpenAI-kompatibel",
-  "bd25b528a9b8bf86": "Testa en modell",
-  "bd70b4e4ab279652": "Konfiguration",
-  "be29610175cd8133": "Anpassade modeller",
-  "c1700d02d01e7577": "Sök i ACP Registry",
-  "c2beebce85252a36": "Visningsnamn",
-  "c62baa2578778179": "Inga agenter hittades.",
-  "c83ff631bfff9488": "Dölj avancerade inställningar",
-  "d70970c7c2262b55": "Anslut ett modell-API för textgenerering.",
-  "d725033c80fa1a30": "Ta bort textgeneratorn?",
-  "da82f21d1959a5dc": "Lägg till anpassad modell",
-  "ddddc050f96d99f0": "Återställ leverantörens inställningar?",
-  "de3c07c7c46e19f3": "Installera om leverantör",
-  "df0b1926f0b24578": "Lägg till leverantör",
-  "e2acb2fba965adf0": "Den här leverantören är inte längre tillgänglig.",
-  "e3bcbdf8ebce4b1f": "Konfigurera leverantör",
-  "e49918b37679f2a3": "Bas-URL",
-  "e67fe0f46b00a2a3": "Lägg till modell",
-  "ee6fca7b65411a29": "Ta bort textgenerator",
-  "f0b98bfec9cb3338": "Modellnamn",
-  "f1a040ab0109b4df": "Läs in modeller",
-  "f1b7ad070a2ebfee": "Ta bort leverantören?",
-  "f217ad036423f17a": "anpassade modeller",
-  "f5baead87cba50be": "Bläddra i ACP-registret",
-  "fa094f2c71792953": "Återställ leverantörens inställningar",
-  "20da9b174a688145": "Filen ändrades på värddatorn. Kopiera dina ändringar innan du öppnar filen igen.",
-  "2c06435d55ed1192": "Redigera fil",
-  "f63fb71a692af97e": "Filinnehåll",
-  "0548d03c9b20dae3": "Återställ även repon",
-  "0b183e0210f2132e": ["Could not restore attachment: ", ["name"]],
-  "11fc20f20336b19a": "Svara på det här svaret",
-  "2e140f753ada3de8": "Ta bort ett kontextobjekt från utkastet och försök igen.",
-  "50929c5aabf537e6": "Återställ och behåll ändringar",
-  "578c5e17788600b9": "Återställ även filer",
-  "60b47cdaf099d2e1": "Gå tillbaka till läget före det här meddelandet. Din text och dina bilagor kommer tillbaka till skrivfältet. Om du återställer filerna ångras även dina egna ändringar.",
-  "610f839389fc092f": "Redigera härifrån?",
-  "6e597eeb80483dda": "Redigera härifrån",
-  "7b4c5b2f6a7cacd3": "Tråden har ändrats. Välj ett meddelande för att spola tillbaka igen.",
-  "9148aa99d92e4736": "Det gick inte att återställa trådens tillstånd.",
-  "93717e3bddedb02e": ["Some repositories were not rewound: ", ["repositories"]],
-  "980cff31e6185c9d": "Gör plats för meddelandets bilagor i inmatningsfältet innan du spolar tillbaka.",
-  "a715ce72da3d53da": "Vänta tills bilagorna är förberedda innan du spolar tillbaka.",
-  "b4166372ce095fd6": "Tidsgränsen nåddes i väntan på att tråden skulle spolas tillbaka.",
-  "c7b7ceb884664b8e": "Det här meddelandet har en bilaga som inte kan återställas.",
-  "cfc772bdf88d9238": "Gå tillbaka till läget före det här meddelandet. Din text och dina bilagor kommer tillbaka till skrivfältet.",
-  "eda253da04e29074": "Det gick inte att lägga till svaret",
-  "ee747bf0474aae28": "Gå tillbaka till läget före det här meddelandet. Din text och dina bilagor kommer tillbaka till skrivfältet. Om du återställer repona ångras även ändringarna i den här chattens arbetsträd.",
-  "0100d21265d952a6": "En arbetsflödesfil innehåller ett fel.",
-  "1ce920b89708c841": "Inställningar för arbetsflöden",
-  "1f234f546c8cb9d5": "Alla arbetsflöden",
-  "2519cd8ff0d2b234": "Det gick inte att ta bort filen.",
-  "287867fea5d7fc43": "Aktivera arbetsflöden",
-  "36b10cd94c2fcfd5": "Filen togs bort. Det finns fel i arbetsflödena.",
-  "3a681867f2b88ae0": "Den här anslutningen kan inte läsa arbetsflödesfiler.",
-  "46d4a34f157e293d": "Filen har ändrats på servern. Läs in den aktuella versionen innan du fortsätter.",
-  "63116f18ff3fa547": ["Vill du ta bort ", ["file"], "?"],
-  "71a025aee4f7fe1d": "Filen har ändrats på servern.",
-  "7ad749f81eeb244e": "Aktivera arbetsflöden i den här miljön för att komma åt definitionerna.",
-  "8239001150fd1c8a": "En fil med det här namnet finns redan.",
-  "827fe24206e6d7e0": "Du kan inte längre starta arbetsflödena i den här filen.",
-  "86653f8cd5deb1b7": ["Ange ett heltal mellan 0 och ", ["max"], "."],
-  "8e999a3e77c6d9cc": "Ny fil",
-  "92ac6da04ef4bdfb": "Inga arbetsflödesfiler",
-  "9bede76932d0f612": "Sparad, men den körs inte än.",
-  "9dbf917dfdea46b5": "Definitioner",
-  "a0c6c07c362d1f2f": "Ett arbetsflöde samlar agenter, kod, scheman och frågor till dig i en körning som fortsätter efter omstarter.",
-  "a21412dfabab1370": "Antal överhoppade körningar som sparas per arbetsflöde. Körningar som har utfört arbete sparas alltid.",
-  "a57aea554e69fd27": "Öppna definitioner",
-  "a609c61010f71172": "Inställningarna för arbetsflöden är inte tillgängliga via den här anslutningen.",
-  "a88a5f313dac798f": "Sparat",
-  "a8db80235fa5f820": "Återställ antal sparade överhoppade körningar till standard",
-  "b02798098387a77e": "Sparade överhoppade körningar",
-  "b2b0196ed100a298": "Osparade ändringar",
-  "b43641ed4dc3539a": "Arbetsflöden",
-  "bb94dc68dfdef4fd": "Anslut eller välj en miljö för att hantera arbetsflöden.",
-  "c3c908dbd23cc9b6": "Definitioner för arbetsflöden",
-  "cffdc2b20cace254": "Läser in arbetsflödesfilerna…",
-  "f1b07f6969cbae2f": "Filnamn",
-  "f59e0f212df9788b": "Pågående körningar väntar tills du aktiverar arbetsflöden igen."
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
 }

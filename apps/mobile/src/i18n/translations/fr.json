@@ -324,17 +324,6 @@
   "79be67c8885af022": "Se reconnecter",
   "d3525873a1d4f72a": "Nouvel onglet",
   "25ac3bfd75b701a9": ["Nouvel appareil connecté à ", ["environment"]],
-  "eafabd7f251f7a5b": [
-    "Nouvel appareil connecté à ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " environnement"],
-        "other": [["count"], " environnements"]
-      }
-    ]
-  ],
   "dc169b011b0738a6": [
     ["device"],
     " s’est connecté via ",
@@ -353,25 +342,6 @@
     " via ",
     ["product"],
     ". Si ce n’était pas vous, supprimez-les dans Paramètres → Accès de T3 Code sur cet ordinateur."
-  ],
-  "264a434905bff2fe": [
-    ["device"],
-    " s’est connecté via ",
-    ["product"],
-    ". Si ce n’était pas vous, supprimez-le dans Paramètres → Accès de T3 Code sur chaque ordinateur."
-  ],
-  "6d9f3fb9c7f97392": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " appareil s’est connecté"],
-        "other": [["count"], " appareils se sont connectés"]
-      }
-    ],
-    " via ",
-    ["product"],
-    ". Si ce n’était pas vous, supprimez-les dans Paramètres → Accès de T3 Code sur chaque ordinateur."
   ],
   "1b724aa461039271": "Refuser",
   "24cb27df6ff1c9fc": "Approuver",
@@ -916,14 +886,14 @@
   "c64ab020a8d1c210": "Modèle",
   "aaefb2f83f151149": "Par défaut",
   "0487e070e5500e83": "Ancien",
+  "7c8d8879807f87f4": "Afficher moins",
+  "31339673e5f0d894": "Afficher plus",
   "9102cb0042528fe0": "Exécution",
   "7ea4418c69b344ce": "Options",
   "3affeaee1763fbcb": "Favoris",
   "64f1aeaf473ec492": "Aucun modèle correspondant",
   "7aad45683a1c4096": "Aucun modèle favori",
   "d6fc8b1c41dc890e": "Aucun modèle disponible",
-  "056a7d2d40da10d3": "Favoris uniquement",
-  "3810eda57e4cf9bb": "Afficher les anciens modèles",
   "c5d0d5f1f2266b17": "Trouver un modèle",
   "8c56b3d0091c0616": "actuelle",
   "7b40332712128cb9": "worktree",
@@ -1514,8 +1484,6 @@
   "aab252b6f21fd9e3": "Modifier",
   "a23adc330fb9a3a3": "Afficher moins",
   "c269e209043238c5": "Afficher plus",
-  "7c8d8879807f87f4": "Afficher moins",
-  "31339673e5f0d894": "Afficher plus",
   "9ff8fea51677383d": "Vérifications terminées",
   "157fff4c984665e4": "Vérifications en échec",
   "e4069c27c3532b77": "Vérifications en cours",
@@ -6126,6 +6094,66 @@
       }
     ]
   ],
+  "aef5df95b3f3c660": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Serveurs MCP vérifiés ", ["count"], " fois"],
+        "other": ["Serveurs MCP vérifiés ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de vérification des serveurs MCP ", ["count"], " fois"],
+        "other": ["Tentative de vérification des serveurs MCP ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "e9b9f9db57cc859f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["", ["count"], " serveur MCP configuré"],
+        "other": ["", ["count"], " serveurs MCP configurés"]
+      }
+    ]
+  ],
+  "f80b4b6d124f8863": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de configuration de ", ["count"], " serveur MCP"],
+        "other": ["Tentative de configuration de ", ["count"], " serveurs MCP"]
+      }
+    ]
+  ],
+  "b4bd920198f2446f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["", ["count"], " serveur MCP retiré"],
+        "other": ["", ["count"], " serveurs MCP retirés"]
+      }
+    ]
+  ],
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de retrait de ", ["count"], " serveur MCP"],
+        "other": ["Tentative de retrait de ", ["count"], " serveurs MCP"]
+      }
+    ]
+  ],
   "615176df27d7c853": [
     [
       "count",
@@ -7885,6 +7913,8 @@
   "775c4a4f12684201": "Attend votre réponse",
   "7648cd8201317d85": "Échec",
   "cfc3f175863ddf0f": "Arrêté",
+  "7b4c5b2f6a7cacd3": "Le fil a changé. Sélectionnez un message pour revenir en arrière à nouveau.",
+  "b4166372ce095fd6": "Délai dépassé en attendant le retour en arrière du fil.",
   "914c456caa0095e0": ["Chargement des plugins de ", ["provider"]],
   "51922e4821d3a5fd": ["Démarrage des serveurs MCP de ", ["provider"]],
   "c357fbf49a743a2a": ["Chargement des hooks de ", ["provider"]],
@@ -9704,6 +9734,48 @@
       }
     ]
   ],
+  "51963f5d0bd9ccdf": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Serveurs MCP listés",
+        "declined": "Liste des serveurs MCP refusée",
+        "failed": "Impossible de lister les serveurs MCP",
+        "inProgress": "Liste des serveurs MCP en cours",
+        "other": "Liste des serveurs MCP en cours",
+        "stopped": "Liste des serveurs MCP arrêtée"
+      }
+    ]
+  ],
+  "e6cda34a73899236": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Serveur MCP configuré",
+        "declined": "Configuration d'un serveur MCP refusée",
+        "failed": "Impossible de configurer un serveur MCP",
+        "inProgress": "Configuration d'un serveur MCP",
+        "other": "Configuration d'un serveur MCP",
+        "stopped": "Configuration d'un serveur MCP arrêtée"
+      }
+    ]
+  ],
+  "5ab61492f25b40ff": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Serveur MCP retiré",
+        "declined": "Retrait d'un serveur MCP refusé",
+        "failed": "Impossible de retirer un serveur MCP",
+        "inProgress": "Retrait d'un serveur MCP",
+        "other": "Retrait d'un serveur MCP",
+        "stopped": "Retrait d'un serveur MCP arrêté"
+      }
+    ]
+  ],
   "18b653ce619754d2": [
     [
       "status",
@@ -10114,6 +10186,9 @@
   "4dd1e2dd1d52ded5": "Mettre à jour les préférences de l’environnement",
   "ed540e076c53684e": "Lire les thèmes",
   "d2adc348f98c2ee6": "Définir le thème",
+  "97c5edf5963a188d": "Lister les serveurs MCP",
+  "eb9a5eca00ab1289": "Configurer un serveur MCP",
+  "8c543c73a3b7c3f5": "Retirer un serveur MCP",
   "5d0073f8f89c6872": "Lancer un fil de projet",
   "4409a4deca3eda41": "Lister les projets",
   "f9e808763f69d497": "Lire un projet",
@@ -10416,10 +10491,10 @@
   "06e3ce911dc8cc02": "Modèle désactivé pour ce projet",
   "daa3a3fe99993cdb": "Réactivez-le depuis le web ou le bureau, ou choisissez un autre modèle.",
   "95893f3af79e8bf9": ["Modèle ", ["provider"], " indisponible"],
-  "26192bf14d0bf04d": [
+  "4fdb2a526ade85cd": [
     "Configurez ",
     ["provider"],
-    " sur le web ou le bureau, ou choisissez un autre modèle."
+    " dans la section Fournisseurs des paramètres ou choisissez un autre modèle."
   ],
   "76dd7a460d949bda": "Le serveur n’a pas renvoyé de PDF. Vérifiez la connexion et réessayez.",
   "aba2fe3ecdb4e1ed": [
@@ -10924,10 +10999,17 @@
   "950eea5fcee22343": "Recharger la page",
   "1198db7616284396": "Agrandir la page",
   "f85063dff043ecce": ["Adresse ", ["url"], ". Afficher les commandes du navigateur"],
+  "ba74e391e0b107cb": "Impossible de faire une capture d’écran",
   "c2e9b932ea44799a": "Quitter l’image dans l’image",
   "ae2afe28c1d8d481": "Image dans l’image",
+  "e64c93044ac166cc": "Inspecter un élément",
+  "5fbb0c4aa0187270": "Joindre la capture d’écran",
   "ca6caf15eddf0fb3": "L’envoi a été refusé.",
   "1e1462aa94650d01": "Impossible d’enregistrer le téléchargement",
+  "b7c494a23aadbf6e": "Touchez un élément pour l’inspecter.",
+  "1011bed18e781abc": "Impossible d’inspecter cet élément.",
+  "cd663c777e47df47": ["Élément sélectionné : ", ["element"]],
+  "948e55075dcb4c18": "Joindre l’élément",
   "e0dba26c06830eb7": "Choisir des fichiers",
   "2d953f6a28ba58e5": "Choisir un fichier",
   "8b792eeab644546b": "Réponse à la boîte de dialogue",
@@ -10995,6 +11077,36 @@
   "607d719bf7cd6933": ["Activer ", ["environment"]],
   "a35685d9ad9de747": "Chargement des environnements cloud associés.",
   "91ca3ba7b2f9d6b6": "Aucun autre environnement cloud associé.",
+  "eafabd7f251f7a5b": [
+    "Nouvel appareil connecté à ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " environnement"],
+        "other": [["count"], " environnements"]
+      }
+    ]
+  ],
+  "264a434905bff2fe": [
+    ["device"],
+    " s’est connecté via ",
+    ["product"],
+    ". Si ce n’était pas vous, supprimez-le dans Paramètres → Accès de T3 Code sur chaque ordinateur."
+  ],
+  "6d9f3fb9c7f97392": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " appareil s’est connecté"],
+        "other": [["count"], " appareils se sont connectés"]
+      }
+    ],
+    " via ",
+    ["product"],
+    ". Si ce n’était pas vous, supprimez-les dans Paramètres → Accès de T3 Code sur chaque ordinateur."
+  ],
   "30da3cd3e5597bc9": "À essayer",
   "561f8e3097bf9636": ["Réduire les détails de ", ["environment"]],
   "e3bd74271920fc48": ["Développer les détails de ", ["environment"]],
@@ -11139,6 +11251,13 @@
   "666bf5f70f91f9d2": "Reculer de 15 secondes",
   "5971649eec406dd6": "Avancer de 15 secondes",
   "393214c42bc1b7a0": "Cet audio n’a pas pu être lu. Réessayez ou enregistrez-le pour l’ouvrir dans une autre app.",
+  "f63fb71a692af97e": "Contenu du fichier",
+  "1019f7f4e0084b01": "Abandonner les modifications ?",
+  "93ba9bd4e6aea7c1": "Vos modifications non enregistrées seront perdues.",
+  "30276660969a337e": "Continuer la modification",
+  "a96c8598ac960564": "Abandonner les modifications",
+  "20da9b174a688145": "Le fichier a changé sur la machine hôte. Copiez vos modifications avant de rouvrir le fichier.",
+  "844e7289a3f27db4": "Impossible d’enregistrer le fichier",
   "21737fd15a710fa9": "Ouvrir le fichier",
   "e659068c7ee0070c": ["Chargement de ", ["name"]],
   "d7d246c541306dd2": "Essayez une autre recherche.",
@@ -11155,6 +11274,7 @@
   "e9ad5923798dfaa4": "Masquer le navigateur de fichiers",
   "73d50a16866a58a6": "Afficher le navigateur de fichiers",
   "9888330e39630ded": "Ouverture des fichiers...",
+  "2c06435d55ed1192": "Modifier le fichier",
   "db0ba6dfd35ed1db": "Sélection terminée",
   "1215afca9f8fa0a9": "Ouvrir le PDF",
   "19a9b9806761347e": "Actualiser",
@@ -11169,7 +11289,6 @@
   "4999654db9f660b2": "Retour au document",
   "5957c075ecbc3906": "Échec de l’aperçu",
   "8f9f08d81a3c0185": "Ce message a déjà le nombre maximal de pièces jointes.",
-  "844e7289a3f27db4": "Impossible d’enregistrer le fichier",
   "a92fc6af7fae6578": "Impossible d’ajouter le fichier à la discussion",
   "d2415954f2e65c7a": ["Dossier ", ["path"]],
   "79e71935e7270c07": "Progression du téléchargement du ZIP",
@@ -11794,6 +11913,7 @@
   "2c5bf0d0534bc852": "Impossible de charger le diff. Sélectionnez le fichier pour réessayer.",
   "8787cd7cbc42d9c9": "Sélectionnez un diff",
   "96e7eff0afd7ffac": "Actualiser le diff actuel",
+  "6a38f2d3be8b074b": ["Modifier le compte ", ["account"]],
   "9c239cd8bbce4799": "Nom du compte",
   "58e26374ba52ebca": ["Dossier de configuration ", ["provider"]],
   "2ba0f280f63fb82d": ["Rechercher des modèles ", ["provider"]],
@@ -11827,6 +11947,56 @@
   "29ae57a173db626e": "Aucune version plus récente n’est encore disponible.",
   "4e75e24839ff0af8": ["Retirer ", ["name"], " du projet"],
   "37e80263a4e725ab": "Retirer",
+  "5d91deb6e6c5cb88": "Prêt",
+  "15166c1be00d83be": "Indisponible",
+  "969c6dfdfacd5f51": "À vérifier",
+  "693ea2b78c273b2a": "Installé",
+  "ddddc050f96d99f0": "Réinitialiser les paramètres du fournisseur ?",
+  "f1b7ad070a2ebfee": "Supprimer le fournisseur ?",
+  "5aed4b52decb6bc4": "Cette action peut arrêter les fils qui utilisent ce fournisseur. Leur historique est conservé.",
+  "b35f3e01cce70c76": "Réinitialiser",
+  "df0b1926f0b24578": "Ajouter un fournisseur",
+  "414fa5c5df73621c": "Aucun fournisseur configuré.",
+  "e3bcbdf8ebce4b1f": "Configurer le fournisseur",
+  "a1dd2ca7b02c0f85": "ACP Registry",
+  "e2acb2fba965adf0": "Ce fournisseur n’est plus disponible.",
+  "f5baead87cba50be": "Parcourir le registre ACP",
+  "49ad65368084a41a": "Fournisseurs d’agents",
+  "a036c2568489f062": "Choisir un autre fournisseur",
+  "c2beebce85252a36": "Nom affiché",
+  "c1700d02d01e7577": "Rechercher dans l’ACP Registry",
+  "c62baa2578778179": "Aucun agent trouvé.",
+  "4d08ef7e1e32caec": ["Installer ", ["provider"], " ?"],
+  "4265e695f151ea5e": ["Cette action télécharge et exécute l’agent sur ", ["environment"], "."],
+  "00170ec99e166656": "Installer",
+  "0ebfdc9051cd91f8": "Utiliser la CLI existante",
+  "3655b033c8a9821f": "Environnement d’exécution géré",
+  "7612b822d2998dfd": "Mode de configuration",
+  "30a1ba2ff0c27d24": "Identifiant enregistré",
+  "bd70b4e4ab279652": "Configuration",
+  "d5042c871aa6729a": "Activée",
+  "c83ff631bfff9488": "Masquer les paramètres avancés",
+  "91c2690e2324b11c": "Afficher les paramètres avancés",
+  "11fa5f1c03bf5eca": "Paramètre du fournisseur non valide",
+  "be29610175cd8133": "Modèles personnalisés",
+  "ad1802573ba5e116": "ID du modèle personnalisé",
+  "f0b98bfec9cb3338": "Nom du modèle",
+  "16acdbf70471d4a5": "Supprimer le modèle personnalisé",
+  "92ccd247163bf019": "Enregistrer le modèle personnalisé",
+  "e67fe0f46b00a2a3": "Ajouter un modèle",
+  "da82f21d1959a5dc": "Ajouter un modèle personnalisé",
+  "fa094f2c71792953": "Réinitialiser les paramètres du fournisseur",
+  "7471dec1deaa688e": "Supprimer le fournisseur",
+  "aa78a8ca0a26b798": "Installation",
+  "28b8d8e08db34237": "L’installation automatique est indisponible dans cet environnement.",
+  "85c39a6b8c168241": "Annuler l’installation",
+  "de3c07c7c46e19f3": "Réinstaller le fournisseur",
+  "4b9c4c76be67e6fe": "Installer le fournisseur",
+  "0e6a9371d9d7ca3f": "Supprimer l’installation gérée",
+  "0cecfefa048a21fc": "Supprimer l’installation gérée ?",
+  "a272c603e6cece3f": "Cette action supprime l’exécutable de cet environnement.",
+  "229961ee1c32a532": "Autorisations limitées",
+  "809fa4674096b00a": "Impossible de terminer la configuration",
   "fb3e47fd490abb12": "Effacer la recherche de fils",
   "73c444d8a301d049": "Ouvrez d’abord un formulaire de tâche planifiée.",
   "82d19e72f239570e": "Aucun fil correspondant",
@@ -11898,7 +12068,6 @@
   "594e7e2af13a8e52": "Les téléphones affichent les quatre premières sections activées ; les barres latérales des tablettes Android affichent toutes les sections activées. Les sections restantes apparaissent en haut des Paramètres. Les sections masquées n’apparaissent qu’ici. Paramètres reste toujours en dernier. Enregistré sur cet appareil.",
   "e4ae57e5f7524e2b": "Choisissez les liens de navigation. Les paramètres restent toujours visibles. Enregistré sur cet appareil.",
   "36c7621ada1896ee": "Éléments de navigation",
-  "d5042c871aa6729a": "Activée",
   "6e25510bf3a902c4": ["Afficher ", ["tab"]],
   "99d18c196f32dd0e": ["Masquer ", ["tab"]],
   "93e4cb5e21ff0d3c": ["Monter ", ["tab"]],
@@ -11958,8 +12127,6 @@
   "f40cc9d7837350f8": "Masque l’e-mail du compte",
   "0adc7b8dee7ac46e": "Affiche l’e-mail du compte",
   "16bc6f6dc21e6167": "Sélectionnez un environnement connecté.",
-  "229961ee1c32a532": "Autorisations limitées",
-  "7cc151a4ae532ee7": "Configurez un fournisseur avec connexion dans l’app dans les Paramètres web ou bureau.",
   "4072ed310308636f": [
     "Saisissez le code ",
     {
@@ -11969,6 +12136,7 @@
     " sur la page de connexion."
   ],
   "b10ae6065e6c2f3f": "Indisponible sur cette plateforme",
+  "b43641ed4dc3539a": "Workflows",
   "2c4a1f91841daf05": "Un seul fil, même conversation",
   "f6073c3a3b8a7b7a": "Un seul fil, nouvelle session",
   "767c5d67fe1a1da5": [["label"], ", ", ["value"]],
@@ -11976,10 +12144,6 @@
   "88811154ed734369": "Aucun environnement ne correspond à ces filtres. Modifiez le filtre ci-dessus.",
   "a4a6198c6841fb28": "Enregistrement de la tâche",
   "2b79cc41a1d0bc6a": "Attendez la fin de l’enregistrement de la tâche avant de quitter.",
-  "1019f7f4e0084b01": "Abandonner les modifications ?",
-  "93ba9bd4e6aea7c1": "Vos modifications non enregistrées seront perdues.",
-  "30276660969a337e": "Continuer la modification",
-  "a96c8598ac960564": "Abandonner les modifications",
   "ca125bcb6f054c11": "Connectez un environnement pour créer une tâche planifiée.",
   "6736b8861264ef69": "Aucun environnement ne correspond aux filtres actuels. Modifiez les filtres pour créer une tâche.",
   "88371b74f569f3ce": ["Heure, ", ["time"], " ", ["zone"]],
@@ -12064,15 +12228,36 @@
   "a8d3f1c412a28aa6": "La saisie vocale utilise le premier microphone connecté de cette liste. Un microphone filaire ou Bluetooth est ajouté par son nom la première fois que vous dictez avec lui ; d’ici là, il est classé dans Autre. Balayez vers la gauche sur un microphone nommé pour l’oublier.",
   "149b7764c5cbf7b3": [["title"], ", ", ["kind"], ", ", ["position"], " sur ", ["count"]],
   "a71ffae963a09dca": "Sélectionnez un paramètre",
+  "9064800223f7e641": "Générateurs de texte",
+  "d70970c7c2262b55": "Connectez une API de modèles pour les tâches de génération de texte.",
+  "9725ee77a6ba783e": "Ajouter un générateur de texte",
+  "53d3787f1630d071": "Modifier le générateur de texte",
+  "9a75e164308d1946": "Type d’API",
+  "b9d02a686ed84303": "Compatible avec OpenAI",
+  "e49918b37679f2a3": "URL de base",
+  "0794036b19b42b35": "Saisissez une URL de base HTTP ou HTTPS valide.",
+  "245c4473a9c5c88f": "Modèles",
+  "f1a040ab0109b4df": "Charger les modèles",
+  "bd25b528a9b8bf86": "Tester un modèle",
+  "3afd68ce7b2d47e6": "Le modèle a répondu",
+  "685a060e2cfa4722": "Aucun modèle trouvé.",
+  "ee6fca7b65411a29": "Supprimer le générateur de texte",
+  "d725033c80fa1a30": "Supprimer le générateur de texte ?",
   "d7b41088e0164ff1": "Faites glisser un élément ici pour le masquer.",
   "e350a6fa48c9b2f8": "Faites glisser un élément ici.",
   "98394a42ecdf8dd7": ["Déplacer ", ["item"], " plus tôt"],
   "1c86fec6cd534e04": ["Déplacer ", ["item"], " plus tard"],
   "7a9aecbb0df4bf6b": ["Déplacer ", ["item"], " vers ", ["line"]],
   "2c1b72057929c0eb": ["Retirer ", ["item"]],
+  "9d32746c0e493ffb": "Bêta",
+  "ccc1e5c173b087a2": "Barre latérale classique (regrouper par projet)",
+  "305873990baf4738": "Regroupe les fils de la barre latérale dans des dossiers de projet. Les fils épinglés restent en haut, les fils reportés et clos restent sous les dossiers.",
+  "6601877529f4e924": "Lignes de dossier sur deux lignes",
+  "56b3ec0ed2a93d48": "Affiche les fils des dossiers sur deux lignes : le titre, puis la branche, la pull request et l’agent.",
   "c8c52fccfab3ed12": "Jours d’inactivité",
   "bd1801b4c1402c9f": "Les valeurs par défaut de clôture automatique diffèrent",
   "a39859173ceced06": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent en haut de la liste quand ils ont besoin de vous. Tant que l’option est activée, les fils actifs sont triés par date et ne peuvent pas être déplacés.",
+  "2a3a1fa965c0e9b5": "La barre latérale classique des Labs n’a pas de section En cours.",
   "3a260203f2c67208": "Les rapports sont envoyés à l'équipe T3. Un rapport demandé vous est d'abord présenté dans une carte, avec un résumé des derniers tours. Activez « Inclure la conversation » dans cette carte pour ajouter les messages des tours concernés par le rapport.",
   "dd96626316161779": ["Télécharger ", ["model"], " ?"],
   "99efdf5c165f63db": [
@@ -12156,6 +12341,9 @@
   "c574c9ec59fa6145": "limites d’utilisation",
   "0fd8b9a4441ca901": "reprise automatique",
   "4fa5f8de74277060": "comportement des fils",
+  "302e0389a4e90eec": "configuration du fournisseur",
+  "f217ad036423f17a": "modèles personnalisés",
+  "6dc27602649dcf1c": "générateurs de texte",
   "71f9ecae9e2b676f": "co-auteurs",
   "b97458947ebf9019": "cloner dans des dossiers par hôte",
   "a9030c9eba6d00fd": "associer une machine",
@@ -12616,6 +12804,8 @@
   "b502327429c3d723": "Retour sur l’approbation",
   "95954cda3130bded": "Envoyez votre réponse à l’approbation sans pièces jointes ni contexte ajouté.",
   "3dc87739c7bec663": "Impossible de modifier le message",
+  "eda253da04e29074": "Impossible d’ajouter la réponse",
+  "2e140f753ada3de8": "Retirez un élément de contexte du brouillon et réessayez.",
   "2d70e3b344c65591": "La conversation n’a pas pu être affichée",
   "3931dd33281646aa": "Démarrage de la tâche…",
   "1e4799a24780496c": "Copier le lien du prompt",
@@ -12623,7 +12813,9 @@
   "a2195e7a986c1341": "En attente",
   "c2cd1abeed1da46d": "Compactage du contexte",
   "c37f986818531665": "Modifier le message en attente",
+  "6e597eeb80483dda": "Modifier à partir d’ici",
   "de5331276861cb54": "Copier le message",
+  "11fc20f20336b19a": "Répondre à cette réponse",
   "afe99176d9110617": "Créer un fork depuis cette réponse",
   "6742616f8bdf1698": ["Fork de ", ["title"]],
   "5280dada1f877583": "Partager la réponse",
@@ -12656,6 +12848,11 @@
   "ded43a280aed9f20": "Ouvrir le fil",
   "5097fdc4275cdf52": "Automatisation",
   "7635dd64bbbe10ec": "Ouvrir l’automatisation",
+  "2fd8f7b2b667030c": "Aucun résultat",
+  "af52301cc40d02ae": [["current"], " sur ", ["total"]],
+  "4764ea56fa675e1b": "Rechercher dans le fil",
+  "de15a761c845d969": "Résultat précédent",
+  "0a64b8e3c2f85eed": "Résultat suivant",
   "36e611becc48c0fc": "Aucun script de projet",
   "e4cc0c9d2dab4b7a": "Ce projet n’a pas encore de script enregistré",
   "ff14af278ec777a8": ["Ignorer le message de ", ["guestName"]],
@@ -12735,7 +12932,9 @@
   "fd0e3dabf28f6c06": "Paramètres du fil",
   "92482884b20a2264": "Annuler les paramètres du fil",
   "686ff5c5493e3e5b": "Filtres de modèles",
+  "056a7d2d40da10d3": "Favoris uniquement",
   "c1899370994a56c8": "Fournisseur",
+  "3810eda57e4cf9bb": "Afficher les anciens modèles",
   "6981a79a41fb2188": "Enregistrer",
   "58ca2fa0558f5710": "Terminé",
   "44e006e05711cd76": "Option",
@@ -13007,6 +13206,19 @@
       }
     ]
   ],
+  "a715ce72da3d53da": "Attendez la fin de la préparation des pièces jointes avant de revenir en arrière.",
+  "980cff31e6185c9d": "Faites de la place dans la zone de saisie pour les pièces jointes de ce message avant de revenir en arrière.",
+  "c7b7ceb884664b8e": "Ce message contient une pièce jointe qui ne peut pas être restaurée.",
+  "0b183e0210f2132e": ["Could not restore attachment: ", ["name"]],
+  "93717e3bddedb02e": ["Some repositories were not rewound: ", ["repositories"]],
+  "9148aa99d92e4736": "Échec de la restauration de l’état du fil.",
+  "610f839389fc092f": "Modifier à partir d’ici ?",
+  "ee747bf0474aae28": "Ramenez la conversation à son état avant ce message. Votre texte et vos pièces jointes reviennent dans la zone de rédaction. La restauration des dépôts annule aussi les modifications dans les arbres de travail de cette conversation.",
+  "60b47cdaf099d2e1": "Ramenez la conversation à son état avant ce message. Votre texte et vos pièces jointes reviennent dans la zone de rédaction. La restauration des fichiers annule aussi vos propres modifications.",
+  "cfc772bdf88d9238": "Ramenez la conversation à son état avant ce message. Votre texte et vos pièces jointes reviennent dans la zone de rédaction.",
+  "0548d03c9b20dae3": "Annuler aussi les dépôts",
+  "578c5e17788600b9": "Annuler aussi les fichiers",
+  "50929c5aabf537e6": "Revenir en arrière en gardant les modifications",
   "5661986afecc9e5e": "Réorientation · en attente de lecture",
   "270bc6ec122a3a2f": "Réorientation en attente : l’agent la lira une fois la commande en cours terminée",
   "f79d0bbc0cdc88f6": "Réorientation",
@@ -13242,6 +13454,32 @@
   "6cd19936ba9f9f89": "Relancer la dictée",
   "136e886dfbe5951a": "L’enregistreur vocal n’est pas prêt. Réessayez.",
   "8aa3e3ac3bbc5255": "Mettez à jour T3 Code pour transcrire dans un environnement.",
+  "c3c908dbd23cc9b6": "Définitions des workflows",
+  "3a681867f2b88ae0": "Cette connexion ne peut pas lire les fichiers de workflow.",
+  "7ad749f81eeb244e": "Activez les workflows sur cet environnement pour accéder à leurs définitions.",
+  "cffdc2b20cace254": "Chargement des fichiers de workflow…",
+  "1ce920b89708c841": "Paramètres des workflows",
+  "92ac6da04ef4bdfb": "Aucun fichier de workflow",
+  "8e999a3e77c6d9cc": "Nouveau fichier",
+  "f1b07f6969cbae2f": "Nom du fichier",
+  "8239001150fd1c8a": "Un fichier porte déjà ce nom.",
+  "2519cd8ff0d2b234": "Impossible de supprimer le fichier.",
+  "46d4a34f157e293d": "Le fichier a changé sur le serveur. Chargez sa version actuelle avant de continuer.",
+  "36b10cd94c2fcfd5": "Le fichier a été supprimé. Des erreurs de workflow subsistent.",
+  "9bede76932d0f612": "Enregistré, mais il ne s’exécute pas encore.",
+  "a88a5f313dac798f": "Enregistré",
+  "63116f18ff3fa547": ["Supprimer ", ["file"], " ?"],
+  "827fe24206e6d7e0": "Vous ne pourrez plus lancer les workflows de ce fichier.",
+  "b2b0196ed100a298": "Modifications non enregistrées",
+  "71a025aee4f7fe1d": "Le fichier a changé sur le serveur.",
+  "bb94dc68dfdef4fd": "Connectez ou sélectionnez un environnement pour gérer les workflows.",
+  "a609c61010f71172": "Les paramètres des workflows sont indisponibles sur cette connexion.",
+  "287867fea5d7fc43": "Activer les workflows",
+  "f59e0f212df9788b": "Les exécutions en cours resteront en attente jusqu’à la réactivation des workflows.",
+  "b02798098387a77e": "Exécutions ignorées conservées",
+  "a21412dfabab1370": "Nombre d’exécutions ignorées à conserver par workflow. Les exécutions qui ont effectué du travail sont toujours conservées.",
+  "86653f8cd5deb1b7": ["Saisissez un nombre entier entre 0 et ", ["max"], "."],
+  "a8db80235fa5f820": "Rétablir la valeur par défaut des exécutions ignorées conservées",
   "60fbd9ca94b40a70": ["Raison pour ", ["title"]],
   "5609160185fd6322": [
     "question posée",
@@ -13300,6 +13538,11 @@
       "v": "v"
     }
   ],
+  "9dbf917dfdea46b5": "Définitions",
+  "0100d21265d952a6": "Un fichier de workflow présente un problème.",
+  "a57aea554e69fd27": "Ouvrir les définitions",
+  "a0c6c07c362d1f2f": "Un workflow réunit des agents, du code, des tâches planifiées et des questions à votre intention dans une exécution qui persiste après les redémarrages.",
+  "1f234f546c8cb9d5": "Tous les workflows",
   "f86e230035fbc5eb": "Filtrer les tickets",
   "34bb3200495d37ad": "Filtrer les pull requests",
   "51e4c77f8ed218f0": [
@@ -13478,254 +13721,5 @@
   "1ab119761e56e578": "Définit les apparences claire et sombre",
   "24acaf6376f08666": ["Thème ", ["theme"]],
   "fc81bc22e1922b68": ["Apparence ", ["mode"]],
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
-  "8c543c73a3b7c3f5": "Retirer un serveur MCP",
-  "97c5edf5963a188d": "Lister les serveurs MCP",
-  "aef5df95b3f3c660": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Serveurs MCP vérifiés ", ["count"], " fois"],
-        "other": ["Serveurs MCP vérifiés ", ["count"], " fois"]
-      }
-    ]
-  ],
-  "51963f5d0bd9ccdf": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Serveurs MCP listés",
-        "declined": "Liste des serveurs MCP refusée",
-        "failed": "Impossible de lister les serveurs MCP",
-        "inProgress": "Liste des serveurs MCP en cours",
-        "other": "Liste des serveurs MCP en cours",
-        "stopped": "Liste des serveurs MCP arrêtée"
-      }
-    ]
-  ],
-  "b4bd920198f2446f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["", ["count"], " serveur MCP retiré"],
-        "other": ["", ["count"], " serveurs MCP retirés"]
-      }
-    ]
-  ],
-  "eb9a5eca00ab1289": "Configurer un serveur MCP",
-  "e6cda34a73899236": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Serveur MCP configuré",
-        "declined": "Configuration d'un serveur MCP refusée",
-        "failed": "Impossible de configurer un serveur MCP",
-        "inProgress": "Configuration d'un serveur MCP",
-        "other": "Configuration d'un serveur MCP",
-        "stopped": "Configuration d'un serveur MCP arrêtée"
-      }
-    ]
-  ],
-  "e9b9f9db57cc859f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["", ["count"], " serveur MCP configuré"],
-        "other": ["", ["count"], " serveurs MCP configurés"]
-      }
-    ]
-  ],
-  "5ab61492f25b40ff": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Serveur MCP retiré",
-        "declined": "Retrait d'un serveur MCP refusé",
-        "failed": "Impossible de retirer un serveur MCP",
-        "inProgress": "Retrait d'un serveur MCP",
-        "other": "Retrait d'un serveur MCP",
-        "stopped": "Retrait d'un serveur MCP arrêté"
-      }
-    ]
-  ],
-  "f80b4b6d124f8863": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentative de configuration de ", ["count"], " serveur MCP"],
-        "other": ["Tentative de configuration de ", ["count"], " serveurs MCP"]
-      }
-    ]
-  ],
-  "b9a1b086b2f18ed6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentative de retrait de ", ["count"], " serveur MCP"],
-        "other": ["Tentative de retrait de ", ["count"], " serveurs MCP"]
-      }
-    ]
-  ],
-  "888e374f90f72c5c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentative de vérification des serveurs MCP ", ["count"], " fois"],
-        "other": ["Tentative de vérification des serveurs MCP ", ["count"], " fois"]
-      }
-    ]
-  ],
-  "9d32746c0e493ffb": "Bêta",
-  "ccc1e5c173b087a2": "Barre latérale classique (regrouper par projet)",
-  "305873990baf4738": "Regroupe les fils de la barre latérale dans des dossiers de projet. Les fils épinglés restent en haut, les fils reportés et clos restent sous les dossiers.",
-  "6601877529f4e924": "Lignes de dossier sur deux lignes",
-  "56b3ec0ed2a93d48": "Affiche les fils des dossiers sur deux lignes : le titre, puis la branche, la pull request et l’agent.",
-  "2a3a1fa965c0e9b5": "La barre latérale classique des Labs n’a pas de section En cours.",
-  "ba74e391e0b107cb": "Impossible de faire une capture d’écran",
-  "e64c93044ac166cc": "Inspecter un élément",
-  "5fbb0c4aa0187270": "Joindre la capture d’écran",
-  "b7c494a23aadbf6e": "Touchez un élément pour l’inspecter.",
-  "1011bed18e781abc": "Impossible d’inspecter cet élément.",
-  "cd663c777e47df47": ["Élément sélectionné : ", ["element"]],
-  "948e55075dcb4c18": "Joindre l’élément",
-  "0a64b8e3c2f85eed": "Résultat suivant",
-  "2fd8f7b2b667030c": "Aucun résultat",
-  "4764ea56fa675e1b": "Rechercher dans le fil",
-  "af52301cc40d02ae": [["current"], " sur ", ["total"]],
-  "de15a761c845d969": "Résultat précédent",
-  "00170ec99e166656": "Installer",
-  "0794036b19b42b35": "Saisissez une URL de base HTTP ou HTTPS valide.",
-  "0cecfefa048a21fc": "Supprimer l’installation gérée ?",
-  "0e6a9371d9d7ca3f": "Supprimer l’installation gérée",
-  "0ebfdc9051cd91f8": "Utiliser la CLI existante",
-  "11fa5f1c03bf5eca": "Paramètre du fournisseur non valide",
-  "15166c1be00d83be": "Indisponible",
-  "16acdbf70471d4a5": "Supprimer le modèle personnalisé",
-  "245c4473a9c5c88f": "Modèles",
-  "28b8d8e08db34237": "L’installation automatique est indisponible dans cet environnement.",
-  "302e0389a4e90eec": "configuration du fournisseur",
-  "30a1ba2ff0c27d24": "Identifiant enregistré",
-  "3655b033c8a9821f": "Environnement d’exécution géré",
-  "3afd68ce7b2d47e6": "Le modèle a répondu",
-  "414fa5c5df73621c": "Aucun fournisseur configuré.",
-  "4265e695f151ea5e": ["Cette action télécharge et exécute l’agent sur ", ["environment"], "."],
-  "49ad65368084a41a": "Fournisseurs d’agents",
-  "4b9c4c76be67e6fe": "Installer le fournisseur",
-  "4d08ef7e1e32caec": ["Installer ", ["provider"], " ?"],
-  "4fdb2a526ade85cd": [
-    "Configurez ",
-    ["provider"],
-    " dans la section Fournisseurs des paramètres ou choisissez un autre modèle."
-  ],
-  "53d3787f1630d071": "Modifier le générateur de texte",
-  "5aed4b52decb6bc4": "Cette action peut arrêter les fils qui utilisent ce fournisseur. Leur historique est conservé.",
-  "5d91deb6e6c5cb88": "Prêt",
-  "685a060e2cfa4722": "Aucun modèle trouvé.",
-  "693ea2b78c273b2a": "Installé",
-  "6a38f2d3be8b074b": ["Modifier le compte ", ["account"]],
-  "6dc27602649dcf1c": "générateurs de texte",
-  "7471dec1deaa688e": "Supprimer le fournisseur",
-  "7612b822d2998dfd": "Mode de configuration",
-  "809fa4674096b00a": "Impossible de terminer la configuration",
-  "85c39a6b8c168241": "Annuler l’installation",
-  "9064800223f7e641": "Générateurs de texte",
-  "91c2690e2324b11c": "Afficher les paramètres avancés",
-  "92ccd247163bf019": "Enregistrer le modèle personnalisé",
-  "969c6dfdfacd5f51": "À vérifier",
-  "9725ee77a6ba783e": "Ajouter un générateur de texte",
-  "9a75e164308d1946": "Type d’API",
-  "a036c2568489f062": "Choisir un autre fournisseur",
-  "a1dd2ca7b02c0f85": "ACP Registry",
-  "a272c603e6cece3f": "Cette action supprime l’exécutable de cet environnement.",
-  "aa78a8ca0a26b798": "Installation",
-  "ad1802573ba5e116": "ID du modèle personnalisé",
-  "b35f3e01cce70c76": "Réinitialiser",
-  "b9d02a686ed84303": "Compatible avec OpenAI",
-  "bd25b528a9b8bf86": "Tester un modèle",
-  "bd70b4e4ab279652": "Configuration",
-  "be29610175cd8133": "Modèles personnalisés",
-  "c1700d02d01e7577": "Rechercher dans l’ACP Registry",
-  "c2beebce85252a36": "Nom affiché",
-  "c62baa2578778179": "Aucun agent trouvé.",
-  "c83ff631bfff9488": "Masquer les paramètres avancés",
-  "d70970c7c2262b55": "Connectez une API de modèles pour les tâches de génération de texte.",
-  "d725033c80fa1a30": "Supprimer le générateur de texte ?",
-  "da82f21d1959a5dc": "Ajouter un modèle personnalisé",
-  "ddddc050f96d99f0": "Réinitialiser les paramètres du fournisseur ?",
-  "de3c07c7c46e19f3": "Réinstaller le fournisseur",
-  "df0b1926f0b24578": "Ajouter un fournisseur",
-  "e2acb2fba965adf0": "Ce fournisseur n’est plus disponible.",
-  "e3bcbdf8ebce4b1f": "Configurer le fournisseur",
-  "e49918b37679f2a3": "URL de base",
-  "e67fe0f46b00a2a3": "Ajouter un modèle",
-  "ee6fca7b65411a29": "Supprimer le générateur de texte",
-  "f0b98bfec9cb3338": "Nom du modèle",
-  "f1a040ab0109b4df": "Charger les modèles",
-  "f1b7ad070a2ebfee": "Supprimer le fournisseur ?",
-  "f217ad036423f17a": "modèles personnalisés",
-  "f5baead87cba50be": "Parcourir le registre ACP",
-  "fa094f2c71792953": "Réinitialiser les paramètres du fournisseur",
-  "20da9b174a688145": "Le fichier a changé sur la machine hôte. Copiez vos modifications avant de rouvrir le fichier.",
-  "2c06435d55ed1192": "Modifier le fichier",
-  "f63fb71a692af97e": "Contenu du fichier",
-  "0548d03c9b20dae3": "Annuler aussi les dépôts",
-  "0b183e0210f2132e": ["Could not restore attachment: ", ["name"]],
-  "11fc20f20336b19a": "Répondre à cette réponse",
-  "2e140f753ada3de8": "Retirez un élément de contexte du brouillon et réessayez.",
-  "50929c5aabf537e6": "Revenir en arrière en gardant les modifications",
-  "578c5e17788600b9": "Annuler aussi les fichiers",
-  "60b47cdaf099d2e1": "Ramenez la conversation à son état avant ce message. Votre texte et vos pièces jointes reviennent dans la zone de rédaction. La restauration des fichiers annule aussi vos propres modifications.",
-  "610f839389fc092f": "Modifier à partir d’ici ?",
-  "6e597eeb80483dda": "Modifier à partir d’ici",
-  "7b4c5b2f6a7cacd3": "Le fil a changé. Sélectionnez un message pour revenir en arrière à nouveau.",
-  "9148aa99d92e4736": "Échec de la restauration de l’état du fil.",
-  "93717e3bddedb02e": ["Some repositories were not rewound: ", ["repositories"]],
-  "980cff31e6185c9d": "Faites de la place dans la zone de saisie pour les pièces jointes de ce message avant de revenir en arrière.",
-  "a715ce72da3d53da": "Attendez la fin de la préparation des pièces jointes avant de revenir en arrière.",
-  "b4166372ce095fd6": "Délai dépassé en attendant le retour en arrière du fil.",
-  "c7b7ceb884664b8e": "Ce message contient une pièce jointe qui ne peut pas être restaurée.",
-  "cfc772bdf88d9238": "Ramenez la conversation à son état avant ce message. Votre texte et vos pièces jointes reviennent dans la zone de rédaction.",
-  "eda253da04e29074": "Impossible d’ajouter la réponse",
-  "ee747bf0474aae28": "Ramenez la conversation à son état avant ce message. Votre texte et vos pièces jointes reviennent dans la zone de rédaction. La restauration des dépôts annule aussi les modifications dans les arbres de travail de cette conversation.",
-  "0100d21265d952a6": "Un fichier de workflow présente un problème.",
-  "1ce920b89708c841": "Paramètres des workflows",
-  "1f234f546c8cb9d5": "Tous les workflows",
-  "2519cd8ff0d2b234": "Impossible de supprimer le fichier.",
-  "287867fea5d7fc43": "Activer les workflows",
-  "36b10cd94c2fcfd5": "Le fichier a été supprimé. Des erreurs de workflow subsistent.",
-  "3a681867f2b88ae0": "Cette connexion ne peut pas lire les fichiers de workflow.",
-  "46d4a34f157e293d": "Le fichier a changé sur le serveur. Chargez sa version actuelle avant de continuer.",
-  "63116f18ff3fa547": ["Supprimer ", ["file"], " ?"],
-  "71a025aee4f7fe1d": "Le fichier a changé sur le serveur.",
-  "7ad749f81eeb244e": "Activez les workflows sur cet environnement pour accéder à leurs définitions.",
-  "8239001150fd1c8a": "Un fichier porte déjà ce nom.",
-  "827fe24206e6d7e0": "Vous ne pourrez plus lancer les workflows de ce fichier.",
-  "86653f8cd5deb1b7": ["Saisissez un nombre entier entre 0 et ", ["max"], "."],
-  "8e999a3e77c6d9cc": "Nouveau fichier",
-  "92ac6da04ef4bdfb": "Aucun fichier de workflow",
-  "9bede76932d0f612": "Enregistré, mais il ne s’exécute pas encore.",
-  "9dbf917dfdea46b5": "Définitions",
-  "a0c6c07c362d1f2f": "Un workflow réunit des agents, du code, des tâches planifiées et des questions à votre intention dans une exécution qui persiste après les redémarrages.",
-  "a21412dfabab1370": "Nombre d’exécutions ignorées à conserver par workflow. Les exécutions qui ont effectué du travail sont toujours conservées.",
-  "a57aea554e69fd27": "Ouvrir les définitions",
-  "a609c61010f71172": "Les paramètres des workflows sont indisponibles sur cette connexion.",
-  "a88a5f313dac798f": "Enregistré",
-  "a8db80235fa5f820": "Rétablir la valeur par défaut des exécutions ignorées conservées",
-  "b02798098387a77e": "Exécutions ignorées conservées",
-  "b2b0196ed100a298": "Modifications non enregistrées",
-  "b43641ed4dc3539a": "Workflows",
-  "bb94dc68dfdef4fd": "Connectez ou sélectionnez un environnement pour gérer les workflows.",
-  "c3c908dbd23cc9b6": "Définitions des workflows",
-  "cffdc2b20cace254": "Chargement des fichiers de workflow…",
-  "f1b07f6969cbae2f": "Nom du fichier",
-  "f59e0f212df9788b": "Les exécutions en cours resteront en attente jusqu’à la réactivation des workflows."
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
 }
