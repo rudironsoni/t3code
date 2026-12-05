@@ -13583,5 +13583,24 @@
         "other": ["Tentative de vérification des serveurs MCP ", ["count"], " fois"]
       }
     ]
-  ]
+  ],
+  "0548d03c9b20dae3": "Annuler aussi les dépôts",
+  "0b183e0210f2132e": ["Could not restore attachment: ", ["name"]],
+  "11fc20f20336b19a": "Répondre à cette réponse",
+  "2e140f753ada3de8": "Retirez un élément de contexte du brouillon et réessayez.",
+  "50929c5aabf537e6": "Revenir en arrière en gardant les modifications",
+  "578c5e17788600b9": "Annuler aussi les fichiers",
+  "60b47cdaf099d2e1": "Ramenez la conversation à son état avant ce message. Votre texte et vos pièces jointes reviennent dans la zone de rédaction. La restauration des fichiers annule aussi vos propres modifications.",
+  "610f839389fc092f": "Modifier à partir d’ici ?",
+  "6e597eeb80483dda": "Modifier à partir d’ici",
+  "7b4c5b2f6a7cacd3": "Le fil a changé. Sélectionnez un message pour revenir en arrière à nouveau.",
+  "9148aa99d92e4736": "Échec de la restauration de l’état du fil.",
+  "93717e3bddedb02e": ["Some repositories were not rewound: ", ["repositories"]],
+  "980cff31e6185c9d": "Faites de la place dans la zone de saisie pour les pièces jointes de ce message avant de revenir en arrière.",
+  "a715ce72da3d53da": "Attendez la fin de la préparation des pièces jointes avant de revenir en arrière.",
+  "b4166372ce095fd6": "Délai dépassé en attendant le retour en arrière du fil.",
+  "c7b7ceb884664b8e": "Ce message contient une pièce jointe qui ne peut pas être restaurée.",
+  "cfc772bdf88d9238": "Ramenez la conversation à son état avant ce message. Votre texte et vos pièces jointes reviennent dans la zone de rédaction.",
+  "eda253da04e29074": "Impossible d’ajouter la réponse",
+  "ee747bf0474aae28": "Ramenez la conversation à son état avant ce message. Votre texte et vos pièces jointes reviennent dans la zone de rédaction. La restauration des dépôts annule aussi les modifications dans les arbres de travail de cette conversation."
 }
