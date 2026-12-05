@@ -13538,5 +13538,10 @@
         "other": ["Intentó revisar los servidores MCP ", ["count"], " veces"]
       }
     ]
-  ]
+  ],
+  "0a64b8e3c2f85eed": "Coincidencia siguiente",
+  "2fd8f7b2b667030c": "Sin coincidencias",
+  "4764ea56fa675e1b": "Buscar en el hilo",
+  "af52301cc40d02ae": [["current"], " de ", ["total"]],
+  "de15a761c845d969": "Coincidencia anterior"
 }

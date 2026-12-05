@@ -14591,5 +14591,10 @@
         "other": ["Próbowano sprawdzić serwery MCP ", ["count"], " razy"]
       }
     ]
-  ]
+  ],
+  "0a64b8e3c2f85eed": "Następne dopasowanie",
+  "2fd8f7b2b667030c": "Brak dopasowań",
+  "4764ea56fa675e1b": "Znajdź w wątku",
+  "af52301cc40d02ae": [["current"], " z ", ["total"]],
+  "de15a761c845d969": "Poprzednie dopasowanie"
 }
