@@ -14591,5 +14591,12 @@
         "other": ["Próbowano sprawdzić serwery MCP ", ["count"], " razy"]
       }
     ]
-  ]
+  ],
+  "ba74e391e0b107cb": "Nie można wykonać zrzutu ekranu",
+  "e64c93044ac166cc": "Zbadaj element",
+  "5fbb0c4aa0187270": "Dołącz zrzut ekranu",
+  "b7c494a23aadbf6e": "Dotknij elementu, aby go zbadać.",
+  "1011bed18e781abc": "Nie można zbadać tego elementu.",
+  "cd663c777e47df47": ["Wybrano ", ["element"]],
+  "948e55075dcb4c18": "Dołącz element"
 }

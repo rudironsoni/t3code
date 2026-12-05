@@ -13396,5 +13396,12 @@
         "other": ["Försökte kontrollera MCP-servrar ", ["count"], " gånger"]
       }
     ]
-  ]
+  ],
+  "ba74e391e0b107cb": "Det gick inte att ta en skärmbild",
+  "e64c93044ac166cc": "Inspektera element",
+  "5fbb0c4aa0187270": "Bifoga skärmbild",
+  "b7c494a23aadbf6e": "Tryck på ett element för att inspektera det.",
+  "1011bed18e781abc": "Det gick inte att inspektera det här elementet.",
+  "cd663c777e47df47": ["Valt element: ", ["element"]],
+  "948e55075dcb4c18": "Bifoga element"
 }

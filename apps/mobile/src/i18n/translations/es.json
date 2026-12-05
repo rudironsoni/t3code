@@ -13538,5 +13538,12 @@
         "other": ["Intentó revisar los servidores MCP ", ["count"], " veces"]
       }
     ]
-  ]
+  ],
+  "ba74e391e0b107cb": "No se pudo capturar la pantalla",
+  "e64c93044ac166cc": "Inspeccionar elemento",
+  "5fbb0c4aa0187270": "Adjuntar captura de pantalla",
+  "b7c494a23aadbf6e": "Toca un elemento para inspeccionarlo.",
+  "1011bed18e781abc": "No se pudo inspeccionar este elemento.",
+  "cd663c777e47df47": ["Elemento seleccionado: ", ["element"]],
+  "948e55075dcb4c18": "Adjuntar elemento"
 }

@@ -13576,5 +13576,12 @@
         "other": ["Versucht, MCP-Server ", ["count"], "-mal zu prüfen"]
       }
     ]
-  ]
+  ],
+  "ba74e391e0b107cb": "Screenshot konnte nicht aufgenommen werden",
+  "e64c93044ac166cc": "Element untersuchen",
+  "5fbb0c4aa0187270": "Screenshot anhängen",
+  "b7c494a23aadbf6e": "Tippe auf ein Element, um es zu untersuchen.",
+  "1011bed18e781abc": "Dieses Element konnte nicht untersucht werden.",
+  "cd663c777e47df47": [["element"], " ausgewählt"],
+  "948e55075dcb4c18": "Element anhängen"
 }

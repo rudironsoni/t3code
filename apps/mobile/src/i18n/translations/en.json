@@ -13323,5 +13323,12 @@
         "other": ["Tried to check MCP servers ", ["count"], " times"]
       }
     ]
-  ]
+  ],
+  "ba74e391e0b107cb": "Could not capture screenshot",
+  "e64c93044ac166cc": "Inspect element",
+  "5fbb0c4aa0187270": "Attach screenshot",
+  "b7c494a23aadbf6e": "Tap an element to inspect it.",
+  "1011bed18e781abc": "Could not inspect this element.",
+  "cd663c777e47df47": ["Selected ", ["element"]],
+  "948e55075dcb4c18": "Attach element"
 }
