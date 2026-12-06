@@ -14177,5 +14177,8 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Aus Warteschlange entfernen",
-  "a8edc9a3b31cf829": "Aus Warteschlange entfernen?"
+  "a8edc9a3b31cf829": "Aus Warteschlange entfernen?",
+  "20da9b174a688145": "Die Datei wurde auf dem Host geändert. Kopiere deine Änderungen, bevor du die Datei erneut öffnest.",
+  "2c06435d55ed1192": "Datei bearbeiten",
+  "f63fb71a692af97e": "Dateiinhalt"
 }

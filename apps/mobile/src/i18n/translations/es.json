@@ -14143,5 +14143,8 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Quitar de la cola",
-  "a8edc9a3b31cf829": "¿Quitar de la cola?"
+  "a8edc9a3b31cf829": "¿Quitar de la cola?",
+  "20da9b174a688145": "El archivo cambió en el equipo remoto. Copia tus cambios antes de volver a abrirlo.",
+  "2c06435d55ed1192": "Editar archivo",
+  "f63fb71a692af97e": "Contenido del archivo"
 }

@@ -14184,5 +14184,8 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Retirer de la file d’attente",
-  "a8edc9a3b31cf829": "Retirer de la file d’attente ?"
+  "a8edc9a3b31cf829": "Retirer de la file d’attente ?",
+  "20da9b174a688145": "Le fichier a changé sur la machine hôte. Copiez vos modifications avant de rouvrir le fichier.",
+  "2c06435d55ed1192": "Modifier le fichier",
+  "f63fb71a692af97e": "Contenu du fichier"
 }
