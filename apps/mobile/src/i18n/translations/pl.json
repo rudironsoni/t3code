@@ -15555,5 +15555,8 @@
   "1200e62a6d540c14": [["hop"], " · Nie sprawdzono"],
   "35191466396e93e0": ["+", ["percent"], "% teraz"],
   "eb1790e015a8b351": ["+", ["percent"], "% resetuje się za chwilę"],
-  "8e371011c030c973": ["+", ["percent"], "% za ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], "% za ", ["duration"]],
+  "20da9b174a688145": "Plik zmienił się na hoście. Skopiuj swoje zmiany przed ponownym otwarciem pliku.",
+  "2c06435d55ed1192": "Edytuj plik",
+  "f63fb71a692af97e": "Zawartość pliku"
 }

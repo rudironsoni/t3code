@@ -14199,5 +14199,8 @@
   "1200e62a6d540c14": [["hop"], " · Not checked"],
   "35191466396e93e0": ["+", ["percent"], "% now"],
   "eb1790e015a8b351": ["+", ["percent"], "% Resets momentarily"],
-  "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]],
+  "20da9b174a688145": "The file changed on the host. Copy your edits before reopening the file.",
+  "2c06435d55ed1192": "Edit file",
+  "f63fb71a692af97e": "File contents"
 }
