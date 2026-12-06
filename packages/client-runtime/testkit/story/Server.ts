@@ -374,7 +374,7 @@ const runCommandImpl = <Payload, A, E>(
   registry: AtomRegistry.AtomRegistry,
   command: Parameters<typeof runAtomCommand<Payload, A, E>>[1],
   payload: Payload,
-): Effect.Effect<void, ClientStoryStepError> =>
+): Effect.Effect<A, ClientStoryStepError> =>
   Effect.promise((signal) =>
     runAtomCommand(registry, command, payload, {
       reportFailure: false,
@@ -383,7 +383,7 @@ const runCommandImpl = <Payload, A, E>(
     }),
   ).pipe(
     Effect.flatMap((result) => {
-      if (AsyncResult.isSuccess(result)) return Effect.void;
+      if (AsyncResult.isSuccess(result)) return Effect.succeed(result.value);
       const cause = Cause.squash(result.cause);
       return Effect.fail(
         new ClientStoryStepError({
@@ -647,6 +647,57 @@ export const Server = {
     );
   },
 
+  concurrentProviderInstalls(host: HostRef): StoryStep {
+    return doStep("install two providers with a duplicate request", (state) =>
+      Effect.gen(function* () {
+        const { atoms, registry } = booted(state);
+        const install = (id: string) =>
+          runCommandImpl("startProviderInstall", registry, atoms.startProviderInstall, {
+            environmentId: host.environmentId,
+            input: { instanceId: ProviderInstanceId.make(id) },
+          });
+        const results = yield* Effect.all(
+          [install("codex"), install("codex"), install("antigravity")],
+          { concurrency: "unbounded" },
+        );
+        expect(results.map((result) => result.driver)).toEqual(["codex", "codex", "antigravity"]);
+      }),
+    );
+  },
+
+  toggleDuringProviderUpdate(host: HostRef): StoryStep {
+    return doStep("toggle Codex during an OpenCode update", (state) =>
+      Effect.gen(function* () {
+        const { atoms, registry } = booted(state);
+        const started = yield* Deferred.make<void>();
+        state
+          .host(host)
+          .setRpcHandler(WS_METHODS.serverUpdateProvider, () =>
+            Deferred.succeed(started, undefined).pipe(Effect.asVoid),
+          );
+        const environmentId = host.environmentId;
+        yield* Effect.forkChild(
+          runCommandImpl("updateProvider", registry, atoms.updateProvider, {
+            environmentId,
+            input: { provider: ProviderDriverKind.make("opencode") },
+          }),
+        );
+        yield* Deferred.await(started);
+        yield* runCommandImpl("mutateProviderInstance", registry, atoms.mutateProviderInstance, {
+          environmentId,
+          input: {
+            patch: {},
+            providerInstanceMutation: {
+              operation: "upsert",
+              instanceId: ProviderInstanceId.make("codex"),
+              instance: { driver: ProviderDriverKind.make("codex"), enabled: false },
+            },
+          },
+        });
+      }),
+    );
+  },
+
   runCommand<K extends ServerCommandKey>(
     host: HostRef,
     key: K,
@@ -665,7 +716,7 @@ export const Server = {
           >
         >[1],
         { environmentId: host.environmentId, input },
-      );
+      ).pipe(Effect.asVoid);
     });
   },
 

@@ -17,7 +17,10 @@ import {
   type ServerConfig,
   type ServerLifecycleLegacyThreadMigrationPayload,
   type ServerSelfUpdateOutcome,
-  type ServerSettings,
+  ServerSettings,
+  ProviderSetupInput,
+  ProviderInstallState,
+  ProviderDriverKind,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
@@ -429,6 +432,49 @@ describe("Spec: Server Self-Update Recovery", () => {
       );
     },
   );
+});
+
+describe("Spec: Provider setup", () => {
+  it.effect("shares duplicate installs without blocking a different provider", () => {
+    const host = Server.host("provider-installs");
+    return Story.make({ name: "provider-installs", hosts: [host] })(
+      Server.connect(host),
+      Server.replyRpc<typeof ProviderInstallState, ProviderSetupInput>(
+        host,
+        WS_METHODS.providerInstallStart,
+        ProviderInstallState,
+        ({ input }) => ({
+          driver: ProviderDriverKind.make(input.instanceId),
+          operationId: null,
+          phase: "downloading" as const,
+          downloadedBytes: 0,
+          totalBytes: null,
+          version: null,
+          installedVersion: null,
+          canRemove: false,
+          message: null,
+        }),
+        { decodeInput: Schema.decodeUnknownSync(ProviderSetupInput) },
+      ),
+      Server.concurrentProviderInstalls(host),
+      Server.expectRpc(host, { [WS_METHODS.providerInstallStart]: 2 }),
+    );
+  });
+
+  it.effect("saves a provider toggle while another provider is updating", () => {
+    const host = Server.host("provider-toggle");
+    return Story.make({ name: "provider-toggle", hosts: [host] })(
+      Server.connect(host),
+      Server.replyRpc(
+        host,
+        WS_METHODS.serverUpdateSettings,
+        ServerSettings,
+        () => DEFAULT_SERVER_SETTINGS,
+      ),
+      Server.toggleDuringProviderUpdate(host),
+      Server.expectRpc(host, { [WS_METHODS.serverUpdateSettings]: 1 }),
+    );
+  });
 });
 
 describe("Spec: Server Config Cache and Provider Catalog Digests", () => {
