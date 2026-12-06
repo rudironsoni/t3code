@@ -4,6 +4,8 @@ Open **Browser** in the right panel or select a dev server in **Servers**. Use t
 
 Web and mobile stream tabs from the [host](./remote-access.md#browser-host-setup). Streamed tabs can't use your device's passkeys. On desktop, [forward remote ports](./remote-access.md#browser-on-a-remote-environment) to use your own browser.
 
+On mobile, take control of the tab and choose **Inspect element** from the tab menu. Tap an element, then choose **Attach element** to add it to your draft. To attach the visible page instead, choose **Attach screenshot** from the tab menu.
+
 ## Agent browser access
 
 **Settings → Browser → Agent browser access** applies to the next agent session for the environment or project. Turning it off leaves explicit [Claude in Chrome](./providers-claude.md#claude-in-chrome) settings intact. Choose **Take control** before interacting with an agent's tab, then release it to resume.

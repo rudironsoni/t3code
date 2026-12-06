@@ -4,8 +4,13 @@ import {
   PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE,
   PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE,
   type PreviewStreamHostSetup,
+  type PreviewStreamInspectInput,
+  type PreviewStreamInspection,
   type PreviewViewportSetting,
 } from "@t3tools/contracts/preview";
+import { ElementContextDetails } from "@t3tools/contracts/composerContext";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -20,6 +25,7 @@ export type PreviewStreamMouseButton = "none" | "left" | "middle" | "right";
 
 export interface PreviewStreamControl {
   readonly canOperate: boolean;
+  readonly supportsInspection?: boolean;
   readonly controller: "agent" | "you" | "another-viewer" | "unclaimed";
   readonly generation: number;
   readonly dialog: null | {
@@ -111,6 +117,7 @@ export type PreviewStreamInput =
   | { readonly type: "reload"; readonly ignoreCache?: boolean }
   | { readonly type: "stopLoading" }
   | { readonly type: "probe"; readonly x: number; readonly y: number }
+  | PreviewStreamInspectInput
   | { readonly type: "selectMenu"; readonly id: string; readonly index: number };
 
 export interface PreviewStreamDownload {
@@ -195,6 +202,8 @@ export interface PreviewStreamProbe {
   readonly editable: boolean;
 }
 
+const decodeInspectedElement = Schema.decodeUnknownOption(ElementContextDetails);
+
 export interface PreviewStreamPointer {
   readonly phase: "move" | "click";
   readonly x: number;
@@ -249,6 +258,7 @@ export interface PreviewStreamEvents {
   readonly onFrame: (jpeg: ArrayBuffer) => void;
   readonly onViewport: (viewport: PreviewStreamViewport) => void;
   readonly onProbe?: (probe: PreviewStreamProbe) => void;
+  readonly onInspection?: (inspection: PreviewStreamInspection) => void;
   readonly onPointer?: (pointer: PreviewStreamPointer) => void;
   readonly onControl?: (control: PreviewStreamControl) => void;
   readonly onClipboard?: (text: string) => void;
@@ -365,6 +375,7 @@ export function createPreviewStreamClient(
         height,
         editable,
         canOperate,
+        supportsInspection,
         controller,
         generation,
         dialog,
@@ -380,6 +391,7 @@ export function createPreviewStreamClient(
         options,
         selectedIndex,
         message: reason,
+        element,
       } = message as Record<string, unknown>;
       if (type === "frameCapSupported") {
         frameCapSupported = true;
@@ -451,6 +463,8 @@ export function createPreviewStreamClient(
         typeof editable === "boolean"
       ) {
         events.onProbe?.({ x, y, editable });
+      } else if (type === "inspection" && typeof id === "string") {
+        events.onInspection?.({ id, element: Option.getOrNull(decodeInspectedElement(element)) });
       } else if (
         type === "control" &&
         typeof canOperate === "boolean" &&
@@ -463,6 +477,7 @@ export function createPreviewStreamClient(
       ) {
         const nextControl: PreviewStreamControl = {
           canOperate,
+          ...(supportsInspection === true ? { supportsInspection } : {}),
           controller,
           generation,
           dialog,
