@@ -14,11 +14,13 @@ import {
   resolveBrowserProfiles,
 } from "@t3tools/contracts/browserProfile";
 import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
+import { ElementContextDetails } from "@t3tools/contracts/composerContext";
 import {
   DEFAULT_BROWSER_RECORDING_FRAME_RATE,
   FILL_PREVIEW_VIEWPORT,
   PreviewViewportSetting as PreviewViewportSettingSchema,
   PreviewClearProfileError,
+  PreviewStreamInspectInput,
   PREVIEW_TITLE_MAX_LENGTH,
   truncatePreviewTitle,
   type PreviewReportProfilesInput,
@@ -26,6 +28,7 @@ import {
   type PreviewEvent,
   type PreviewNavStatus,
   type PreviewSessionSnapshot,
+  type PreviewStreamInspection,
   type PreviewViewportSetting,
   type PreviewAppearancePreference,
 } from "@t3tools/contracts/preview";
@@ -151,6 +154,24 @@ const RECORDING_SCREENCAST = { format: "jpeg", quality: 90, everyNthFrame: 1 } a
 const RECORDING_BINARY_EXPORT_MIN_BYTES = 8 * 1024 * 1024;
 const RECORDING_DOWNLOAD_TIMEOUT_MS = 5_000;
 const decodeViewportSetting = Schema.decodeUnknownSync(PreviewViewportSettingSchema);
+const decodeInspectedElement = Schema.decodeUnknownOption(ElementContextDetails);
+const decodeInspectInput = Schema.decodeUnknownOption(PreviewStreamInspectInput);
+
+const INSPECT_ELEMENT_AT_POINT_SCRIPT = rawAsset("preview/inspectElementAtPoint.raw.js");
+
+async function inspectPageElement(session: CDPSession, x: number, y: number) {
+  const { frameTree } = await session.send("Page.getFrameTree");
+  const { executionContextId } = await session.send("Page.createIsolatedWorld", {
+    frameId: frameTree.frame.id,
+    worldName: "t3-preview-inspection",
+  });
+  const { result } = await session.send("Runtime.evaluate", {
+    contextId: executionContextId,
+    expression: `(${INSPECT_ELEMENT_AT_POINT_SCRIPT})(${x}, ${y})`,
+    returnByValue: true,
+  });
+  return Option.getOrNull(decodeInspectedElement(result.value));
+}
 const AGENT_CURSOR_MOVE_MS = 160;
 const AGENT_CURSOR_CLICK_LEAD_MS = 40;
 /** A dialog blocks page script, so a desktop size read gives up after this. */
@@ -249,6 +270,7 @@ export type ServerBrowserViewerOutput =
   | {
       readonly _tag: "control";
       readonly canOperate: boolean;
+      readonly supportsInspection: boolean;
       readonly controller: "agent" | "you" | "another-viewer" | "unclaimed";
       readonly generation: number;
       readonly dialog: {
@@ -265,6 +287,7 @@ export type ServerBrowserViewerOutput =
       readonly y: number;
       readonly editable: boolean;
     }
+  | ({ readonly _tag: "inspection" } & PreviewStreamInspection)
   | { readonly _tag: "clipboard"; readonly text: string }
   | {
       readonly _tag: "pointer";
@@ -755,6 +778,7 @@ const make = Effect.gen(function* () {
       viewer.push({
         _tag: "control",
         canOperate: viewer.canOperate,
+        supportsInspection: true,
         controller:
           tab.control.controller === viewer.id
             ? "you"
@@ -3755,6 +3779,19 @@ const make = Effect.gen(function* () {
           returnByValue: true,
         });
         viewer.push({ _tag: "probe", x, y, editable: result.result.value === true });
+        return;
+      }
+      case "inspect": {
+        const input = decodeInspectInput(message);
+        if (Option.isNone(input)) return;
+        const { id, x, y } = input.value;
+        const found = await runPromise(
+          Effect.promise(() => inspectPageElement(session, x, y).catch(() => null)).pipe(
+            Effect.timeoutOption("4 seconds"),
+            Effect.map(Option.getOrNull),
+          ),
+        );
+        viewer.push({ _tag: "inspection", id, element: found });
         return;
       }
     }
