@@ -20,6 +20,7 @@ import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
 import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useEnvironments } from "../../state/environments";
+import { WorkflowSkippedRunsSection } from "../workflows/WorkflowSkippedRunsSection";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -124,6 +125,13 @@ export function SettingsLabsRouteScreen() {
           setting="mcpGatewayEnabled"
           description={gt`T3 Code handles HTTP MCP sign-in. Sign in again here if you signed in elsewhere. Once T3 Code knows the tools, Claude starts command servers on first use. To start a server every session, use Settings → Tools. Changes apply when the agent restarts.`}
         />
+        <MachineBetaSection
+          title={gt`Workflows`}
+          icon="point.3.connected.trianglepath.dotted"
+          setting="workflowsEnabled"
+          description={gt`While off, existing runs wait until you turn Workflows on again.`}
+        />
+        <WorkflowSkippedRunsSection />
       </ScrollView>
     </SettingsScreen>
   );
@@ -324,7 +332,8 @@ type MachineBetaSetting =
   | "deleteOldToolCalls"
   | "threadGroupsEnabled"
   | "backgroundCompactionEnabled"
-  | "mcpGatewayEnabled";
+  | "mcpGatewayEnabled"
+  | "workflowsEnabled";
 
 /** One switch per connected machine that offers the beta, since each machine's own setting decides. */
 function MachineBetaSection({
