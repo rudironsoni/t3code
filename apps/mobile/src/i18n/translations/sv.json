@@ -13997,5 +13997,12 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Ta bort från kön",
-  "a8edc9a3b31cf829": "Ta bort från kön?"
+  "a8edc9a3b31cf829": "Ta bort från kön?",
+  "1011bed18e781abc": "Det gick inte att inspektera det här elementet.",
+  "5fbb0c4aa0187270": "Bifoga skärmbild",
+  "948e55075dcb4c18": "Bifoga element",
+  "b7c494a23aadbf6e": "Tryck på ett element för att inspektera det.",
+  "ba74e391e0b107cb": "Det gick inte att ta en skärmbild",
+  "cd663c777e47df47": ["Valt element: ", ["element"]],
+  "e64c93044ac166cc": "Inspektera element"
 }

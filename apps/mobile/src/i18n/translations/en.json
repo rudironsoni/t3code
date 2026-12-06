@@ -13916,5 +13916,12 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Remove from queue",
-  "a8edc9a3b31cf829": "Remove from queue?"
+  "a8edc9a3b31cf829": "Remove from queue?",
+  "1011bed18e781abc": "Could not inspect this element.",
+  "5fbb0c4aa0187270": "Attach screenshot",
+  "948e55075dcb4c18": "Attach element",
+  "b7c494a23aadbf6e": "Tap an element to inspect it.",
+  "ba74e391e0b107cb": "Could not capture screenshot",
+  "cd663c777e47df47": ["Selected ", ["element"]],
+  "e64c93044ac166cc": "Inspect element"
 }

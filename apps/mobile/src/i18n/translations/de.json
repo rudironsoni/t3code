@@ -14177,5 +14177,12 @@
     ")"
   ],
   "c868b348e6b2f4b0": "Aus Warteschlange entfernen",
-  "a8edc9a3b31cf829": "Aus Warteschlange entfernen?"
+  "a8edc9a3b31cf829": "Aus Warteschlange entfernen?",
+  "1011bed18e781abc": "Dieses Element konnte nicht untersucht werden.",
+  "5fbb0c4aa0187270": "Screenshot anhängen",
+  "948e55075dcb4c18": "Element anhängen",
+  "b7c494a23aadbf6e": "Tippe auf ein Element, um es zu untersuchen.",
+  "ba74e391e0b107cb": "Screenshot konnte nicht aufgenommen werden",
+  "cd663c777e47df47": [["element"], " ausgewählt"],
+  "e64c93044ac166cc": "Element untersuchen"
 }
