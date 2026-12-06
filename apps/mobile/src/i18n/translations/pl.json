@@ -15187,5 +15187,12 @@
       "v": "v"
     },
     "% wykorzystano do tej pory"
-  ]
+  ],
+  "1011bed18e781abc": "Nie można zbadać tego elementu.",
+  "5fbb0c4aa0187270": "Dołącz zrzut ekranu",
+  "948e55075dcb4c18": "Dołącz element",
+  "b7c494a23aadbf6e": "Dotknij elementu, aby go zbadać.",
+  "ba74e391e0b107cb": "Nie można wykonać zrzutu ekranu",
+  "cd663c777e47df47": ["Wybrano ", ["element"]],
+  "e64c93044ac166cc": "Zbadaj element"
 }

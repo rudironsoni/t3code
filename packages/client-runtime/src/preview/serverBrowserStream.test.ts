@@ -175,6 +175,100 @@ describe("preview stream control", () => {
     expect(client.send({ type: "dialog", accept: false })).toBe(false);
     client.stop();
   });
+
+  it("advertises inspection and decodes element details for the requested pick", () => {
+    const onInspection = vi.fn();
+    const onControl = vi.fn();
+    const client = createPreviewStreamClient(target, {
+      onFrame: vi.fn(),
+      onControl,
+      onInspection,
+      onViewport: vi.fn(),
+      onConnectedChange: vi.fn(),
+      onUnauthorized: vi.fn(),
+    });
+    const socket = FakeSocket.current;
+    const owned = { ...agent, controller: "you" as const, supportsInspection: true };
+    socket.control(owned);
+    expect(onControl).toHaveBeenLastCalledWith(owned);
+    const request = { type: "inspect", id: "pick-1", x: 60, y: 75 } as const;
+    expect(client.send(request)).toBe(true);
+    expect(socket.sent).toEqual([JSON.stringify(request)]);
+    const element = {
+      pageUrl: "https://fixture.test/panel",
+      pageTitle: "Fixture",
+      tagName: "button",
+      selector: "button",
+      htmlPreview: "",
+      componentName: null,
+      source: null,
+      styles: "",
+    };
+    socket.message(JSON.stringify({ type: "inspection", id: request.id, element }));
+    expect(onInspection).toHaveBeenLastCalledWith({ id: request.id, element });
+    socket.message(
+      JSON.stringify({ type: "inspection", id: request.id, element: { tagName: 42 } }),
+    );
+    expect(onInspection).toHaveBeenLastCalledWith({ id: request.id, element: null });
+    client.stop();
+  });
+
+  it("withdraws an offered file picker when the stream drops or stops", () => {
+    const onFileChooser = vi.fn();
+    const events = {
+      onFrame: vi.fn(),
+      onFileChooser,
+      onViewport: vi.fn(),
+      onConnectedChange: vi.fn(),
+      onUnauthorized: vi.fn(),
+    };
+    const client = createPreviewStreamClient(target, events);
+    const socket = FakeSocket.current;
+    socket.dispatchEvent(new Event("open"));
+    socket.message(JSON.stringify({ type: "fileChooser", id: "c1", multiple: false, accept: "" }));
+    socket.dispatchEvent(Object.assign(new Event("close"), { code: 1012 }));
+    expect(onFileChooser).toHaveBeenLastCalledWith(null);
+    client.stop();
+
+    const restarted = createPreviewStreamClient(target, events);
+    FakeSocket.current.message(
+      JSON.stringify({ type: "fileChooser", id: "c2", multiple: false, accept: "" }),
+    );
+    restarted.stop();
+    expect(onFileChooser).toHaveBeenLastCalledWith(null);
+  });
+
+  it("withdraws an offered select menu when the page closes it or the stream drops", () => {
+    const onSelectMenu = vi.fn();
+    const client = createPreviewStreamClient(target, {
+      onFrame: vi.fn(),
+      onSelectMenu,
+      onViewport: vi.fn(),
+      onConnectedChange: vi.fn(),
+      onUnauthorized: vi.fn(),
+    });
+    const socket = FakeSocket.current;
+    socket.dispatchEvent(new Event("open"));
+    const menu = {
+      id: "m1",
+      options: [{ label: "One", disabled: false }],
+      selectedIndex: 0,
+      x: 1,
+      y: 2,
+      width: 3,
+      height: 4,
+    };
+    socket.message(JSON.stringify({ type: "selectMenu", ...menu }));
+    expect(onSelectMenu).toHaveBeenLastCalledWith(menu);
+    socket.message(JSON.stringify({ type: "selectMenuClosed", id: "older" }));
+    expect(onSelectMenu).toHaveBeenLastCalledWith(menu);
+    socket.message(JSON.stringify({ type: "selectMenuClosed", id: "m1" }));
+    expect(onSelectMenu).toHaveBeenLastCalledWith(null);
+    socket.message(JSON.stringify({ type: "selectMenu", ...menu, id: "m2" }));
+    socket.dispatchEvent(Object.assign(new Event("close"), { code: 1012 }));
+    expect(onSelectMenu).toHaveBeenLastCalledWith(null);
+    client.stop();
+  });
 });
 
 describe("preview stream downloads", () => {

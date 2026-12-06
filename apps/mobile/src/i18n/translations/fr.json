@@ -14145,5 +14145,12 @@
       "v": "v"
     },
     " % utilisé à ce stade"
-  ]
+  ],
+  "1011bed18e781abc": "Impossible d’inspecter cet élément.",
+  "5fbb0c4aa0187270": "Joindre la capture d’écran",
+  "948e55075dcb4c18": "Joindre l’élément",
+  "b7c494a23aadbf6e": "Touchez un élément pour l’inspecter.",
+  "ba74e391e0b107cb": "Impossible de faire une capture d’écran",
+  "cd663c777e47df47": ["Élément sélectionné : ", ["element"]],
+  "e64c93044ac166cc": "Inspecter un élément"
 }
