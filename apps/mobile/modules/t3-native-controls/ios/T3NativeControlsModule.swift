@@ -51,6 +51,15 @@ public final class T3NativeControlsModule: Module {
     View(T3LayoutMetricsView.self) {
       ViewName("LayoutMetrics")
       Events("onMetricsChange")
+      Prop("observesPhoneWindow") { (view: T3LayoutMetricsView, value: Bool) in view.observesPhoneWindow = value }
+    }
+
+    View(T3WorkspaceRotationView.self) {
+      ViewName("WorkspaceRotation")
+      Prop("layoutWidth") { (view: T3WorkspaceRotationView, value: Double) in view.layoutWidth = value }
+      Prop("layoutHeight") { (view: T3WorkspaceRotationView, value: Double) in view.layoutHeight = value }
+      Prop("detailLeft") { (view: T3WorkspaceRotationView, value: Double) in view.detailLeft = value }
+      OnViewDidUpdateProps { (view: T3WorkspaceRotationView) in view.didUpdateLayoutProps() }
     }
 
     View(T3ScrollEdgeBleedView.self) {
