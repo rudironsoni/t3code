@@ -14647,5 +14647,12 @@
   "3b4b7b3a42fdd919": ["Odepnij ", ["title"]],
   "d026e4c5624bd14c": ["Przypnij ", ["title"]],
   "56b3ec0ed2a93d48": "Pokazuj wątki w folderach w dwóch wierszach: tytuł, a pod nim gałąź, pull request i agent.",
-  "6601877529f4e924": "Dwuwierszowe wiersze folderów"
+  "6601877529f4e924": "Dwuwierszowe wiersze folderów",
+  "1011bed18e781abc": "Nie można zbadać tego elementu.",
+  "5fbb0c4aa0187270": "Dołącz zrzut ekranu",
+  "948e55075dcb4c18": "Dołącz element",
+  "b7c494a23aadbf6e": "Dotknij elementu, aby go zbadać.",
+  "ba74e391e0b107cb": "Nie można wykonać zrzutu ekranu",
+  "cd663c777e47df47": ["Wybrano ", ["element"]],
+  "e64c93044ac166cc": "Zbadaj element"
 }

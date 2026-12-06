@@ -13594,5 +13594,12 @@
   "3b4b7b3a42fdd919": ["Desfijar ", ["title"]],
   "d026e4c5624bd14c": ["Fijar ", ["title"]],
   "56b3ec0ed2a93d48": "Muestra los hilos de las carpetas en dos líneas: el título y, debajo, la rama, la pull request y el agente.",
-  "6601877529f4e924": "Filas de carpeta en dos líneas"
+  "6601877529f4e924": "Filas de carpeta en dos líneas",
+  "1011bed18e781abc": "No se pudo inspeccionar este elemento.",
+  "5fbb0c4aa0187270": "Adjuntar captura de pantalla",
+  "948e55075dcb4c18": "Adjuntar elemento",
+  "b7c494a23aadbf6e": "Toca un elemento para inspeccionarlo.",
+  "ba74e391e0b107cb": "No se pudo capturar la pantalla",
+  "cd663c777e47df47": ["Elemento seleccionado: ", ["element"]],
+  "e64c93044ac166cc": "Inspeccionar elemento"
 }

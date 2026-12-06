@@ -13379,5 +13379,12 @@
   "3b4b7b3a42fdd919": ["Unpin ", ["title"]],
   "d026e4c5624bd14c": ["Pin ", ["title"]],
   "56b3ec0ed2a93d48": "Show folder threads on two lines: the title, then the branch, pull request, and agent.",
-  "6601877529f4e924": "Two-line folder rows"
+  "6601877529f4e924": "Two-line folder rows",
+  "1011bed18e781abc": "Could not inspect this element.",
+  "5fbb0c4aa0187270": "Attach screenshot",
+  "948e55075dcb4c18": "Attach element",
+  "b7c494a23aadbf6e": "Tap an element to inspect it.",
+  "ba74e391e0b107cb": "Could not capture screenshot",
+  "cd663c777e47df47": ["Selected ", ["element"]],
+  "e64c93044ac166cc": "Inspect element"
 }
