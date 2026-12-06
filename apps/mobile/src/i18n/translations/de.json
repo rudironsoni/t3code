@@ -13630,5 +13630,10 @@
   "3f48a92617b7e6ce": "Angeheftet",
   "f505b62311ba6476": "Andere Umgebungen",
   "3b4b7b3a42fdd919": [["title"], " loslösen"],
-  "d026e4c5624bd14c": [["title"], " anheften"]
+  "d026e4c5624bd14c": [["title"], " anheften"],
+  "0a64b8e3c2f85eed": "Nächster Treffer",
+  "2fd8f7b2b667030c": "Keine Treffer",
+  "4764ea56fa675e1b": "Im Thread suchen",
+  "af52301cc40d02ae": [["current"], " von ", ["total"]],
+  "de15a761c845d969": "Vorheriger Treffer"
 }
