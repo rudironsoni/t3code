@@ -13646,5 +13646,10 @@
   "b7c494a23aadbf6e": "Touchez un élément pour l’inspecter.",
   "ba74e391e0b107cb": "Impossible de faire une capture d’écran",
   "cd663c777e47df47": ["Élément sélectionné : ", ["element"]],
-  "e64c93044ac166cc": "Inspecter un élément"
+  "e64c93044ac166cc": "Inspecter un élément",
+  "0a64b8e3c2f85eed": "Résultat suivant",
+  "2fd8f7b2b667030c": "Aucun résultat",
+  "4764ea56fa675e1b": "Rechercher dans le fil",
+  "af52301cc40d02ae": [["current"], " sur ", ["total"]],
+  "de15a761c845d969": "Résultat précédent"
 }
