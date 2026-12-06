@@ -14583,5 +14583,8 @@
   "1200e62a6d540c14": [["hop"], " · Nicht geprüft"],
   "35191466396e93e0": ["+", ["percent"], " % jetzt"],
   "eb1790e015a8b351": ["+", ["percent"], " % Wird gleich zurückgesetzt"],
-  "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]],
+  "20da9b174a688145": "Die Datei wurde auf dem Host geändert. Kopiere deine Änderungen, bevor du die Datei erneut öffnest.",
+  "2c06435d55ed1192": "Datei bearbeiten",
+  "f63fb71a692af97e": "Dateiinhalt"
 }
