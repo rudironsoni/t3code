@@ -10,7 +10,6 @@ import {
   type WorkflowBeat,
   type WorkflowQuestionChoice,
   type WorkflowRunNode,
-  withWorkflowRun,
 } from "@t3tools/client-runtime/workflows";
 import { EnvironmentId, type WorkflowQuestion } from "@t3tools/contracts";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
@@ -42,11 +41,17 @@ import {
 } from "./WorkflowStepCard";
 import { WORKFLOW_TONE_CLASS, WorkflowChip } from "./WorkflowsScreen";
 import { useWorkflowSubjectOpener, workflowSubjectLine } from "./WorkflowSubject";
+import {
+  useOpenWorkflowRelated,
+  WorkflowRelatedPane,
+  type WorkflowRelatedTarget,
+} from "./WorkflowRelatedPane";
 import { WorkflowTimeline } from "./WorkflowTimeline";
 
 export type WorkflowRunParams = {
   readonly environmentId: string;
   readonly runId: string;
+  readonly related?: WorkflowRelatedTarget;
 };
 
 // Opened by a choice the server refuses without a reason; it goes with the answer sent next.
@@ -182,7 +187,8 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
   const gt = useGT();
   const m = useMessages();
   const sessionId = useEnvironmentSessionId(environmentId);
-  const subjectOpener = useWorkflowSubjectOpener(environmentId);
+  const openRelated = useOpenWorkflowRelated({ environmentId, runId: run.runId });
+  const subjectOpener = useWorkflowSubjectOpener(environmentId, openRelated);
   const detail = useEnvironmentQuery(
     serverEnvironment.workflowRun({ environmentId, input: { runId: run.runId } }),
   );
@@ -239,8 +245,10 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
         ),
     );
   const openSubject = run.subject === undefined ? null : subjectOpener(run.subject);
-  const threadOpener = useWorkflowThreadOpener(environmentId, (thread) =>
-    navigation.dispatch(StackActions.push("Thread", thread)),
+  const threadOpener = useWorkflowThreadOpener(
+    environmentId,
+    (thread) => navigation.dispatch(StackActions.push("Thread", thread)),
+    { openRelated },
   );
   const openStep = (step: string) =>
     navigation.dispatch(
@@ -299,8 +307,7 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
     </Card>
   );
   const ended = run.endedAt !== null;
-  // A list sends a large result cut short; the run itself has all of it.
-  const resultLines = workflowResultLines(detail.data?.run.result ?? run.result);
+  const resultLines = workflowResultLines(run.result);
   // A result worth showing says more than the last answer it may only repeat.
   const lastAnswer = beats.findLast((beat) => beat.kind === "ask" && beat.status === "completed");
   const answered = lastAnswer === undefined ? null : workflowAnswer(lastAnswer.result);
@@ -413,16 +420,7 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
 export function WorkflowRunRouteScreen({ route }: StaticScreenProps<WorkflowRunParams>) {
   const environmentId = EnvironmentId.make(route.params.environmentId);
   const live = useEnvironmentQuery(serverEnvironment.workflowsLive({ environmentId, input: {} }));
-  const { runId } = route.params;
-  // A run the list leaves out is read on its own: the list holds only the newest runs.
-  const lookUp = live.data !== null && !live.data.runs.some((run) => run.runId === runId);
-  const unlisted = useEnvironmentQuery(
-    lookUp ? serverEnvironment.workflowRun({ environmentId, input: { runId } }) : null,
-  );
-  const snapshot =
-    live.data === null || (lookUp && unlisted.data === null && unlisted.error === null)
-      ? null
-      : withWorkflowRun(live.data, unlisted.data);
+  const snapshot = live.data;
   const gt = useGT();
   const navigation = useNavigation();
   const groups =
@@ -432,7 +430,7 @@ export function WorkflowRunRouteScreen({ route }: StaticScreenProps<WorkflowRunP
   const node =
     groups === null
       ? undefined
-      : allWorkflowRunNodes(groups).find((candidate) => candidate.run.runId === runId);
+      : allWorkflowRunNodes(groups).find((candidate) => candidate.run.runId === route.params.runId);
   return (
     <View className="flex-1 bg-screen">
       <AppBar
@@ -441,6 +439,9 @@ export function WorkflowRunRouteScreen({ route }: StaticScreenProps<WorkflowRunP
           if (navigation.canGoBack()) navigation.goBack();
         }}
       />
+      {route.params.related === undefined ? null : (
+        <WorkflowRelatedPane related={route.params.related} />
+      )}
       {snapshot === null ? (
         <EmptyState
           variant="plain"
@@ -451,7 +452,7 @@ export function WorkflowRunRouteScreen({ route }: StaticScreenProps<WorkflowRunP
         <EmptyState
           variant="plain"
           title={gt`This run is not in the list`}
-          detail={unlisted.error ?? gt`It may be older than the runs this server still lists.`}
+          detail={gt`It may be older than the runs this server still lists.`}
         />
       ) : (
         <RunBody key={node.run.runId} environmentId={environmentId} node={node} />
