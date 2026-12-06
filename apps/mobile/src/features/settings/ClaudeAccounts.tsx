@@ -1,12 +1,10 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useGT } from "gt-react-native";
-import type { MenuAction } from "@react-native-menu/menu";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
-  isManagedSettingPath,
   type ProviderInstanceId,
   type ProviderInstanceMutation,
   type ServerProvider,
@@ -15,19 +13,12 @@ import { useRef, useState } from "react";
 import { TextInput, View } from "react-native";
 import { m } from "../../i18n/messages";
 
-import * as Dialog from "../../components/ui/Dialog";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { ListActionRow } from "../../components/ui/ListActionRow";
-import { Menu } from "../../components/ui/Menu";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import {
-  claudeConfigDir,
-  DEFAULT_CLAUDE_INSTANCE_ID,
-  planClaudeAccountSave,
-  type ClaudeAccountDraft,
-} from "./claude-accounts";
+import { claudeConfigDir, planClaudeAccountSave, type ClaudeAccountDraft } from "./claude-accounts";
 import type { SettingsTarget } from "./settings-environment-filter";
 
 function useProviderInstanceMutation(environment: SettingsTarget) {
@@ -73,7 +64,6 @@ export function ClaudeAccount({
 }) {
   const gt = useGT();
   const [editing, setEditing] = useState(false);
-  const { run, pending, error } = useProviderInstanceMutation(environment);
   const instance = environment.serverConfig.settings.providerInstances[provider.instanceId];
   const configDir = claudeConfigDir(instance);
   const name = provider.displayName ?? "Claude";
@@ -86,43 +76,8 @@ export function ClaudeAccount({
         : !provider.installed
           ? gt`Not installed`
           : null;
-  const removable =
-    provider.instanceId !== DEFAULT_CLAUDE_INSTANCE_ID &&
-    !isManagedSettingPath(
-      environment.serverConfig.managedPolicy,
-      `providerInstances.${provider.instanceId}`,
-    );
-  const actions: MenuAction[] = [
-    { id: "edit", title: gt`Edit`, image: "pencil" },
-    ...(removable
-      ? [
-          {
-            id: "remove",
-            title: gt`Remove`,
-            image: "trash",
-            attributes: { destructive: true },
-          } satisfies MenuAction,
-        ]
-      : []),
-  ];
-  function remove() {
-    Dialog.alert(
-      gt`Remove ${{ account: name }}?`,
-      gt`It leaves the model picker on ${{ environment: environment.label }}. The config folder and its sign-in stay on the server.`,
-      [
-        { text: gt`Cancel`, style: "cancel" },
-        {
-          text: gt`Remove`,
-          style: "destructive",
-          onPress: () => {
-            void run({ operation: "remove", instanceId: provider.instanceId });
-          },
-        },
-      ],
-    );
-  }
   return (
-    <View className="border-t border-border-subtle">
+    <View>
       <View className="min-h-16 flex-row items-center gap-3 px-4 py-3">
         <View className="min-w-0 shrink grow gap-0.5">
           <Text textRole="body" className="text-foreground" numberOfLines={1}>
@@ -133,24 +88,12 @@ export function ClaudeAccount({
           </Text>
         </View>
         {editing ? null : (
-          <Menu
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel={gt`${{ account: name }} options`}
-            title={name}
-            actions={actions}
-            onPressAction={({ nativeEvent }) => {
-              if (pending) return;
-              if (nativeEvent.event === "edit") setEditing(true);
-              else if (nativeEvent.event === "remove") remove();
-            }}
-          >
-            <ControlPill
-              icon="ellipsis"
-              accessibilityLabel={gt`${{ account: name }} options`}
-              disabled={pending}
-            />
-          </Menu>
+          <ControlPill
+            variant="pill"
+            label={gt`Edit`}
+            accessibilityLabel={gt`Edit ${{ account: name }} account`}
+            onPress={() => setEditing(true)}
+          />
         )}
       </View>
       {editing ? (
@@ -160,10 +103,6 @@ export function ClaudeAccount({
           initial={{ name: instance?.displayName ?? "", configDir }}
           onDone={() => setEditing(false)}
         />
-      ) : error ? (
-        <Text accessibilityRole="alert" className="px-4 pb-3 text-danger-foreground">
-          {error}
-        </Text>
       ) : null}
     </View>
   );
