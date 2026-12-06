@@ -123,6 +123,7 @@ import IconPlayerStopFilled from "@tabler/icons-react-native/IconPlayerStopFille
 import IconWaveSine from "@tabler/icons-react-native/IconWaveSine";
 import IconVolume from "@tabler/icons-react-native/IconVolume";
 import IconPlus from "@tabler/icons-react-native/IconPlus";
+import IconPointer from "@tabler/icons-react-native/IconPointer";
 import IconQrcode from "@tabler/icons-react-native/IconQrcode";
 import IconQuote from "@tabler/icons-react-native/IconQuote";
 import IconRefresh from "@tabler/icons-react-native/IconRefresh";
@@ -222,6 +223,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   cube: IconBox,
   "chevron.down": IconChevronDown,
   "character.cursor.ibeam": IconCursorText,
+  "cursorarrow.click": IconPointer,
   "chevron.left": IconChevronLeft,
   "chevron.left.forwardslash.chevron.right": IconCode,
   "chevron.right": IconChevronRight,

@@ -4,6 +4,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { normalizePreviewUrl, previewPdfAssetUrl } from "@t3tools/shared/preview";
+import type { PreviewStreamControl } from "@t3tools/client-runtime/preview/server-browser-stream";
 import * as Option from "effect/Option";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
@@ -21,6 +22,7 @@ import { usePreparedConnection } from "../../state/session";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { BrowserChrome } from "./BrowserBar";
 import { BrowserTabMenu } from "./BrowserTabMenu";
+import { attachElementToDraft, attachScreenshotToDraft } from "./browserDraftAttachments";
 import { browserTabTitle, browserTabUrl, latestBrowserTab } from "./browserTabs";
 import {
   PreviewStreamWebView,
@@ -93,6 +95,7 @@ function BrowserPreviewScreen({
   const [pictureInPicture, setPictureInPicture] = useState(NO_PICTURE_IN_PICTURE);
   const [streaming, setStreaming] = useState(false);
   const [canControl, setCanControl] = useState(false);
+  const [streamControl, setStreamControl] = useState<PreviewStreamControl | null>(null);
   const streamRef = useRef<PreviewStreamRef>(null);
   const { tabs, loaded } = useThreadServerBrowserTabs({ environmentId, threadId, enabled: true });
   const tab = tabs.find((entry) => entry.tabId === selectedTabId) ?? latestBrowserTab(tabs);
@@ -118,6 +121,12 @@ function BrowserPreviewScreen({
   const live = (focused && foreground) || pictureInPicture.active;
 
   const ready = streaming && canControl;
+  const canCapture =
+    ready &&
+    pdfUri === null &&
+    !pictureInPicture.active &&
+    !streamControl?.dialog &&
+    tab?.navStatus._tag !== "LoadFailed";
   const command: PreviewStreamRef["command"] = (input) => streamRef.current?.command(input);
   const showPictureInPicture =
     // Android WebView cannot play video in picture in picture.
@@ -190,6 +199,12 @@ function BrowserPreviewScreen({
                   streaming={streaming}
                   onPaste={ready ? () => streamRef.current?.paste() : undefined}
                   onReleaseControl={ready ? () => command({ type: "releaseControl" }) : undefined}
+                  onInspect={
+                    canCapture && streamControl?.supportsInspection
+                      ? () => streamRef.current?.inspect()
+                      : undefined
+                  }
+                  onCapture={canCapture ? () => streamRef.current?.capture() : undefined}
                 />
               ) : null}
             </>
@@ -211,7 +226,18 @@ function BrowserPreviewScreen({
                 onPictureInPicture={onPictureInPicture}
                 onStreamingChange={setStreaming}
                 onScrollDirection={onScrollDirection}
-                onControl={(control) => setCanControl(control?.controller === "you")}
+                onControl={(control) => {
+                  setCanControl(control?.controller === "you");
+                  setStreamControl(control);
+                }}
+                onAttachElement={(element) => {
+                  if (attachElementToDraft({ environmentId, threadId }, element, resolveMessage))
+                    onClose();
+                }}
+                onCapture={(dataUrl) => {
+                  if (attachScreenshotToDraft({ environmentId, threadId }, dataUrl, resolveMessage))
+                    onClose();
+                }}
               />
             ) : (
               <View className="flex-1" />
