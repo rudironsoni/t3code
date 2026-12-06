@@ -13377,5 +13377,12 @@
   "3f48a92617b7e6ce": "Pinned",
   "f505b62311ba6476": "Other environments",
   "3b4b7b3a42fdd919": ["Unpin ", ["title"]],
-  "d026e4c5624bd14c": ["Pin ", ["title"]]
+  "d026e4c5624bd14c": ["Pin ", ["title"]],
+  "1011bed18e781abc": "Could not inspect this element.",
+  "5fbb0c4aa0187270": "Attach screenshot",
+  "948e55075dcb4c18": "Attach element",
+  "b7c494a23aadbf6e": "Tap an element to inspect it.",
+  "ba74e391e0b107cb": "Could not capture screenshot",
+  "cd663c777e47df47": ["Selected ", ["element"]],
+  "e64c93044ac166cc": "Inspect element"
 }

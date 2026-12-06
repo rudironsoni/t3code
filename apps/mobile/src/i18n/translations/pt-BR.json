@@ -13580,5 +13580,12 @@
   "3f48a92617b7e6ce": "Fixados",
   "f505b62311ba6476": "Outros ambientes",
   "3b4b7b3a42fdd919": ["Desafixar ", ["title"]],
-  "d026e4c5624bd14c": ["Fixar ", ["title"]]
+  "d026e4c5624bd14c": ["Fixar ", ["title"]],
+  "1011bed18e781abc": "Não foi possível inspecionar este elemento.",
+  "5fbb0c4aa0187270": "Anexar captura de tela",
+  "948e55075dcb4c18": "Anexar elemento",
+  "b7c494a23aadbf6e": "Toque em um elemento para inspecioná-lo.",
+  "ba74e391e0b107cb": "Não foi possível fazer a captura de tela",
+  "cd663c777e47df47": ["Elemento selecionado: ", ["element"]],
+  "e64c93044ac166cc": "Inspecionar elemento"
 }

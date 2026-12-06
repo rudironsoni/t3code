@@ -13630,5 +13630,12 @@
   "3f48a92617b7e6ce": "Angeheftet",
   "f505b62311ba6476": "Andere Umgebungen",
   "3b4b7b3a42fdd919": [["title"], " loslösen"],
-  "d026e4c5624bd14c": [["title"], " anheften"]
+  "d026e4c5624bd14c": [["title"], " anheften"],
+  "1011bed18e781abc": "Dieses Element konnte nicht untersucht werden.",
+  "5fbb0c4aa0187270": "Screenshot anhängen",
+  "948e55075dcb4c18": "Element anhängen",
+  "b7c494a23aadbf6e": "Tippe auf ein Element, um es zu untersuchen.",
+  "ba74e391e0b107cb": "Screenshot konnte nicht aufgenommen werden",
+  "cd663c777e47df47": [["element"], " ausgewählt"],
+  "e64c93044ac166cc": "Element untersuchen"
 }
