@@ -19,6 +19,7 @@ import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared
 import { AppText as Text } from "../../components/ui/AppText";
 import { ScopedSwitchRow } from "../../components/ui/ScopedSwitchRow";
 import { useEnvironments } from "../../state/environments";
+import { WorkflowSkippedRunsSection } from "../workflows/WorkflowSkippedRunsSection";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -79,6 +80,13 @@ export function SettingsLabsRouteScreen() {
           setting="deleteOldToolCalls"
           description={gt`Permanently delete outdated tool calls from old threads.`}
         />
+        <MachineBetaSection
+          title={gt`Workflows`}
+          icon="point.3.connected.trianglepath.dotted"
+          setting="workflowsEnabled"
+          description={gt`While off, existing runs wait until you turn Workflows on again.`}
+        />
+        <WorkflowSkippedRunsSection />
         <MachineBetaSection
           title={gt`Background compaction`}
           icon="arrow.down.right.and.arrow.up.left"
@@ -364,7 +372,8 @@ export function NewThreadSettingsSection() {
 type MachineBetaSetting =
   | "deleteOldToolCalls"
   | "threadGroupsEnabled"
-  | "backgroundCompactionEnabled";
+  | "backgroundCompactionEnabled"
+  | "workflowsEnabled";
 
 /** One switch per connected machine that offers the beta, since each machine's own setting decides. */
 function MachineBetaSection({
