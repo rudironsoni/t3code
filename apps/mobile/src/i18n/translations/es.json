@@ -13592,5 +13592,8 @@
   "3f48a92617b7e6ce": "Fijados",
   "f505b62311ba6476": "Otros entornos",
   "3b4b7b3a42fdd919": ["Desfijar ", ["title"]],
-  "d026e4c5624bd14c": ["Fijar ", ["title"]]
+  "d026e4c5624bd14c": ["Fijar ", ["title"]],
+  "20da9b174a688145": "El archivo cambió en el equipo remoto. Copia tus cambios antes de volver a abrirlo.",
+  "2c06435d55ed1192": "Editar archivo",
+  "f63fb71a692af97e": "Contenido del archivo"
 }
