@@ -3,6 +3,7 @@ import type { NativeSyntheticEvent, ViewProps } from "react-native";
 import type { NativeLayoutMetrics } from "../lib/reserved-regions";
 
 interface ObserverProps extends ViewProps {
+  readonly observesPhoneWindow?: boolean;
   readonly onMetricsChange?: (event: NativeSyntheticEvent<NativeLayoutMetrics>) => void;
 }
 
@@ -20,11 +21,13 @@ function resolveObserver() {
 const Observer = resolveObserver();
 
 export function NativeLayoutObserver(props: {
+  readonly observesPhoneWindow?: boolean;
   readonly onChange?: (metrics: NativeLayoutMetrics) => void;
 }) {
   return Observer ? (
     <Observer
       pointerEvents="none"
+      observesPhoneWindow={props.observesPhoneWindow}
       onMetricsChange={props.onChange ? (event) => props.onChange?.(event.nativeEvent) : undefined}
       style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}
     />

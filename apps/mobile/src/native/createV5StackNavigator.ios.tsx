@@ -5,6 +5,7 @@ import {
   StackRouter,
   useNavigationBuilder,
   usePreventRemoveContext,
+  useTheme,
   type NavigatorTypeBagBase,
   type ParamListBase,
   type StackActionHelpers,
@@ -64,6 +65,7 @@ export function V5CardStackView(
   },
 ) {
   const { preventedRoutes } = usePreventRemoveContext();
+  const { colors } = useTheme();
   // Options a screen set inside this workspace tab slot, over its route's.
   const slot = use(WorkspaceSlotOptionsContext);
   const tabActivity = use(NativeWorkspaceTabActivityContext);
@@ -161,7 +163,7 @@ export function V5CardStackView(
     }
   };
   return (
-    <View className="flex-1 bg-screen">
+    <View className="flex-1" style={{ backgroundColor: colors.background }}>
       <Stack.Host>
         {screens.routes.map((route, index) => {
           const descriptor = props.descriptors[route.key] ?? screens.descriptors[route.key];
