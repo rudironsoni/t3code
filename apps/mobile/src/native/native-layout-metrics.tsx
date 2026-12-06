@@ -53,7 +53,7 @@ export function NativeLayoutMetricsProvider(props: { readonly children: ReactNod
     <NativeLayoutMetricsDeadlineContext value={metricsDeadline}>
       <NativeLayoutContext value={metrics}>
         <DeviceTypeContext value={deviceType}>
-          <NativeLayoutObserver onChange={publish} />
+          <NativeLayoutObserver observesPhoneWindow onChange={publish} />
           {props.children}
         </DeviceTypeContext>
       </NativeLayoutContext>
