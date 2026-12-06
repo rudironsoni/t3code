@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useEnvironments } from "../../state/environments";
+import { WorkflowSkippedRunsSection } from "../workflows/WorkflowSkippedRunsSection";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -115,6 +116,13 @@ export function SettingsLabsRouteScreen() {
           setting="backgroundCompactionEnabled"
           description={m(backgroundCompactionDescription)}
         />
+        <MachineBetaSection
+          title={gt`Workflows`}
+          icon="point.3.connected.trianglepath.dotted"
+          setting="workflowsEnabled"
+          description={gt`While off, existing runs wait until you turn Workflows on again.`}
+        />
+        <WorkflowSkippedRunsSection />
       </ScrollView>
     </SettingsScreen>
   );
@@ -314,7 +322,8 @@ type MachineBetaSetting =
   | "fastWorktreeCheckout"
   | "deleteOldToolCalls"
   | "threadGroupsEnabled"
-  | "backgroundCompactionEnabled";
+  | "backgroundCompactionEnabled"
+  | "workflowsEnabled";
 
 /** One switch per connected machine that offers the beta, since each machine's own setting decides. */
 function MachineBetaSection({
