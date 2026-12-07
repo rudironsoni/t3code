@@ -13284,7 +13284,7 @@
   "7a9aecbb0df4bf6b": ["Przenieś ", ["item"], " do: ", ["line"]],
   "2c1b72057929c0eb": ["Usuń: ", ["item"]],
   "6601877529f4e924": "Dwuwierszowe wiersze folderów",
-  "56b3ec0ed2a93d48": "Pokazuj wątki w folderach w dwóch wierszach: tytuł, a pod nim gałąź, pull request i agent.",
+  "779ec1e6f01dbd22": "Show folder threads on two lines: the title, then the items you place in Thread rows.",
   "c8c52fccfab3ed12": "Dni bezczynności",
   "bd1801b4c1402c9f": "Domyślne automatyczne dokańczanie różni się",
   "a39859173ceced06": "Składaj wątki robocze i monitorujące do Sekcji roboczej. Wracają na górę listy, gdy Cię potrzebują. Gdy to jest włączone, aktywne wątki są uporządkowane według czasu i nie można ich przenosić.",
@@ -14779,12 +14779,5 @@
   "1ab119761e56e578": "Ustawia zarówno jasny, jak i ciemny wygląd",
   "24acaf6376f08666": ["Motyw ", ["theme"]],
   "fc81bc22e1922b68": ["Wygląd ", ["mode"]],
-  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
-  "26192bf14d0bf04d": [
-    "Skonfiguruj ",
-    ["provider"],
-    " na webie albo desktopie, albo wybierz inny model."
-  ],
-  "7cc151a4ae532ee7": "Skonfiguruj dostawcę z logowaniem w aplikacji w Ustawieniach webowych lub desktopowych.",
-  "779ec1e6f01dbd22": "Show folder threads on two lines: the title, then the items you place in Thread rows."
+  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne."
 }
