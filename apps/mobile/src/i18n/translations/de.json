@@ -13768,5 +13768,12 @@
   "1ab119761e56e578": "Legt helle und dunkle Darstellung fest",
   "24acaf6376f08666": ["Design ", ["theme"]],
   "fc81bc22e1922b68": ["Darstellung ", ["mode"]],
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
+  "26192bf14d0bf04d": [
+    "Richte ",
+    ["provider"],
+    " im Web oder auf dem Desktop ein oder wähle ein anderes Modell."
+  ],
+  "7cc151a4ae532ee7": "Konfiguriere einen Anbieter mit In-App-Anmeldung in den Einstellungen im Web oder auf dem Desktop.",
+  "779ec1e6f01dbd22": "Show folder threads on two lines: the title, then the items you place in Thread rows."
 }
