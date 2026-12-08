@@ -20,6 +20,44 @@ export type ThreadMoveDestination =
       readonly placement: "before" | "after";
     };
 
+/**
+ * The order after a contiguous block of rows moves past its neighbouring block. `blockIdOf`
+ * names the block a row belongs to, so a group moves past every row of the group next to it.
+ */
+export function threadOrderAfterBlockMove(input: {
+  readonly orderedIds: readonly string[];
+  readonly movedIds: ReadonlySet<string>;
+  readonly direction: "up" | "down";
+  readonly blockIdOf?: (id: string) => string | null;
+}): string[] | null {
+  const { orderedIds, movedIds, direction, blockIdOf = (id) => id } = input;
+  const indexes = orderedIds.flatMap((id, index) => (movedIds.has(id) ? [index] : []));
+  if (indexes.length === 0) return null;
+  const start = indexes[0]!;
+  const end = indexes.at(-1)!;
+  // A split block has no single place to move, and the caller must regroup first.
+  if (end - start + 1 !== indexes.length) return null;
+  const block = orderedIds.slice(start, end + 1);
+  const rest = [...orderedIds.slice(0, start), ...orderedIds.slice(end + 1)];
+  if (direction === "up") {
+    if (start === 0) return null;
+    const neighbour = blockIdOf(orderedIds[start - 1]!);
+    let insertAt = start - 1;
+    while (insertAt > 0 && blockIdOf(orderedIds[insertAt - 1]!) === neighbour) insertAt -= 1;
+    return [...rest.slice(0, insertAt), ...block, ...rest.slice(insertAt)];
+  }
+  if (end === orderedIds.length - 1) return null;
+  const neighbour = blockIdOf(orderedIds[end + 1]!);
+  let neighbourEnd = end + 1;
+  while (
+    neighbourEnd + 1 < orderedIds.length &&
+    blockIdOf(orderedIds[neighbourEnd + 1]!) === neighbour
+  )
+    neighbourEnd += 1;
+  const insertAt = neighbourEnd - block.length + 1;
+  return [...rest.slice(0, insertAt), ...block, ...rest.slice(insertAt)];
+}
+
 export function threadOrderAfterMove(
   orderedIds: readonly string[],
   movedId: string,
@@ -186,6 +224,84 @@ export function createThreadMovePlanner(input: {
       assignments.some((assignment) => !writableIds.has(assignment.id))
       ? null
       : assignments;
+  };
+}
+
+/**
+ * Keys that put a whole block of adjacent rows at one place. Only the block is written, so a
+ * group moves in one round of commands instead of one per member for the whole list.
+ */
+export function createThreadBlockMovePlanner(input: {
+  readonly ordered: readonly OrderRow[];
+  readonly allThreads?: readonly OrderRow[];
+  readonly section: PendingThreadOrder["section"];
+  readonly reorderableEnvironmentIds: ReadonlySet<EnvironmentId>;
+  readonly blockIdOf?: (id: string) => string | null;
+}) {
+  const orderedIds = input.ordered.map(rowId);
+  const visibleIds = new Set(orderedIds);
+  const keysById = new Map([
+    ...(input.allThreads ?? input.ordered).map(
+      (row) => [rowId(row), storedKey(row, input.section)] as const,
+    ),
+    ...input.ordered.map((row) => [rowId(row), rowOrder(row, input.section).key] as const),
+  ]);
+  const writableIds = new Set(
+    (input.allThreads ?? input.ordered)
+      .filter((row) => input.reorderableEnvironmentIds.has(row.environmentId))
+      .map(rowId),
+  );
+  const reservedKeys = new Set(
+    [...keysById].flatMap(([id, key]) => (!visibleIds.has(id) && key != null ? [key] : [])),
+  );
+  const between = (lower: string | null, upper: string | null): string | null => {
+    let key = pinOrderKeyBetween(lower, upper);
+    while (key !== null && reservedKeys.has(key)) key = pinOrderKeyBetween(key, upper);
+    return key;
+  };
+  return (
+    movedIds: ReadonlySet<string>,
+    direction: "up" | "down",
+  ): ReadonlyArray<{ readonly id: string; readonly orderKey: string }> | null => {
+    if (movedIds.size === 0) return null;
+    for (const id of movedIds) if (!writableIds.has(id)) return null;
+    const nextIds = threadOrderAfterBlockMove({
+      orderedIds,
+      movedIds,
+      direction,
+      ...(input.blockIdOf === undefined ? {} : { blockIdOf: input.blockIdOf }),
+    });
+    if (nextIds === null) return null;
+    const blockIds = nextIds.filter((id) => movedIds.has(id));
+    const start = nextIds.indexOf(blockIds[0]!);
+    const beforeKey = start > 0 ? (keysById.get(nextIds[start - 1]!) ?? null) : null;
+    const afterKey =
+      start + blockIds.length < nextIds.length
+        ? (keysById.get(nextIds[start + blockIds.length]!) ?? null)
+        : null;
+    // A neighbour without a stored key cannot be bracketed. Spread every row instead, which
+    // keeps the order correct at the cost of one write per listed row.
+    if (
+      (start > 0 && beforeKey === null) ||
+      (afterKey === null && start + blockIds.length < nextIds.length)
+    ) {
+      const keys = generateSpreadPinOrderKeys(orderedIds.length + reservedKeys.size)
+        .filter((key) => !reservedKeys.has(key))
+        .slice(0, orderedIds.length);
+      return nextIds.flatMap((id, index) => {
+        const key = keys[index]!;
+        return keysById.get(id) === key ? [] : [{ id, orderKey: key }];
+      });
+    }
+    let lower = beforeKey;
+    const assignments: Array<{ readonly id: string; readonly orderKey: string }> = [];
+    for (const id of blockIds) {
+      const orderKey = between(lower, afterKey);
+      if (orderKey === null) return null;
+      assignments.push({ id, orderKey });
+      lower = orderKey;
+    }
+    return assignments;
   };
 }
 

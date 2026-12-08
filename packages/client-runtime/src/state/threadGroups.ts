@@ -149,13 +149,26 @@ function groupDifferences<T extends GroupMember>(
 }
 
 export interface ThreadGroupRow {
+  readonly groupId: string;
+  readonly name: string;
+  readonly count: number;
+  /** The shelf lists only some of the group's loaded threads. */
+  readonly partial: boolean;
   /** The group name and member count, on the first row of the group only. */
   readonly heading: string | null;
   readonly differences: GroupDifferences;
 }
 
 export function groupRowsEqual(a: ThreadGroupRow | undefined, b: ThreadGroupRow | undefined) {
-  return a === b || (a?.heading === b?.heading && a?.differences === b?.differences);
+  return (
+    a === b ||
+    (a?.groupId === b?.groupId &&
+      a?.name === b?.name &&
+      a?.count === b?.count &&
+      a?.partial === b?.partial &&
+      a?.heading === b?.heading &&
+      a?.differences === b?.differences)
+  );
 }
 
 // Native virtual lists render a heading with the first row so that shelf offsets
@@ -169,11 +182,17 @@ export function threadGroupRows(
   const loadedGroups = loaded === threads ? null : threadGroups(loaded);
   for (const [id, members] of threadGroups(threads)) {
     const differences = groupDifferences(members, (t) => `${t.environmentId}:${t.projectId}`);
-    const more = (loadedGroups?.get(id)?.length ?? 0) > members.length ? "+" : "";
+    const partial = (loadedGroups?.get(id)?.length ?? 0) > members.length;
     for (const thread of members) {
       rows.set(thread, {
+        groupId: id,
+        name: thread.group!.name,
+        count: members.length,
+        partial,
         heading:
-          thread === members[0] ? `${thread.group!.name}  ·  ${members.length}${more}` : null,
+          thread === members[0]
+            ? `${thread.group!.name}  ·  ${members.length}${partial ? "+" : ""}`
+            : null,
         differences,
       });
     }

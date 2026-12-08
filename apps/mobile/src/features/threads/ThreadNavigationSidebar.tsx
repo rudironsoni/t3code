@@ -78,6 +78,7 @@ import {
 import { SwipeableScrollGateProvider, useSwipeableScrollGate } from "../home/thread-swipe-actions";
 import { usePendingTaskListActions } from "../home/usePendingTaskListActions";
 import { useThreadListActions } from "../home/useThreadListActions";
+import { useThreadGroupActions } from "./thread-group-actions";
 import { useFabScroll } from "../home/FabScrollContext";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { WorkspaceSidebarColumn } from "../layout/workspace/WorkspaceSidebarColumn";
@@ -188,6 +189,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const openSwipeableRef = useRef<SwipeableMethods | null>(null);
   const sidebarScrollGesture = useNativeGesture();
   const threadListActions = useThreadListActions();
+  const groupActions = useThreadGroupActions();
   const {
     archiveThread,
     confirmDeleteThread,
@@ -360,6 +362,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     pinReorderEnvironmentIds,
     activeReorderEnvironmentIds,
     titleRegenerationEnvironmentIds,
+    threadGroupEnvironmentIds,
   } = listEnvironments;
   const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
   const { locale: snoozeMenuLocale, presetsByEnvironment: resolvedSnoozePresets } =
@@ -526,6 +529,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     titleRegenerationEnvironmentIds,
     snoozePresetsByEnvironmentId,
     rowPermissionsByEnvironmentId,
+    groupActions,
+    threadGroupEnvironmentIds,
     threadSearchMatchByKey,
     rowLayout,
   };
@@ -648,6 +653,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             triageOnly={rowPermissions.triageOnly}
             canShareWithGuest={rowPermissions.canShareWithGuest}
             canMoveThreads={rowPermissions.canMoveThreads}
+            groupsSupported={threadGroupEnvironmentIds.has(thread.environmentId)}
+            groupActions={groupActions}
             settlementSupported={settlementEnvironmentIds.has(thread.environmentId)}
             onSettleThread={settleThread}
             snoozeSupported={snoozeEnvironmentIds.has(thread.environmentId)}
