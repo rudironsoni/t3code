@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
+import { withoutMissingFolderRowItems } from "./thread-row-layout";
 import type { ThreadRowProviderInstance } from "./thread-provider-instance";
 import {
   THREAD_LIST_V2_FOLDER_ROW_CONTENT_CLASS_NAME,
@@ -2044,7 +2045,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           >
             <ThreadRowLines
               content={rowItemContent}
-              layout={folderRowLayout ?? rowLayout}
+              layout={withoutMissingFolderRowItems(folderRowLayout ?? rowLayout, {
+                hasBranch: Boolean(thread.branch),
+                hasPullRequest: pr !== null,
+              })}
               error={
                 showsError
                   ? {
