@@ -397,6 +397,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     snoozedShelfExpanded,
     settledShelfExpanded,
     selectedThreadKey,
+    collapsedGroupIds: groupActions.collapsedGroupIds,
   });
   const visibleThreads = threadListV2Items.flatMap((item) =>
     item.type === "v2-thread" ? [item.item.thread] : [],
@@ -600,6 +601,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             thread={thread}
             variant={item.item.variant}
             outline={item.item.outline}
+            collapsed={item.item.collapsed}
             folderRow={item.folderRow}
             hasQueuedMessages={item.hasQueuedMessages}
             snoozed={item.item.snoozed}
