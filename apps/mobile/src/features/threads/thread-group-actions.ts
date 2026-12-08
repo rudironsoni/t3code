@@ -4,7 +4,7 @@ import { adjacentGroupMembers, threadGroups } from "@t3tools/client-runtime/stat
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { AuthOrchestrationOperateScope, type ThreadGroup } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { randomUUID } from "expo-crypto";
 import { msg } from "gt-react-native";
 import { useMemo } from "react";
@@ -15,6 +15,7 @@ import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { connectedEnvironmentIdsAtom, threadListEnvironmentsAtom } from "../../state/presentation";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { readEnvironmentScope } from "../../state/session";
 import { getPendingThreadOrder, threadDropBusyAtom } from "../../state/thread-order";
@@ -45,6 +46,12 @@ export interface ThreadGroupActions {
   readonly renameGroup: (groupId: string) => void;
   readonly ungroup: (groupId: string) => void;
   readonly moveGroup: (groupId: string, direction: "up" | "down") => void;
+  readonly settleGroup: (groupId: string, settled: boolean) => void;
+  readonly snoozeGroup: (groupId: string, snoozedUntil: string) => void;
+  readonly wakeGroup: (groupId: string) => void;
+  /** Groups whose rows the list hides, saved on this device. */
+  readonly collapsedGroupIds: ReadonlySet<string>;
+  readonly toggleGroup: (groupId: string) => void;
 }
 
 /** The client's own row, so a rename or a move guards against what the server now holds. */
@@ -159,9 +166,15 @@ const threadGroupMoveAvailabilityAtom = Atom.make((get) => {
 export function useThreadGroupActions(): ThreadGroupActions {
   const groups = useAtomValue(threadGroupListAtom);
   const moveAvailability = useAtomValue(threadGroupMoveAvailabilityAtom);
+  const preferencesResult = useAtomValue(mobilePreferencesAtom);
+  const savePreferences = useAtomCommand(saveMobilePreferences);
   const setGroup = useAtomCommand(threadEnvironment.setGroup, { reportFailure: false });
   const reorderPinned = useAtomCommand(threadEnvironment.reorderPin, { reportFailure: false });
   const reorderActive = useAtomCommand(threadEnvironment.reorderActive, { reportFailure: false });
+  const settleThread = useAtomCommand(threadEnvironment.settle, { reportFailure: false });
+  const unsettleThread = useAtomCommand(threadEnvironment.unsettle, { reportFailure: false });
+  const snoozeThread = useAtomCommand(threadEnvironment.snooze, { reportFailure: false });
+  const unsnoozeThread = useAtomCommand(threadEnvironment.unsnooze, { reportFailure: false });
 
   const fail = useStableCallback((title: string, cause?: Cause.Cause<unknown>) => {
     const fallback = m(msg("The thread group could not be updated."));
@@ -349,6 +362,74 @@ export function useThreadGroupActions(): ThreadGroupActions {
     })();
   });
 
+  const runGroup = useStableCallback(
+    async (
+      groupId: string,
+      title: string,
+      run: (
+        thread: EnvironmentThreadShell,
+      ) => Promise<{ _tag: string; cause?: Cause.Cause<unknown> }>,
+    ) => {
+      const members = groupMembers(groupId);
+      if (members.length === 0) return;
+      if (!members.every(canOperate)) {
+        Dialog.alert(title, m(msg("This connection cannot change threads.")));
+        return;
+      }
+      const results = await Promise.all(members.map(run));
+      const failed = results.find((result) => result._tag === "Failure");
+      if (failed !== undefined && failed._tag === "Failure") fail(title, failed.cause);
+    },
+  );
+
+  const settleGroup = useStableCallback((groupId: string, settled: boolean) => {
+    const title = settled ? m(msg("Could not reopen group")) : m(msg("Could not settle group"));
+    void runGroup(groupId, title, (thread) =>
+      settled
+        ? unsettleThread({
+            environmentId: thread.environmentId,
+            input: { threadId: thread.id, reason: "user" },
+          })
+        : settleThread({
+            environmentId: thread.environmentId,
+            input: { threadId: thread.id },
+          }),
+    );
+  });
+
+  const snoozeGroup = useStableCallback((groupId: string, snoozedUntil: string) => {
+    void runGroup(groupId, m(msg("Could not snooze group")), (thread) =>
+      snoozeThread({
+        environmentId: thread.environmentId,
+        input: { threadId: thread.id, snoozedUntil },
+      }),
+    );
+  });
+
+  const wakeGroup = useStableCallback((groupId: string) => {
+    void runGroup(groupId, m(msg("Could not wake group")), (thread) =>
+      unsnoozeThread({
+        environmentId: thread.environmentId,
+        input: { threadId: thread.id, reason: "user" },
+      }),
+    );
+  });
+
+  const collapsedGroups = AsyncResult.isSuccess(preferencesResult)
+    ? preferencesResult.value.threadListCollapsedGroups
+    : undefined;
+  const collapsedGroupIds = useMemo(() => new Set(collapsedGroups ?? []), [collapsedGroups]);
+  const toggleGroup = useStableCallback((groupId: string) => {
+    if (!AsyncResult.isSuccess(preferencesResult)) return;
+    void savePreferences({
+      transform: (current) => {
+        const next = new Set(current.threadListCollapsedGroups ?? []);
+        if (!next.delete(groupId)) next.add(groupId);
+        return { threadListCollapsedGroups: [...next] };
+      },
+    });
+  });
+
   return useMemo(
     () => ({
       groups,
@@ -358,7 +439,25 @@ export function useThreadGroupActions(): ThreadGroupActions {
       renameGroup,
       ungroup,
       moveGroup,
+      settleGroup,
+      snoozeGroup,
+      wakeGroup,
+      collapsedGroupIds,
+      toggleGroup,
     }),
-    [groups, moveAvailability, addToGroup, removeFromGroup, renameGroup, ungroup, moveGroup],
+    [
+      groups,
+      moveAvailability,
+      addToGroup,
+      removeFromGroup,
+      renameGroup,
+      ungroup,
+      moveGroup,
+      settleGroup,
+      snoozeGroup,
+      wakeGroup,
+      collapsedGroupIds,
+      toggleGroup,
+    ],
   );
 }
