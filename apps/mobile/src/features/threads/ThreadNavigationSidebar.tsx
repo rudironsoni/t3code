@@ -76,7 +76,7 @@ import { useThreadListActions } from "../home/useThreadListActions";
 import { useFabScroll } from "../home/FabScrollContext";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { WorkspaceSidebarColumn } from "../layout/workspace/WorkspaceSidebarColumn";
-import { useThreadFolderRowLayout, useThreadRowLayout } from "./thread-row-layout";
+import { useThreadRowLayout } from "./thread-row-layout";
 import { useWorkspaceCompose } from "../layout/workspace/useWorkspaceCompose";
 import {
   renderThreadListV2ProjectFolderRow,
@@ -155,7 +155,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const gt = useGT();
   const searchHistory = useThreadSearchHistory(props.onSearchQueryChange);
   const rowLayout = useThreadRowLayout();
-  const folderRowLayout = useThreadFolderRowLayout();
   const compose = useWorkspaceCompose();
   const messages = useMessages();
   const floatingTabsEnabled = useAndroidFloatingTabs();
@@ -491,7 +490,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     rowPermissionsByEnvironmentId,
     threadSearchMatchByKey,
     rowLayout,
-    folderRowLayout,
   };
   useThreadJumpShortcuts(threadListV2Items, handleSelectThread, props.onOpenPendingTask);
   const sidebarItemsAreEqual = (previous: SidebarListItem, item: SidebarListItem): boolean => {
@@ -553,7 +551,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         return (
           <ThreadListV2Row
             rowLayout={rowLayout}
-            folderRowLayout={folderRowLayout}
             onNewThreadOnBranch={props.onNewThreadOnBranch}
             thread={thread}
             variant={item.item.variant}
