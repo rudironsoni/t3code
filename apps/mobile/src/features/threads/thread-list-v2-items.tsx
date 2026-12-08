@@ -1095,6 +1095,12 @@ const ThreadGroupHeader = memo(function ThreadGroupHeader(props: {
   const menuActions = useMemo<MenuAction[]>(() => {
     const edit = { disabled: !props.canEdit };
     return [
+      {
+        id: props.settled ? "group-reopen" : "group-settle",
+        title: props.settled ? gt`Reopen group` : gt`Settle group`,
+        image: props.settled ? "arrow.uturn.backward" : "checkmark",
+        attributes: edit,
+      } satisfies MenuAction,
       ...(props.snoozed
         ? [
             {
@@ -1105,12 +1111,6 @@ const ThreadGroupHeader = memo(function ThreadGroupHeader(props: {
             } satisfies MenuAction,
           ]
         : [
-            {
-              id: "group-settle",
-              title: props.settled ? gt`Reopen group` : gt`Settle group`,
-              image: props.settled ? "arrow.uturn.backward" : "checkmark",
-              attributes: edit,
-            } satisfies MenuAction,
             {
               id: "group-snooze",
               title: gt`Snooze group`,
@@ -1175,7 +1175,8 @@ const ThreadGroupHeader = memo(function ThreadGroupHeader(props: {
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={props.collapsed ? gt`Expand group` : gt`Collapse group`}
+        accessibilityLabel={gt`${{ name: props.outline.name }}, ${{ count: props.outline.count }}`}
+        accessibilityHint={props.collapsed ? gt`Expands the group.` : gt`Collapses the group.`}
         accessibilityState={{ expanded: !props.collapsed }}
         onPress={props.onToggle}
         className="min-w-0 flex-1 flex-row items-center gap-2"
