@@ -244,7 +244,9 @@ export function createThreadBlockMovePlanner(input: {
     ...(input.allThreads ?? input.ordered).map(
       (row) => [rowId(row), storedKey(row, input.section)] as const,
     ),
-    ...input.ordered.map((row) => [rowId(row), rowOrder(row, input.section).key] as const),
+    ...[...sortKeys(input.ordered, input.section, input.allThreads ?? input.ordered)].map(
+      ([row, key]) => [rowId(row), key] as const,
+    ),
   ]);
   const writableIds = new Set(
     (input.allThreads ?? input.ordered)
