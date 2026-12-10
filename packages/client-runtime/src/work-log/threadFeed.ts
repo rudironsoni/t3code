@@ -1350,8 +1350,11 @@ export function threadFeedEntryMatchesSource(
 ): boolean {
   if (entry.type === "message") return entry.id === sourceId;
   if (entry.type !== "activity-group") return false;
-  const item = entry.activities?.[0]?.projectedItem.item;
-  return item?.type === "proposed_plan" && item.id === sourceId;
+  return (
+    entry.activities?.some(
+      ({ projectedItem: { item } }) => item.type === "proposed_plan" && item.id === sourceId,
+    ) ?? false
+  );
 }
 
 /**

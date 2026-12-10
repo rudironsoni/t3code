@@ -14113,5 +14113,10 @@
   "b7c494a23aadbf6e": "Toca un elemento para inspeccionarlo.",
   "ba74e391e0b107cb": "No se pudo capturar la pantalla",
   "cd663c777e47df47": ["Elemento seleccionado: ", ["element"]],
-  "e64c93044ac166cc": "Inspeccionar elemento"
+  "e64c93044ac166cc": "Inspeccionar elemento",
+  "0a64b8e3c2f85eed": "Coincidencia siguiente",
+  "2fd8f7b2b667030c": "Sin coincidencias",
+  "4764ea56fa675e1b": "Buscar en el hilo",
+  "af52301cc40d02ae": [["current"], " de ", ["total"]],
+  "de15a761c845d969": "Coincidencia anterior"
 }

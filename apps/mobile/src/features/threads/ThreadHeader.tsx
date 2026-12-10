@@ -37,6 +37,7 @@ export function ThreadHeader(props: {
   readonly onOpenFilesInspector: () => void;
   readonly hasSubagents?: boolean;
   readonly onOpenAgentsInspector?: () => void;
+  readonly onFindInThread?: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -91,6 +92,14 @@ export function ThreadHeader(props: {
       },
     });
   }
+  if (props.onFindInThread) {
+    actions.push({
+      accessibilityLabel: gt`Find in thread`,
+      icon: "magnifyingglass",
+      separateBackground: false,
+      onPress: props.onFindInThread,
+    });
+  }
   const menus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
 
   return (
@@ -110,6 +119,7 @@ export function ThreadHeader(props: {
       }
       actions={actions}
       menus={menus}
+      groupTrailing={false}
       hideBottomBorder
     />
   );

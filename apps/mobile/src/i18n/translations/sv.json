@@ -13955,5 +13955,10 @@
   "b7c494a23aadbf6e": "Tryck på ett element för att inspektera det.",
   "ba74e391e0b107cb": "Det gick inte att ta en skärmbild",
   "cd663c777e47df47": ["Valt element: ", ["element"]],
-  "e64c93044ac166cc": "Inspektera element"
+  "e64c93044ac166cc": "Inspektera element",
+  "0a64b8e3c2f85eed": "Nästa träff",
+  "2fd8f7b2b667030c": "Inga träffar",
+  "4764ea56fa675e1b": "Sök i tråden",
+  "af52301cc40d02ae": [["current"], " av ", ["total"]],
+  "de15a761c845d969": "Föregående träff"
 }
