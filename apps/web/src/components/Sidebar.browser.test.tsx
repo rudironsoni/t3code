@@ -1459,6 +1459,93 @@ describe("sidebar thread group collapse", () => {
     await expect.element(heading("snoozed")).toHaveAttribute("aria-expanded", "true");
     expect(heading("active").getAttribute("aria-expanded")).toBe("true");
   });
+
+  it("renders a group heading inside a project folder and collapses its rows", async () => {
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      boringSidebarEnabled: true,
+    });
+    const previousCollapsed = window.localStorage.getItem("t3code:sidebar:collapsed-groups");
+    stack.defer(() =>
+      previousCollapsed === null
+        ? window.localStorage.removeItem("t3code:sidebar:collapsed-groups")
+        : window.localStorage.setItem("t3code:sidebar:collapsed-groups", previousCollapsed),
+    );
+    window.localStorage.removeItem("t3code:sidebar:collapsed-groups");
+
+    const proj = project("t3code");
+    const group = { id: "folder-group", name: "Folder Group" };
+    const other = project("second");
+    const thread = (id: string, owner = proj) =>
+      makeThreadFixture({
+        environmentId: proj.environmentId,
+        id: ThreadId.make(id),
+        projectId: owner.id,
+        title: id,
+        group,
+      });
+
+    vi.mocked(useProjects).mockReturnValue([proj, other]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([
+      thread("grouped-1"),
+      thread("grouped-2"),
+      thread("grouped-3", other),
+    ]);
+    vi.mocked(useServerConfigs).mockReturnValue(
+      new Map([
+        [proj.environmentId, { environment: { environmentId: proj.environmentId } } as never],
+      ]),
+    );
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: { environmentId: proj.environmentId, projectId: proj.id },
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+
+    await using screen = await render(
+      <SidebarProvider>
+        <div className="flex w-64 min-w-0 flex-col overflow-hidden">
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </div>
+      </SidebarProvider>,
+    );
+
+    const headings = [
+      ...screen.container.querySelectorAll<HTMLButtonElement>(
+        'button[data-sidebar-row^="group:active:"]',
+      ),
+    ];
+    expect(headings).toHaveLength(2);
+    expect(new Set(headings.map((row) => row.dataset.sidebarRow)).size).toBe(2);
+    for (const row of headings) {
+      expect(row.dataset.sidebarParent).toMatch(/^folder:/);
+      expect(row.getAttribute("aria-expanded")).toBe("true");
+      const members = [...screen.container.querySelectorAll("[data-sidebar-parent]")].filter(
+        (member) => member.getAttribute("data-sidebar-parent") === row.dataset.sidebarRow,
+      );
+      expect(members.length).toBeGreaterThan(0);
+    }
+    const heading = headings[0]!;
+    const rowKeys = () =>
+      [...screen.container.querySelectorAll("[data-thread-item]")].map((row) =>
+        row.getAttribute("data-thread-item"),
+      );
+    expect(rowKeys()).toContain("local:grouped-1");
+    expect(rowKeys()).toContain("local:grouped-2");
+
+    await userEvent.click(heading);
+    await expect.element(heading).toHaveAttribute("aria-expanded", "false");
+    expect(rowKeys()).not.toContain("local:grouped-1");
+    expect(rowKeys()).not.toContain("local:grouped-2");
+  });
 });
 
 describe("sidebar thread hover card", () => {

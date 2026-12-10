@@ -78,7 +78,8 @@ interface Outline {
   readonly id: string;
   readonly group: ThreadGroup;
   readonly members: readonly Thread[];
-  /** The Settled page lists only some of the group's loaded settled threads. */
+  readonly folderRow: string | undefined;
+  /** A project folder or the Settled page lists only some of the group's loaded threads. */
   readonly partial: boolean;
   readonly section: SidebarSection;
   readonly active: boolean;
@@ -139,35 +140,43 @@ function collapseKey(section: SidebarSection, groupId: string) {
   return startsCollapsed(section) ? `${section}:${groupId}` : groupId;
 }
 
-// One outline for each group in each section. `toggled` holds collapse keys.
+// Folder headings need distinct tree row IDs even when they share a group and collapse state.
+type OutlineSection = readonly [SidebarSection, readonly Thread[], folderRow?: string];
+
 function sidebarOutlines(
-  sections: ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>,
+  sections: ReadonlyArray<OutlineSection>,
   toggled: ReadonlySet<string>,
   activeKey: string | null,
   settledThreads: readonly Thread[],
   loadedThreads: readonly Thread[],
+  activeThreads: readonly Thread[],
 ) {
   const result = new Map<string, Outline>();
   const settledGroups = threadGroups(settledThreads);
+  const activeGroups = threadGroups(activeThreads);
   // A group's icon lives on its members; the first that has one shows in every section.
   const groupIcons = new Map<string, NonNullable<ThreadGroup["icon"]>>();
   for (const thread of loadedThreads) {
     if (thread.group?.icon && !groupIcons.has(thread.group.id))
       groupIcons.set(thread.group.id, thread.group.icon);
   }
-  for (const [section, threads] of sections) {
+  for (const [section, threads, folderRow] of sections) {
     for (const [groupId, members] of threadGroups(threads)) {
       const keys = members.map((t) => scopedThreadKey(scopeThreadRef(t.environmentId, t.id)));
-      const id = `group:${section}:${groupId}`;
+      const id = folderRow
+        ? `group:active:${encodeURIComponent(folderRow)}:${groupId}`
+        : `group:${section}:${groupId}`;
       const group = members[0]!.group!;
       const icon = groupIcons.get(groupId);
       const outline = {
         id,
+        folderRow,
         group: icon ? { ...group, icon } : group,
         section,
         members,
-        partial:
-          section === "settled" && (settledGroups.get(groupId)?.length ?? 0) > members.length,
+        partial: folderRow
+          ? (activeGroups.get(groupId)?.length ?? 0) > members.length
+          : section === "settled" && (settledGroups.get(groupId)?.length ?? 0) > members.length,
         active: activeKey !== null && keys.includes(activeKey),
         collapsed: toggled.has(collapseKey(section, groupId)) !== startsCollapsed(section),
         sharedWakeAt:
@@ -192,7 +201,9 @@ const NO_COLLAPSED_GROUPS: ReadonlyArray<string> = [];
  * sides of a hook call stops the compiler from caching the drag callbacks.
  */
 export function useSidebarOutlines(input: {
-  readonly sections: ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>;
+  readonly sections: ReadonlyArray<OutlineSection>;
+  /** Every active thread, to tell a folder heading that shows only part of a group. */
+  readonly fullActiveThreads: readonly Thread[];
   readonly routeKey: string | null;
   /** Every thread key the sections list, in order. */
   readonly threadKeys: readonly string[];
@@ -222,6 +233,7 @@ export function useSidebarOutlines(input: {
     routeKey,
     input.settledThreads,
     input.loadedThreads,
+    input.fullActiveThreads,
   );
   return {
     /** By thread key. */
@@ -356,6 +368,7 @@ export function SidebarThreadGroup(props: {
             collapsed && "before:rounded-b-md",
             projectIconTintClassName(props.tint),
           ),
+        props.outline.folderRow && "ps-5",
         dragging && "z-20 rounded-md bg-sidebar shadow-lg",
       )}
       style={{
@@ -385,7 +398,8 @@ export function SidebarThreadGroup(props: {
         type="button"
         data-sidebar-row={id}
         data-sidebar-parent={
-          section === "active" || section === "pinned" ? undefined : `shelf:${section}`
+          props.outline.folderRow ??
+          (section === "active" || section === "pinned" ? undefined : `shelf:${section}`)
         }
         aria-expanded={!collapsed}
         onClick={props.onToggle}
