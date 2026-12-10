@@ -234,6 +234,7 @@ import {
 } from "./ThreadComposer";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
+import { ThreadFindBar, useThreadFind } from "./ThreadFindBar";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
 import { useThreadTurnSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
@@ -303,6 +304,8 @@ export interface ThreadDetailScreenProps {
   readonly respondingUserInputId: RuntimeRequestId | null;
   readonly connectionStateLabel: EnvironmentConnectionPhase;
   readonly historyControls?: ThreadFeedHistoryControls;
+  readonly findOpen?: boolean;
+  readonly onCloseFind?: () => void;
   readonly activeThreadBusy: boolean;
   readonly canStopThread: boolean;
   readonly queuedRunEdit: QueuedRunEdit | null;
@@ -1040,14 +1043,24 @@ function ThreadDetailBody(
   const jumpMessageId = useSyncExternalStore(subscribeThreadMessageJump, () =>
     pendingThreadMessageJump(selectedThreadKey),
   );
-  const jumpMessageLoaded =
-    jumpMessageId !== null &&
-    selectedThreadFeed.some((entry) => threadFeedEntryMatchesSource(entry, jumpMessageId));
+  const find = useThreadFind(props.findOpen ? props.selectedThreadDetailRef : null);
+  const [landedFindResult, setLandedFindResult] = useState<typeof find.result>(null);
+  const [findBarHeight, setFindBarHeight] = useState(0);
+  if (find.result === null && landedFindResult !== null) setLandedFindResult(null);
+  const findMatch = find.result !== landedFindResult ? find.result?.match : null;
+  const jumpEntryId = jumpMessageId ?? findMatch?.entryId ?? null;
+  const jumpEntryLoaded =
+    jumpEntryId !== null &&
+    selectedThreadFeed.some((entry) => threadFeedEntryMatchesSource(entry, jumpEntryId));
+  const finishJump = () => {
+    if (jumpMessageId !== null) finishThreadMessageJump(selectedThreadKey);
+    else setLandedFindResult(find.result);
+  };
   const historyForJump = props.historyControls;
   // History down to the message in one request; another page if it is not
   // there yet.
   const loadEarlierForJump = useEffectEvent(() => {
-    if (jumpMessageId !== null) historyForJump?.onLoadThrough(jumpMessageId);
+    if (jumpEntryId !== null) historyForJump?.onLoadThrough(jumpEntryId);
   });
   // A message the feed lacks is above its top, in a gap an earlier jump left, or inside a deferred turn.
   const jumpHistoryUnloaded =
@@ -1057,10 +1070,10 @@ function ThreadDetailBody(
       historyForJump.hasDeferredTurnWork);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- requests earlier history from the server until the jump target message loads, or ends the jump
   useEffect(() => {
-    if (jumpMessageId === null || jumpMessageLoaded || contentPresentationKind !== "ready") return;
+    if (jumpEntryId === null || jumpEntryLoaded || contentPresentationKind !== "ready") return;
     if (historyForJump?.loading) return;
     if (!jumpHistoryUnloaded || historyForJump?.error !== null) {
-      finishThreadMessageJump(selectedThreadKey);
+      if (jumpMessageId !== null) finishThreadMessageJump(selectedThreadKey);
       return;
     }
     loadEarlierForJump();
@@ -1068,9 +1081,10 @@ function ThreadDetailBody(
     contentPresentationKind,
     historyForJump?.error,
     historyForJump?.loading,
+    jumpEntryId,
+    jumpEntryLoaded,
     jumpHistoryUnloaded,
     jumpMessageId,
-    jumpMessageLoaded,
     selectedThreadKey,
   ]);
   // A queued-run edit, question or approval owns the composer, and its send carries no fresh session.
@@ -1729,8 +1743,12 @@ function ThreadDetailBody(
                     freeze={freeze}
                     anchorMessageId={anchorMessageId}
                     resumePosition={resumePosition}
-                    jumpToMessageId={jumpMessageLoaded ? jumpMessageId : null}
-                    onJumpedToMessage={() => finishThreadMessageJump(selectedThreadKey)}
+                    jumpToEntryId={jumpEntryLoaded ? jumpEntryId : null}
+                    onJumpedToEntry={finishJump}
+                    findEntryId={find.result?.match?.entryId}
+                    jumpViewOffset={
+                      props.findOpen ? navigationHeaderHeight + findBarHeight + 8 : undefined
+                    }
                     contentInsetEndAdjustment={combinedContentInsetEndAdjustment}
                     keyboardOffset={composerKeyboardOffset}
                     sendingWithKeyboard={sendingWithKeyboard}
@@ -2214,6 +2232,21 @@ function ThreadDetailBody(
           {...(canResumeGoal ? { onResume: () => void runGoalCommand("/goal resume") } : {})}
           {...(canClearGoal ? { onClear: () => void runGoalCommand("/goal clear") } : {})}
         />
+      ) : null}
+      {showContent && props.findOpen ? (
+        <View
+          className="absolute left-0 right-0"
+          style={{ top: navigationHeaderHeight }}
+          onLayout={(event) => setFindBarHeight(event.nativeEvent.layout.height)}
+        >
+          <ThreadFindBar
+            find={find}
+            onClose={() => {
+              Keyboard.dismiss();
+              props.onCloseFind?.();
+            }}
+          />
+        </View>
       ) : null}
     </View>
   );
