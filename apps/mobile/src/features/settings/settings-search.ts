@@ -165,6 +165,10 @@ const SETTINGS_SEARCH_TERMS = {
   ],
   SettingsProviderAccounts: [
     msg({ context: "settings search keyword" })`provider accounts`,
+    msg({ context: "settings search keyword" })`provider setup`,
+    "ACP Registry",
+    msg({ context: "settings search keyword" })`custom models`,
+    msg({ context: "settings search keyword" })`text generators`,
     "codex",
     "claude",
     "cursor",
