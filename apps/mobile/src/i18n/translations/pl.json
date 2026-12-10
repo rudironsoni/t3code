@@ -7798,7 +7798,6 @@
   "5e04eca857412078": "Urządzenie nie mogło zapisać Twoich filtrów. Spróbuj ponownie.",
   "faa750474945192c": [["list", "select", { "other": "Nie udało się zapisać widoków zgłoszeń", "pullRequest": "Nie udało się zapisać widoków PR" }]],
   "627b14be9aa10437": "Urządzenie nie mogło zapisać Twoich widoków. Spróbuj ponownie.",
-  "2e6d340986340a5d": [["list"], ", przełącz listę"],
   "90ad2e9842897efe": "Wątki",
   "f90f0350d232b28f": "Filtruj wątki",
   "f1f93588e6aae8ba": "Opcje listy wątków",
