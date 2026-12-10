@@ -385,6 +385,8 @@ export function getThreadListV2OrderedSection(input: {
 
 export interface ThreadListV2Item {
   readonly outline?: ThreadGroupRow | undefined;
+  /** The group is collapsed, so this item shows only its heading. */
+  readonly collapsed?: boolean;
   readonly thread: EnvironmentThreadShell;
   readonly variant: ThreadListV2Variant;
   readonly snoozed: boolean;
@@ -700,6 +702,56 @@ export function buildThreadListV2ListItems(input: {
 
 const sortSettledThreadsReusingLast = createMemoizedSettledThreadSorter<EnvironmentThreadShell>();
 
+/**
+ * The rows a shelf lists once collapsed groups hide their members. The first member carries the
+ * heading, and the open thread stays so settling it still finds its row.
+ */
+function collapsedGroupRows(input: {
+  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+  readonly outlines: ReadonlyMap<EnvironmentThreadShell, ThreadGroupRow>;
+  readonly collapsed: ReadonlySet<string> | undefined;
+  readonly selectedThreadKey: string | null | undefined;
+}): Array<{
+  readonly thread: EnvironmentThreadShell;
+  readonly outline: ThreadGroupRow | undefined;
+  readonly collapsed: boolean;
+}> {
+  const rows: Array<{
+    readonly thread: EnvironmentThreadShell;
+    readonly outline: ThreadGroupRow | undefined;
+    readonly collapsed: boolean;
+  }> = [];
+  if (input.collapsed === undefined || input.collapsed.size === 0) {
+    for (const thread of input.threads) {
+      rows.push({ thread, outline: input.outlines.get(thread), collapsed: false });
+    }
+    return rows;
+  }
+  const seen = new Set<string>();
+  for (const thread of input.threads) {
+    const outline = input.outlines.get(thread);
+    if (outline === undefined || !input.collapsed.has(outline.groupId)) {
+      rows.push({ thread, outline, collapsed: false });
+      continue;
+    }
+    const key = `${thread.environmentId}:${thread.id}`;
+    if (!seen.has(outline.groupId)) {
+      seen.add(outline.groupId);
+      rows.push({ thread, outline, collapsed: true });
+      continue;
+    }
+    if (key === input.selectedThreadKey) {
+      // Do not draw a second heading on the open member.
+      rows.push({
+        thread,
+        outline: outline.heading === null ? outline : { ...outline, heading: null },
+        collapsed: false,
+      });
+    }
+  }
+  return rows;
+}
+
 export function buildThreadListV2Items(input: {
   readonly pendingOrder?: PendingThreadOrder | null;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
@@ -726,6 +778,8 @@ export function buildThreadListV2Items(input: {
   readonly settledShelfExpanded?: boolean;
   readonly selectedThreadKey?: string | null;
   readonly queuedThreadKeys?: ReadonlySet<string>;
+  /** Groups whose rows the list hides, saved on this device. */
+  readonly collapsedGroupIds?: ReadonlySet<string>;
   /** Whether the shelf may list a settled row yet; older settled rows load in pages. */
   readonly isListedSettled?: (thread: EnvironmentThreadShell) => boolean;
   /** Settled threads in scope that are not local (older settled threads not loaded). */
@@ -843,15 +897,22 @@ export function buildThreadListV2Items(input: {
   });
 
   const items: ThreadListV2Item[] = [];
+  const collapsed = input.collapsedGroupIds;
   const orderedPinnedGroups = threadGroupRows(orderedPinned);
-  for (const thread of orderedPinned) {
+  for (const row of collapsedGroupRows({
+    threads: orderedPinned,
+    outlines: orderedPinnedGroups,
+    collapsed,
+    selectedThreadKey,
+  })) {
     items.push({
-      thread,
-      outline: orderedPinnedGroups.get(thread),
+      thread: row.thread,
+      outline: row.outline,
+      ...(row.collapsed ? { collapsed: true } : {}),
       variant: "card",
       snoozed: false,
-      pinned: thread.pinnedAt != null,
-      wokeAt: resolveThreadListV2WokeAt(thread, { now }),
+      pinned: row.thread.pinnedAt != null,
+      wokeAt: resolveThreadListV2WokeAt(row.thread, { now }),
       isLast: false,
     });
   }
@@ -864,37 +925,55 @@ export function buildThreadListV2Items(input: {
           startIndex: items.length,
           selectedThreadKey,
         });
-  const orderedActiveGroups = builtFolders ? null : threadGroupRows(orderedActive);
-  for (const thread of builtFolders ? builtFolders.visibleThreads : orderedActive) {
+  const orderedActiveGroups = builtFolders?.outlines ?? threadGroupRows(orderedActive);
+  for (const row of collapsedGroupRows({
+    threads: builtFolders ? builtFolders.visibleThreads : orderedActive,
+    outlines: orderedActiveGroups,
+    collapsed,
+    selectedThreadKey,
+  })) {
     items.push({
-      thread,
-      outline: orderedActiveGroups?.get(thread),
+      thread: row.thread,
+      outline: row.outline,
+      ...(row.collapsed ? { collapsed: true } : {}),
       variant: builtFolders ? "folder" : "card",
       snoozed: false,
-      pinned: thread.pinnedAt != null,
-      wokeAt: resolveThreadListV2WokeAt(thread, { now }),
+      pinned: row.thread.pinnedAt != null,
+      wokeAt: resolveThreadListV2WokeAt(row.thread, { now }),
       isLast: false,
     });
   }
   const workingShelfHeaderIndex = shelves.workingCount > 0 ? items.length : null;
   const visibleWorkingThreadsGroups = threadGroupRows(shelves.visibleWorkingThreads);
-  for (const thread of shelves.visibleWorkingThreads) {
+  for (const row of collapsedGroupRows({
+    threads: shelves.visibleWorkingThreads,
+    outlines: visibleWorkingThreadsGroups,
+    collapsed,
+    selectedThreadKey,
+  })) {
     items.push({
-      thread,
-      outline: visibleWorkingThreadsGroups.get(thread),
+      thread: row.thread,
+      outline: row.outline,
+      ...(row.collapsed ? { collapsed: true } : {}),
       variant: "card",
       snoozed: false,
-      pinned: thread.pinnedAt != null,
-      wokeAt: resolveThreadListV2WokeAt(thread, { now }),
+      pinned: row.thread.pinnedAt != null,
+      wokeAt: resolveThreadListV2WokeAt(row.thread, { now }),
       isLast: false,
     });
   }
   const snoozedShelfHeaderIndex = shelves.snoozedCount > 0 ? items.length : null;
   const visibleSnoozedThreadsGroups = threadGroupRows(shelves.visibleSnoozedThreads);
-  for (const thread of shelves.visibleSnoozedThreads) {
+  for (const row of collapsedGroupRows({
+    threads: shelves.visibleSnoozedThreads,
+    outlines: visibleSnoozedThreadsGroups,
+    collapsed,
+    selectedThreadKey,
+  })) {
     items.push({
-      thread,
-      outline: visibleSnoozedThreadsGroups.get(thread),
+      thread: row.thread,
+      outline: row.outline,
+      ...(row.collapsed ? { collapsed: true } : {}),
       variant: "slim",
       snoozed: true,
       pinned: false,
@@ -907,10 +986,16 @@ export function buildThreadListV2Items(input: {
     shelves.renderedSettledThreads,
     partition.settledThreads,
   );
-  for (const thread of shelves.renderedSettledThreads) {
+  for (const row of collapsedGroupRows({
+    threads: shelves.renderedSettledThreads,
+    outlines: renderedSettledThreadsGroups,
+    collapsed,
+    selectedThreadKey,
+  })) {
     items.push({
-      thread,
-      outline: renderedSettledThreadsGroups.get(thread),
+      thread: row.thread,
+      outline: row.outline,
+      ...(row.collapsed ? { collapsed: true } : {}),
       variant: "slim",
       snoozed: false,
       pinned: false,
