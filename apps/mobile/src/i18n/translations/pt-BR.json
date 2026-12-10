@@ -13157,10 +13157,16 @@
   ],
   "3c7d6219554ab7dc": "Anexos demais.",
   "7a107d22578ec4fd": ["Referência de ", ["label"], " em ", ["source"]],
-  "6de8e51516a62beb": ["Parando o workflow ", ["label"]],
-  "008cfd4cecc13fd4": ["Parar o workflow ", ["label"]],
-  "c601a451642efad7": ["Parando o agente ", ["label"]],
-  "30fce0881e60f363": ["Parar o agente ", ["label"]],
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " em execução"],
+        "other": [["count"], " em execução"]
+      }
+    ]
+  ],
   "721cb639ea5ceb9c": "Agente gerenciado pelo provedor. O trabalho dele aparece na transcrição.",
   "80c7d5ba3fa1bc47": "Abre a thread deste agente",
   "1d6d80b2f96bbc4e": [
@@ -13641,6 +13647,10 @@
       }
     ]
   ],
+  "6de8e51516a62beb": ["Parando o workflow ", ["label"]],
+  "008cfd4cecc13fd4": ["Parar o workflow ", ["label"]],
+  "c601a451642efad7": ["Parando o agente ", ["label"]],
+  "30fce0881e60f363": ["Parar o agente ", ["label"]],
   "a715ce72da3d53da": "Aguarde a preparação dos anexos antes de voltar.",
   "980cff31e6185c9d": "Abra espaço para os anexos desta mensagem no editor de mensagens antes de voltar.",
   "c7b7ceb884664b8e": "Esta mensagem tem um anexo que não pode ser restaurado.",
@@ -14074,6 +14084,7 @@
   "a57aea554e69fd27": "Abrir definições",
   "a0c6c07c362d1f2f": "Um workflow reúne agentes, código, agendamentos e perguntas para você em uma única execução que continua após reinicializações.",
   "1f234f546c8cb9d5": "Todos os workflows",
+  "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "f86e230035fbc5eb": "Filtrar issues",
   "34bb3200495d37ad": "Filtrar pull requests",
   "51e4c77f8ed218f0": [
@@ -14098,7 +14109,6 @@
     ]
   ],
   "627b14be9aa10437": "O dispositivo não conseguiu salvar suas visualizações. Tente novamente.",
-  "2e6d340986340a5d": [["list"], ", trocar de lista"],
   "90ad2e9842897efe": "Threads",
   "f90f0350d232b28f": "Filtrar threads",
   "f1f93588e6aae8ba": "Opções da lista de threads",
@@ -14106,7 +14116,6 @@
   "2bd5ef6aa4afc5f4": "Mostre uma seção para adicioná-la de volta à navegação.",
   "32dfb3ede9a2a65f": "Editar abas de navegação",
   "abea4309fea8f0d0": "Navegação",
-  "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "d818bb7d6e141dec": "Threads",
   "266afba0a5935799": "PRs",
   "d25bb6870d32fe56": [
@@ -14248,21 +14257,5 @@
   "1ab119761e56e578": "Define as aparências clara e escura",
   "24acaf6376f08666": ["Tema ", ["theme"]],
   "fc81bc22e1922b68": ["Aparência ", ["mode"]],
-  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
-  "26192bf14d0bf04d": [
-    "Configure o ",
-    ["provider"],
-    " pela web ou pelo desktop, ou escolha outro modelo."
-  ],
-  "7cc151a4ae532ee7": "Configure um provedor com login no app nas Configurações da web ou do desktop.",
-  "7a101aceb8045610": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " em execução"],
-        "other": [["count"], " em execução"]
-      }
-    ]
-  ]
+  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem."
 }

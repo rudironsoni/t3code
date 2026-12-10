@@ -13185,10 +13185,16 @@
   ],
   "3c7d6219554ab7dc": "Demasiados adjuntos.",
   "7a107d22578ec4fd": ["Referencia de ", ["label"], " en ", ["source"]],
-  "6de8e51516a62beb": ["Deteniendo el flujo de trabajo ", ["label"]],
-  "008cfd4cecc13fd4": ["Detener el flujo de trabajo ", ["label"]],
-  "c601a451642efad7": ["Deteniendo el agente ", ["label"]],
-  "30fce0881e60f363": ["Detener el agente ", ["label"]],
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " en ejecución"],
+        "other": [["count"], " en ejecución"]
+      }
+    ]
+  ],
   "721cb639ea5ceb9c": "Agente gestionado por el proveedor. Su trabajo aparece en la transcripción.",
   "80c7d5ba3fa1bc47": "Abre el hilo de este agente",
   "1d6d80b2f96bbc4e": ["Abre una vista de solo lectura del hilo de este agente en ", ["label"]],
@@ -13660,6 +13666,10 @@
       }
     ]
   ],
+  "6de8e51516a62beb": ["Deteniendo el flujo de trabajo ", ["label"]],
+  "008cfd4cecc13fd4": ["Detener el flujo de trabajo ", ["label"]],
+  "c601a451642efad7": ["Deteniendo el agente ", ["label"]],
+  "30fce0881e60f363": ["Detener el agente ", ["label"]],
   "a715ce72da3d53da": "Espera a que terminen de prepararse los adjuntos antes de volver atrás.",
   "980cff31e6185c9d": "Haz sitio en el cuadro de mensaje para los adjuntos de este mensaje antes de volver atrás.",
   "c7b7ceb884664b8e": "Este mensaje tiene un adjunto que no se puede restaurar.",
@@ -14094,6 +14104,7 @@
   "a57aea554e69fd27": "Abrir definiciones",
   "a0c6c07c362d1f2f": "Un flujo de trabajo reúne agentes, código, tareas programadas y preguntas para ti en una ejecución que se conserva tras reiniciar.",
   "1f234f546c8cb9d5": "Todos los flujos de trabajo",
+  "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "f86e230035fbc5eb": "Filtrar issues",
   "34bb3200495d37ad": "Filtrar pull requests",
   "51e4c77f8ed218f0": [
@@ -14118,7 +14129,6 @@
     ]
   ],
   "627b14be9aa10437": "El dispositivo no pudo guardar tus vistas. Vuelve a intentarlo.",
-  "2e6d340986340a5d": [["list"], ", cambiar de lista"],
   "90ad2e9842897efe": "Hilos",
   "f90f0350d232b28f": "Filtrar hilos",
   "f1f93588e6aae8ba": "Opciones de la lista de hilos",
@@ -14126,7 +14136,6 @@
   "2bd5ef6aa4afc5f4": "Muestra una sección para volver a añadirla a la navegación.",
   "32dfb3ede9a2a65f": "Editar pestañas de navegación",
   "abea4309fea8f0d0": "Navegación",
-  "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "d818bb7d6e141dec": "Hilos",
   "266afba0a5935799": "PR",
   "d25bb6870d32fe56": [
@@ -14268,21 +14277,5 @@
   "1ab119761e56e578": "Define las apariencias clara y oscura",
   "24acaf6376f08666": ["Tema ", ["theme"]],
   "fc81bc22e1922b68": ["Apariencia ", ["mode"]],
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
-  "26192bf14d0bf04d": [
-    "Configura ",
-    ["provider"],
-    " en la web o el escritorio, o elige otro modelo."
-  ],
-  "7cc151a4ae532ee7": "Configura un proveedor con inicio de sesión en la app en los ajustes de la web o el escritorio.",
-  "7a101aceb8045610": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " en ejecución"],
-        "other": [["count"], " en ejecución"]
-      }
-    ]
-  ]
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
 }

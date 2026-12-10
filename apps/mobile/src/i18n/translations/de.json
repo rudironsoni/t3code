@@ -13207,10 +13207,16 @@
   ],
   "3c7d6219554ab7dc": "Zu viele Anhänge.",
   "7a107d22578ec4fd": ["Referenz für ", ["label"], " in ", ["source"]],
-  "6de8e51516a62beb": ["Workflow ", ["label"], " wird gestoppt"],
-  "008cfd4cecc13fd4": ["Workflow ", ["label"], " stoppen"],
-  "c601a451642efad7": ["Agent ", ["label"], " wird gestoppt"],
-  "30fce0881e60f363": ["Agent ", ["label"], " stoppen"],
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " läuft"],
+        "other": [["count"], " laufen"]
+      }
+    ]
+  ],
   "721cb639ea5ceb9c": "Vom Anbieter verwalteter Agent. Seine Arbeit erscheint im Transkript.",
   "80c7d5ba3fa1bc47": "Öffnet den Thread dieses Agenten",
   "1d6d80b2f96bbc4e": [
@@ -13704,6 +13710,10 @@
       }
     ]
   ],
+  "6de8e51516a62beb": ["Workflow ", ["label"], " wird gestoppt"],
+  "008cfd4cecc13fd4": ["Workflow ", ["label"], " stoppen"],
+  "c601a451642efad7": ["Agent ", ["label"], " wird gestoppt"],
+  "30fce0881e60f363": ["Agent ", ["label"], " stoppen"],
   "a715ce72da3d53da": "Warte, bis die Anhänge vorbereitet sind, bevor du zurückspulst.",
   "980cff31e6185c9d": "Schaffe im Eingabefeld Platz für die Anhänge dieser Nachricht, bevor du zurückspulst.",
   "c7b7ceb884664b8e": "Diese Nachricht hat einen Anhang, der nicht wiederhergestellt werden kann.",
@@ -14129,6 +14139,7 @@
   "a57aea554e69fd27": "Definitionen öffnen",
   "a0c6c07c362d1f2f": "Ein Workflow verbindet Agenten, Code, Zeitpläne und Fragen an dich zu einer Ausführung, die bei Neustarts erhalten bleibt.",
   "1f234f546c8cb9d5": "Alle Workflows",
+  "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "f86e230035fbc5eb": "Issues filtern",
   "34bb3200495d37ad": "Pull Requests filtern",
   "51e4c77f8ed218f0": [
@@ -14153,7 +14164,6 @@
     ]
   ],
   "627b14be9aa10437": "Das Gerät konnte deine Ansichten nicht speichern. Versuche es erneut.",
-  "2e6d340986340a5d": [["list"], ", Liste wechseln"],
   "90ad2e9842897efe": "Threads",
   "f90f0350d232b28f": "Threads filtern",
   "f1f93588e6aae8ba": "Optionen für Thread-Liste",
@@ -14161,7 +14171,6 @@
   "2bd5ef6aa4afc5f4": "Blende einen Bereich ein, um ihn wieder zur Navigation hinzuzufügen.",
   "32dfb3ede9a2a65f": "Navigations-Tabs bearbeiten",
   "abea4309fea8f0d0": "Navigation",
-  "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "d818bb7d6e141dec": "Threads",
   "266afba0a5935799": "Pulls",
   "d25bb6870d32fe56": [
@@ -14306,21 +14315,5 @@
   "1ab119761e56e578": "Legt helle und dunkle Darstellung fest",
   "24acaf6376f08666": ["Design ", ["theme"]],
   "fc81bc22e1922b68": ["Darstellung ", ["mode"]],
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
-  "26192bf14d0bf04d": [
-    "Richte ",
-    ["provider"],
-    " im Web oder auf dem Desktop ein oder wähle ein anderes Modell."
-  ],
-  "7cc151a4ae532ee7": "Konfiguriere einen Anbieter mit In-App-Anmeldung in den Einstellungen im Web oder auf dem Desktop.",
-  "7a101aceb8045610": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " läuft"],
-        "other": [["count"], " laufen"]
-      }
-    ]
-  ]
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
 }

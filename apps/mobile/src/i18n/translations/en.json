@@ -12979,10 +12979,16 @@
   ],
   "3c7d6219554ab7dc": "Too many attachments.",
   "7a107d22578ec4fd": [["label"], " reference in ", ["source"]],
-  "6de8e51516a62beb": ["Stopping workflow ", ["label"]],
-  "008cfd4cecc13fd4": ["Stop workflow ", ["label"]],
-  "c601a451642efad7": ["Stopping agent ", ["label"]],
-  "30fce0881e60f363": ["Stop agent ", ["label"]],
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " running"],
+        "other": [["count"], " running"]
+      }
+    ]
+  ],
   "721cb639ea5ceb9c": "Provider-managed agent. Its work appears in the transcript.",
   "80c7d5ba3fa1bc47": "Opens this agent's thread",
   "1d6d80b2f96bbc4e": ["Opens a read-only view of this agent's thread on ", ["label"]],
@@ -13450,6 +13456,10 @@
       }
     ]
   ],
+  "6de8e51516a62beb": ["Stopping workflow ", ["label"]],
+  "008cfd4cecc13fd4": ["Stop workflow ", ["label"]],
+  "c601a451642efad7": ["Stopping agent ", ["label"]],
+  "30fce0881e60f363": ["Stop agent ", ["label"]],
   "a715ce72da3d53da": "Wait for attachments to finish preparing before rewinding.",
   "980cff31e6185c9d": "Make room for this message's attachments in the composer before rewinding.",
   "c7b7ceb884664b8e": "This message has an attachment that cannot be restored.",
@@ -13875,6 +13885,7 @@
   "a57aea554e69fd27": "Open definitions",
   "a0c6c07c362d1f2f": "A workflow ties agents, code, schedules and questions to you into one run that survives restarts.",
   "1f234f546c8cb9d5": "All workflows",
+  "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "f86e230035fbc5eb": "Filter issues",
   "34bb3200495d37ad": "Filter pull requests",
   "51e4c77f8ed218f0": [
@@ -13899,7 +13910,6 @@
     ]
   ],
   "627b14be9aa10437": "The device could not save your views. Try again.",
-  "2e6d340986340a5d": [["list"], ", switch list"],
   "90ad2e9842897efe": "Threads",
   "f90f0350d232b28f": "Filter threads",
   "f1f93588e6aae8ba": "Thread list options",
@@ -13907,7 +13917,6 @@
   "2bd5ef6aa4afc5f4": "Show a section to add it back to navigation.",
   "32dfb3ede9a2a65f": "Edit navigation tabs",
   "abea4309fea8f0d0": "Navigation",
-  "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "d818bb7d6e141dec": "Threads",
   "266afba0a5935799": "Pulls",
   "d25bb6870d32fe56": [
@@ -14049,17 +14058,5 @@
   "1ab119761e56e578": "Sets both light and dark appearances",
   "24acaf6376f08666": [["theme"], " theme"],
   "fc81bc22e1922b68": [["mode"], " appearance"],
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
-  "26192bf14d0bf04d": ["Set up ", ["provider"], " on web or desktop, or choose another model."],
-  "7cc151a4ae532ee7": "Configure a provider with in-app sign-in in web or desktop Settings.",
-  "7a101aceb8045610": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " running"],
-        "other": [["count"], " running"]
-      }
-    ]
-  ]
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
 }

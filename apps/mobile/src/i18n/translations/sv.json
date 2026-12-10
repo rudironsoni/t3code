@@ -13066,10 +13066,16 @@
   ],
   "3c7d6219554ab7dc": "För många bilagor.",
   "7a107d22578ec4fd": ["Referens för ", ["label"], " i ", ["source"]],
-  "6de8e51516a62beb": ["Stoppar arbetsflödet ", ["label"]],
-  "008cfd4cecc13fd4": ["Stoppa arbetsflödet ", ["label"]],
-  "c601a451642efad7": ["Stoppar agenten ", ["label"]],
-  "30fce0881e60f363": ["Stoppa agenten ", ["label"]],
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " körs"],
+        "other": [["count"], " körs"]
+      }
+    ]
+  ],
   "721cb639ea5ceb9c": "Leverantörshanterad agent. Dess arbete visas i transkriptet.",
   "80c7d5ba3fa1bc47": "Öppnar agentens tråd",
   "1d6d80b2f96bbc4e": ["Öppnar en skrivskyddad vy av den här agentens tråd på ", ["label"]],
@@ -13536,6 +13542,10 @@
       }
     ]
   ],
+  "6de8e51516a62beb": ["Stoppar arbetsflödet ", ["label"]],
+  "008cfd4cecc13fd4": ["Stoppa arbetsflödet ", ["label"]],
+  "c601a451642efad7": ["Stoppar agenten ", ["label"]],
+  "30fce0881e60f363": ["Stoppa agenten ", ["label"]],
   "a715ce72da3d53da": "Vänta tills bilagorna är förberedda innan du spolar tillbaka.",
   "980cff31e6185c9d": "Gör plats för meddelandets bilagor i inmatningsfältet innan du spolar tillbaka.",
   "c7b7ceb884664b8e": "Det här meddelandet har en bilaga som inte kan återställas.",
@@ -13936,6 +13946,7 @@
   "a57aea554e69fd27": "Öppna definitioner",
   "a0c6c07c362d1f2f": "Ett arbetsflöde samlar agenter, kod, scheman och frågor till dig i en körning som fortsätter efter omstarter.",
   "1f234f546c8cb9d5": "Alla arbetsflöden",
+  "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "f86e230035fbc5eb": "Filtrera ärenden",
   "34bb3200495d37ad": "Filtrera pull requests",
   "51e4c77f8ed218f0": [
@@ -13960,7 +13971,6 @@
     ]
   ],
   "627b14be9aa10437": "Enheten kunde inte spara dina vyer. Försök igen.",
-  "2e6d340986340a5d": [["list"], ", byt lista"],
   "90ad2e9842897efe": "Trådar",
   "f90f0350d232b28f": "Filtrera trådar",
   "f1f93588e6aae8ba": "Alternativ för trådlistan",
@@ -13968,7 +13978,6 @@
   "2bd5ef6aa4afc5f4": "Visa ett avsnitt för att lägga tillbaka det i navigeringen.",
   "32dfb3ede9a2a65f": "Redigera navigeringsflikar",
   "abea4309fea8f0d0": "Navigering",
-  "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "d818bb7d6e141dec": "Trådar",
   "266afba0a5935799": "PR",
   "d25bb6870d32fe56": [
@@ -14110,21 +14119,5 @@
   "1ab119761e56e578": "Anger både ljust och mörkt utseende",
   "24acaf6376f08666": ["Temat ", ["theme"]],
   "fc81bc22e1922b68": ["Utseende ", ["mode"]],
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
-  "26192bf14d0bf04d": [
-    "Konfigurera ",
-    ["provider"],
-    " på webben eller skrivbordet, eller välj en annan modell."
-  ],
-  "7cc151a4ae532ee7": "Konfigurera en leverantör med inloggning i appen under Inställningar på webben eller skrivbordet.",
-  "7a101aceb8045610": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " körs"],
-        "other": [["count"], " körs"]
-      }
-    ]
-  ]
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
 }

@@ -14212,10 +14212,18 @@
   ],
   "3c7d6219554ab7dc": "Za dużo załączników.",
   "7a107d22578ec4fd": ["odwołanie do ", ["label"], " w ", ["source"]],
-  "6de8e51516a62beb": ["Zatrzymywanie workflow ", ["label"]],
-  "008cfd4cecc13fd4": ["Zatrzymaj workflow ", ["label"]],
-  "c601a451642efad7": ["Zatrzymywanie agenta ", ["label"]],
-  "30fce0881e60f363": ["Zatrzymaj agenta ", ["label"]],
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " działają"],
+        "many": [["count"], " działa"],
+        "one": [["count"], " działa"],
+        "other": [["count"], " działa"]
+      }
+    ]
+  ],
   "721cb639ea5ceb9c": "Agent zarządzany przez dostawcę. Jego praca pojawia się w transkrypcji.",
   "80c7d5ba3fa1bc47": "Otwiera wątek tego agenta",
   "1d6d80b2f96bbc4e": ["Otwiera widok tylko do odczytu wątku tego agenta na ", ["label"]],
@@ -14735,6 +14743,10 @@
       }
     ]
   ],
+  "6de8e51516a62beb": ["Zatrzymywanie workflow ", ["label"]],
+  "008cfd4cecc13fd4": ["Zatrzymaj workflow ", ["label"]],
+  "c601a451642efad7": ["Zatrzymywanie agenta ", ["label"]],
+  "30fce0881e60f363": ["Zatrzymaj agenta ", ["label"]],
   "a715ce72da3d53da": "Poczekaj, aż załączniki zakończą przygotowanie, zanim przewiniesz czat.",
   "980cff31e6185c9d": "Zrób miejsce w kompozytorze na załączniki tej wiadomości przed przewinięciem czatu.",
   "c7b7ceb884664b8e": "Ta wiadomość ma załącznik, którego nie można przywrócić.",
@@ -15171,6 +15183,7 @@
   "a57aea554e69fd27": "Otwórz definicje",
   "a0c6c07c362d1f2f": "Przepływ pracy łączy agentów, kod, harmonogramy i pytania do Ciebie w jednym uruchomieniu, które jest zachowywane po ponownym uruchomieniu aplikacji.",
   "1f234f546c8cb9d5": "Wszystkie workflowy",
+  "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "f86e230035fbc5eb": "Filtruj zgłoszenia",
   "34bb3200495d37ad": "Filtruj pull requesty",
   "51e4c77f8ed218f0": [
@@ -15195,7 +15208,6 @@
     ]
   ],
   "627b14be9aa10437": "Urządzenie nie mogło zapisać Twoich widoków. Spróbuj ponownie.",
-  "2e6d340986340a5d": [["list"], ", przełącz listę"],
   "90ad2e9842897efe": "Wątki",
   "f90f0350d232b28f": "Filtruj wątki",
   "f1f93588e6aae8ba": "Opcje listy wątków",
@@ -15203,7 +15215,6 @@
   "2bd5ef6aa4afc5f4": "Pokaż sekcję, aby dodać ją z powrotem do nawigacji.",
   "32dfb3ede9a2a65f": "Edytuj karty nawigacji",
   "abea4309fea8f0d0": "Nawigacja",
-  "a7d580b66c9dff55": [["product"], ", ", ["title"]],
   "d818bb7d6e141dec": "Wątki",
   "266afba0a5935799": "Pulle",
   "d25bb6870d32fe56": [
@@ -15351,23 +15362,5 @@
   "1ab119761e56e578": "Ustawia zarówno jasny, jak i ciemny wygląd",
   "24acaf6376f08666": ["Motyw ", ["theme"]],
   "fc81bc22e1922b68": ["Wygląd ", ["mode"]],
-  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
-  "26192bf14d0bf04d": [
-    "Skonfiguruj ",
-    ["provider"],
-    " na webie albo desktopie, albo wybierz inny model."
-  ],
-  "7cc151a4ae532ee7": "Skonfiguruj dostawcę z logowaniem w aplikacji w Ustawieniach webowych lub desktopowych.",
-  "7a101aceb8045610": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " działają"],
-        "many": [["count"], " działa"],
-        "one": [["count"], " działa"],
-        "other": [["count"], " działa"]
-      }
-    ]
-  ]
+  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne."
 }
