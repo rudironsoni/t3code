@@ -13454,6 +13454,7 @@
   "898d04352debc06e": "Öppnar tråden",
   "aee6ee218f9a6d73": "Avmarkerar denna tråd.",
   "7e2ae05570ad9a39": "Markerar denna tråd.",
+  "8d3ea5354aa06b55": "Thread group",
   "a94f4f487f873c7c": "Utkast",
   "79e1c2414afe8ab5": "Skickas vid återanslutning",
   "b0ee53f27b5d15c8": ["Ny tråd på ", ["branch"]],
@@ -14109,12 +14110,5 @@
   "1ab119761e56e578": "Anger både ljust och mörkt utseende",
   "24acaf6376f08666": ["Temat ", ["theme"]],
   "fc81bc22e1922b68": ["Utseende ", ["mode"]],
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
-  "26192bf14d0bf04d": [
-    "Konfigurera ",
-    ["provider"],
-    " på webben eller skrivbordet, eller välj en annan modell."
-  ],
-  "7cc151a4ae532ee7": "Konfigurera en leverantör med inloggning i appen under Inställningar på webben eller skrivbordet.",
-  "8d3ea5354aa06b55": "Thread group"
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
 }

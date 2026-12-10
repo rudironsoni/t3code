@@ -13559,6 +13559,7 @@
   "898d04352debc06e": "Abre a thread",
   "aee6ee218f9a6d73": "Desmarca esta thread.",
   "7e2ae05570ad9a39": "Seleciona esta thread.",
+  "8d3ea5354aa06b55": "Thread group",
   "a94f4f487f873c7c": "Rascunho",
   "79e1c2414afe8ab5": "Envia ao reconectar",
   "b0ee53f27b5d15c8": ["Nova thread em ", ["branch"]],
@@ -14247,12 +14248,5 @@
   "1ab119761e56e578": "Define as aparências clara e escura",
   "24acaf6376f08666": ["Tema ", ["theme"]],
   "fc81bc22e1922b68": ["Aparência ", ["mode"]],
-  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
-  "26192bf14d0bf04d": [
-    "Configure o ",
-    ["provider"],
-    " pela web ou pelo desktop, ou escolha outro modelo."
-  ],
-  "7cc151a4ae532ee7": "Configure um provedor com login no app nas Configurações da web ou do desktop.",
-  "8d3ea5354aa06b55": "Thread group"
+  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem."
 }
