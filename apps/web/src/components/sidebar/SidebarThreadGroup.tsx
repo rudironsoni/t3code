@@ -140,6 +140,10 @@ const NO_COLLAPSED_GROUPS: ReadonlyArray<string> = [];
  */
 export function useSidebarOutlines(input: {
   readonly sections: ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>;
+  /** Project folders list active threads too, with their own group headings. */
+  readonly folders?: ReadonlyArray<readonly [folderKey: string, threads: readonly Thread[]]>;
+  /** Every active thread, to tell a folder heading that shows only part of a group. */
+  readonly fullActiveThreads?: readonly Thread[];
   readonly routeKey: string | null;
   /** Every thread key the sections list, in order. */
   readonly threadKeys: readonly string[];
@@ -152,6 +156,7 @@ export function useSidebarOutlines(input: {
     NO_COLLAPSED_GROUPS,
     CollapsedGroupIds,
   );
+  const collapsed = new Set(stored);
   const toggleGroup = (section: SidebarSection, groupId: string) => {
     const key = collapseKey(section, groupId);
     // The list can hide a group's threads, so ids it does not show stay saved. The cap bounds storage.
@@ -161,10 +166,29 @@ export function useSidebarOutlines(input: {
         : [...ids, key].slice(-MAX_COLLAPSED_GROUPS),
     );
   };
-  const outlines = sidebarOutlines(input.sections, new Set(stored), routeKey, input.settledThreads);
+  const outlines = sidebarOutlines(input.sections, collapsed, routeKey, input.settledThreads);
+  const fullActiveGroups = threadGroups(input.fullActiveThreads ?? []);
+  const folderOutlines = new Map<string, Map<string, Outline>>();
+  for (const [folderKey, threads] of input.folders ?? []) {
+    const byThread = sidebarOutlines(
+      [["active", threads]],
+      collapsed,
+      routeKey,
+      input.settledThreads,
+    );
+    for (const [threadKey, outline] of byThread) {
+      const loadedMembers = fullActiveGroups.get(outline.group.id)?.length ?? 0;
+      if (loadedMembers > outline.members.length) {
+        byThread.set(threadKey, { ...outline, partial: true });
+      }
+    }
+    folderOutlines.set(folderKey, byThread);
+  }
   return {
     /** By thread key. */
     outlines,
+    /** Group headings inside each project folder, by folder key and thread key. */
+    folderOutlines,
     /** By heading row id. */
     groupOutlines: new Map([...outlines.values()].map((outline) => [outline.id, outline])),
     /** By group id. A group with rows in two sections has two outlines; either names it. */
@@ -190,6 +214,8 @@ export function SidebarThreadGroup(props: {
   draggable: boolean;
   /** The drag left the list, so the heading stays in place. */
   contextDrag: boolean;
+  /** The heading sits inside a project folder, so it lines up with the folder's rows. */
+  inFolder?: boolean;
   onToggle: () => void;
   onSettle: () => void;
   timestampFormat: TimestampFormat;
@@ -253,6 +279,7 @@ export function SidebarThreadGroup(props: {
       className={cn(
         "group/thread-group relative flex h-9 shrink-0 list-none items-center pt-1",
         dragging && "z-20 rounded-md bg-sidebar shadow-lg",
+        props.inFolder && "ps-5",
       )}
       style={{
         transform: props.contextDrag ? undefined : CSS.Translate.toString(transform),
