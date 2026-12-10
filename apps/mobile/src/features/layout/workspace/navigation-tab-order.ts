@@ -5,36 +5,6 @@ export const NAVIGATION_TAB_ORDER = ["threads", "pullRequests", "issues", "usage
 type UnlistedTab = "workflows";
 export type NavigationTab = (typeof NAVIGATION_TAB_ORDER)[number] | UnlistedTab;
 
-const SHARED_SLOT_TABS = ["pullRequests", "issues"] as const;
-export type SharedSlotTab = (typeof SHARED_SLOT_TABS)[number];
-
-export function isSharedSlotTab(value: unknown): value is SharedSlotTab {
-  return SHARED_SLOT_TABS.some((tab) => tab === value);
-}
-
-/**
- * Pull requests and issues share one slot in the tab bar. The open one holds it, or else the one
- * opened last; this returns the other, which the bar leaves out.
- */
-export function sharedSlotAbsentee(
-  selected: NavigationTab,
-  last: unknown,
-  hidden: readonly unknown[] = [],
-): SharedSlotTab {
-  let holder = isSharedSlotTab(selected) ? selected : last === "issues" ? last : "pullRequests";
-  if (hidden.includes(holder)) holder = holder === "issues" ? "pullRequests" : "issues";
-  return holder === "issues" ? "pullRequests" : "issues";
-}
-
-export function effectiveHiddenNavigationTabs(
-  saved: readonly unknown[] | undefined,
-  selected: NavigationTab,
-  last: unknown,
-) {
-  const hidden = resolveHiddenNavigationTabs(saved);
-  return [...hidden, sharedSlotAbsentee(selected, last, hidden)];
-}
-
 export function navigationCustomizationAvailable(
   registeredSections: number = NAVIGATION_TAB_ORDER.length - 1,
 ) {
