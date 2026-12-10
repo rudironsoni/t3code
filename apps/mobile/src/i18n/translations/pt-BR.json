@@ -14086,5 +14086,12 @@
     "% usado até agora"
   ],
   "6601877529f4e924": "Two-line folder rows",
-  "779ec1e6f01dbd22": "Show folder threads on two lines: the title, then the items you place in Thread rows."
+  "779ec1e6f01dbd22": "Show folder threads on two lines: the title, then the items you place in Thread rows.",
+  "1011bed18e781abc": "Não foi possível inspecionar este elemento.",
+  "5fbb0c4aa0187270": "Anexar captura de tela",
+  "948e55075dcb4c18": "Anexar elemento",
+  "b7c494a23aadbf6e": "Toque em um elemento para inspecioná-lo.",
+  "ba74e391e0b107cb": "Não foi possível fazer a captura de tela",
+  "cd663c777e47df47": ["Elemento selecionado: ", ["element"]],
+  "e64c93044ac166cc": "Inspecionar elemento"
 }
