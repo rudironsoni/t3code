@@ -2204,7 +2204,57 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     />
   );
 
-  const fadedCardContent = fadeCard ? (
+  const fadedCardContent = props.outline ? (
+    <View>
+      {props.outline.heading ? (
+        <View className="mb-2 flex-row items-center gap-2">
+          <SymbolView
+            name="square.grid.2x2"
+            size={14}
+            tintColorClassName={
+              selected
+                ? selectedThreadRowColors.mutedIconTintClassName
+                : rowAppearance.mutedIconTintClassName
+            }
+            type="monochrome"
+          />
+          <Text
+            className={cn(
+              "min-w-0 flex-1 font-t3-medium text-sm",
+              selected
+                ? selectedThreadRowColors.foregroundClassName
+                : rowAppearance.foregroundClassName,
+            )}
+            numberOfLines={1}
+          >
+            {props.outline.heading}
+          </Text>
+          <SymbolView
+            name="chevron.down"
+            size={12}
+            tintColorClassName={
+              selected
+                ? selectedThreadRowColors.mutedIconTintClassName
+                : rowAppearance.mutedIconTintClassName
+            }
+            type="monochrome"
+          />
+        </View>
+      ) : null}
+      <View className="ml-1 border-l border-border-subtle pl-3">
+        {fadeCard ? (
+          <View style={{ opacity: 0.55 }}>{cardContent}</View>
+        ) : syncDimmed ? (
+          <View style={SYNC_DIMMED_STYLE}>{cardContent}</View>
+        ) : (
+          cardContent
+        )}
+        {snoozedRow && snoozeWakeLabelText ? (
+          <Text className={cn("text-xs", rowItemContent.tone.text)}>{snoozeWakeLabelText}</Text>
+        ) : null}
+      </View>
+    </View>
+  ) : fadeCard ? (
     <View style={{ opacity: 0.55 }}>{cardContent}</View>
   ) : syncDimmed ? (
     <View style={SYNC_DIMMED_STYLE}>{cardContent}</View>
