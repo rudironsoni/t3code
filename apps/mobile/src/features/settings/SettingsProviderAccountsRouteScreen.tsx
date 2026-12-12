@@ -36,8 +36,8 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { SettingsScreen } from "./components/SettingsScreen";
-import { SettingsSection } from "./components/SettingsSection";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts";
+import { ProviderSetup } from "./ProviderSetup";
 import { CLAUDE_DRIVER } from "./claude-accounts";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 
@@ -53,7 +53,8 @@ export function SettingsProviderAccountsRouteScreen() {
       <ScreenScrollView
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        keyboardShouldPersistTaps="handled"
+        contentContainerClassName="w-full max-w-[720px] self-center gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {selectedTargets.length === 0 ? (
@@ -62,71 +63,28 @@ export function SettingsProviderAccountsRouteScreen() {
           </Text>
         ) : (
           selectedTargets.map((environment) => (
-            <SettingsSection key={environment.environmentId} title={environment.label}>
-              {!permittedEnvironments.has(environment.environmentId) ? (
-                <View className="gap-1 p-4">
-                  <Text className="text-base text-foreground">
-                    <T>Limited permissions</T>
-                  </Text>
-                  <Text className="text-sm text-foreground-muted">
-                    {gt`This session can view ${{ environment: environment.label }}'s providers but can't change their settings.`}
-                  </Text>
-                </View>
-              ) : (
-                <EnvironmentProviders
-                  environment={environment}
-                  providers={managedProviders(environment, providersByEnvironment)}
-                />
-              )}
-            </SettingsSection>
+            <ProviderSetup
+              key={environment.environmentId}
+              environment={environment}
+              providers={managedProviders(environment, providersByEnvironment)}
+              canManage={permittedEnvironments.has(environment.environmentId)}
+              renderAccount={(provider) =>
+                canManageProvider(provider) ? (
+                  <ProviderAccount environment={environment} provider={provider} />
+                ) : provider.driver === CLAUDE_DRIVER ? (
+                  <ClaudeAccount environment={environment} provider={provider} />
+                ) : null
+              }
+              addClaude={
+                isManagedDriverAllowed(environment.serverConfig.managedPolicy, CLAUDE_DRIVER) ? (
+                  <AddClaudeAccount environment={environment} />
+                ) : null
+              }
+            />
           ))
         )}
       </ScreenScrollView>
     </SettingsScreen>
-  );
-}
-
-function EnvironmentProviders({
-  environment,
-  providers,
-}: {
-  readonly environment: SettingsTarget;
-  readonly providers: ReadonlyArray<ServerProvider>;
-}) {
-  const accounts = providers.filter(canManageProvider);
-  // Claude on an older server has no in-app sign-in; each account is its own instance on a signed-in config folder.
-  const claudeAccounts = providers.filter(
-    (provider) => provider.driver === CLAUDE_DRIVER && !canManageProvider(provider),
-  );
-  const canAddClaude = isManagedDriverAllowed(
-    environment.serverConfig.managedPolicy,
-    CLAUDE_DRIVER,
-  );
-  return (
-    <>
-      {accounts.map((provider, index) => (
-        <ProviderAccount
-          key={provider.instanceId}
-          environment={environment}
-          provider={provider}
-          divider={index > 0}
-        />
-      ))}
-      {accounts.length === 0 && claudeAccounts.length === 0 ? (
-        <Text className="p-4 text-foreground-muted">
-          <T>Configure a provider with in-app sign-in in web or desktop Settings.</T>
-        </Text>
-      ) : null}
-      {claudeAccounts.map((provider, index) => (
-        <ClaudeAccount
-          key={provider.instanceId}
-          environment={environment}
-          provider={provider}
-          divider={accounts.length + index > 0}
-        />
-      ))}
-      {canAddClaude ? <AddClaudeAccount environment={environment} /> : null}
-    </>
   );
 }
 
@@ -149,11 +107,9 @@ function canManageProvider(provider: ServerProvider) {
 function ProviderAccount({
   environment,
   provider,
-  divider,
 }: {
   readonly environment: SettingsTarget;
   readonly provider: ServerProvider;
-  readonly divider: boolean;
 }) {
   const gt = useGT();
   const environmentId = environment.environmentId;
@@ -427,7 +383,7 @@ function ProviderAccount({
     />
   ) : null;
   return (
-    <View className={divider ? "border-t border-border-subtle" : undefined}>
+    <View>
       <View
         className={
           stacked
@@ -450,6 +406,25 @@ function ProviderAccount({
         </View>
         {trailing}
       </View>
+      {url ? (
+        <SettingsActionRow
+          icon="globe"
+          label={gt`Open sign-in page`}
+          disabled={disabled}
+          onPress={() => {
+            void (async () => {
+              if (
+                interaction?.type === "browser" &&
+                interaction.requiresConsent &&
+                !(await send({ type: "browser", action: "accept" }))
+              )
+                return;
+              if (!(await tryOpenExternalUrl(url, "provider-auth")))
+                setError(gt`Could not open the sign-in page.`);
+            })().catch(() => setError(gt`Could not open the sign-in page.`));
+          }}
+        />
+      ) : null}
       {interaction?.type === "deviceCode" ||
       interaction?.type === "terminal" ||
       interaction?.type === "credentials" ||
@@ -528,25 +503,6 @@ function ProviderAccount({
             </Text>
           ) : null}
         </View>
-      ) : null}
-      {url ? (
-        <SettingsActionRow
-          icon="globe"
-          label={gt`Open sign-in page`}
-          disabled={disabled}
-          onPress={() => {
-            void (async () => {
-              if (
-                interaction?.type === "browser" &&
-                interaction.requiresConsent &&
-                !(await send({ type: "browser", action: "accept" }))
-              )
-                return;
-              if (!(await tryOpenExternalUrl(url, "provider-auth")))
-                setError(gt`Could not open the sign-in page.`);
-            })().catch(() => setError(gt`Could not open the sign-in page.`));
-          }}
-        />
       ) : null}
     </View>
   );
