@@ -520,9 +520,11 @@ export interface ThreadFeedProps {
   readonly listRef: RefObject<LegendListRef | null>;
   readonly freeze: SharedValue<boolean>;
   readonly anchorMessageId: MessageId | null;
-  /** A message to scroll to once it is in the feed; see `onJumpedToMessage`. */
-  readonly jumpToMessageId?: MessageId | null;
-  readonly onJumpedToMessage?: () => void;
+  readonly jumpToEntryId?: string | null;
+  readonly onJumpedToEntry?: () => void;
+  /** Space to leave above the entry jumped to, beyond the list's own content inset. */
+  readonly jumpViewOffset?: number;
+  readonly findEntryId?: string;
   /** Open at the last user message instead of the end. */
   readonly openAtLastUserMessage?: boolean;
   readonly contentInsetEndAdjustment: SharedValue<number>;
@@ -4537,6 +4539,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     // Rows hold translated text, so a language switch has to invalidate them.
     locale,
     syncing: props.syncing,
+    findEntryId: props.findEntryId,
     setupDetailsOpen,
     disclosureLayout,
     onCiteAssistantText: props.onCiteAssistantText,
@@ -4588,7 +4591,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       settling &&
       ready &&
       !jumpsToOpenAnchor &&
-      (state.distanceFromEnd <= 2 || !state.isFollowingEnd || jumpToMessageId)
+      (state.distanceFromEnd <= 2 || !state.isFollowingEnd || jumpToEntryId)
     ) {
       setLandedListKey(feedThreadKey);
     }
@@ -4634,18 +4637,21 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const [openAnchorMessageId, setOpenAnchorMessageId] = useState<MessageId | null | undefined>();
   if (openAnchorMessageId === undefined && props.feed.length > 0) {
     const lastUserMessage =
-      props.openAtLastUserMessage && !props.jumpToMessageId
+      props.openAtLastUserMessage && !props.jumpToEntryId
         ? props.feed.findLast((entry) => entry.type === "message" && entry.message.role === "user")
         : undefined;
     setOpenAnchorMessageId(lastUserMessage?.type === "message" ? lastUserMessage.message.id : null);
   }
   // An explicit jump owns the opening; the feed must not return to the anchor after it lands.
-  if (props.jumpToMessageId && openAnchorMessageId) setOpenAnchorMessageId(null);
-  const jumpToMessageId = props.jumpToMessageId ?? openAnchorMessageId ?? null;
-  const jumpsToOpenAnchor = !props.jumpToMessageId && jumpToMessageId !== null;
-  const jumpReady = !!jumpToMessageId && loadedListKey === feedThreadKey;
-  if (jumpReady && revealedMessageId !== jumpToMessageId) {
-    setInteractionState((current) => ({ ...current, revealedMessageId: jumpToMessageId }));
+  if (props.jumpToEntryId && openAnchorMessageId) setOpenAnchorMessageId(null);
+  const jumpToEntryId = props.jumpToEntryId ?? openAnchorMessageId ?? null;
+  const jumpsToOpenAnchor = !props.jumpToEntryId && jumpToEntryId !== null;
+  const jumpReady = !!jumpToEntryId && loadedListKey === feedThreadKey;
+  const jumpEntry = jumpReady
+    ? props.feed.find((entry) => threadFeedEntryMatchesSource(entry, jumpToEntryId))
+    : undefined;
+  if (jumpEntry?.type === "message" && revealedMessageId !== jumpEntry.message.id) {
+    setInteractionState((current) => ({ ...current, revealedMessageId: jumpEntry.message.id }));
   }
   const [appendPendingTurn] = useState(createPendingTurnAppender);
   const { presentation: basePresentedFeed, failedRunIds } = useThreadFeedPresentation(
@@ -4667,10 +4673,17 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const pendingFoldMessageId =
     presentedFeed.findLast((entry) => entry.type === "pending-fold")?.messageId ?? null;
+  const jumpIndex = jumpReady
+    ? presentedFeed.findIndex(
+        (entry) =>
+          entry.type !== "pending-fold" &&
+          entry.type !== "guest-pending" &&
+          threadFeedEntryMatchesSource(entry, jumpToEntryId),
+      )
+    : null;
   const jumpRunId =
-    jumpReady &&
-    !presentedFeed.some((entry) => threadFeedEntryMatchesSource(entry, jumpToMessageId))
-      ? messageFoldRunId(props.feed, jumpToMessageId, presentedFeed, props.latestRun)
+    jumpIndex === -1 && jumpToEntryId
+      ? messageFoldRunId(props.feed, jumpToEntryId, presentedFeed, props.latestRun)
       : null;
   if (jumpRunId && !expandedTurnIds.has(jumpRunId)) {
     setInteractionState((current) => ({
@@ -4756,9 +4769,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     const bottom = contentInsetEndAdjustment.get();
     if (list && bottom > 0) list.reportContentInset({ bottom });
   };
-  const jumpIndex = jumpReady
-    ? presentedFeed.findIndex((entry) => threadFeedEntryMatchesSource(entry, jumpToMessageId))
-    : null;
   const landJump = useEffectEvent((index: number) => {
     const list = listRef.current;
     if (!list) return;
@@ -4776,14 +4786,22 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                     (usesNativeAutomaticInsets ? 0 : anchorTopInset) + CHAT_LIST_ANCHOR_OFFSET,
                   animated: false,
                 }
-              : { index, viewPosition: 0.2, animated: false },
+              : props.jumpViewOffset === undefined
+                ? { index, viewPosition: 0.2, animated: false }
+                : {
+                    index,
+                    // Left out, the list aligns its last row to the end instead of the start.
+                    viewPosition: 0,
+                    viewOffset: props.jumpViewOffset,
+                    animated: false,
+                  },
           );
     void Promise.resolve(positioning).then(() => {
       if (cancelled || listRef.current !== list) return;
       if (jumpsToOpenAnchor) {
         setOpenAnchorMessageId(null);
         setLandedListKey(feedThreadKey);
-      } else props.onJumpedToMessage?.();
+      } else props.onJumpedToEntry?.();
     });
     return () => {
       cancelled = true;
@@ -4793,8 +4811,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list to the jump target after the commit that rendered its row
   useEffect(() => {
     if (jumpIndex !== null) return landJump(jumpIndex);
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Jumping to a different message whose row index is unchanged must still land the jump.
-  }, [jumpToMessageId, jumpIndex]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A different entry at the same index is a new jump.
+  }, [jumpToEntryId, jumpIndex, props.jumpViewOffset]);
 
   const viewportRef = useRef<ViewInstance>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this feed so read aloud can scroll the word it reads into view
@@ -4836,7 +4854,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const historyAutoLoadSuppressed =
     settling ||
     loadedListKey !== feedThreadKey ||
-    jumpToMessageId !== null ||
+    jumpToEntryId !== null ||
     anchoredEndSpace !== undefined;
   const dispatchHistoryAutoLoad = (
     type: "scroll" | "intent-up" | "sync" | "layout-settled",
@@ -5394,6 +5412,15 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         info.item.pendingMessage === undefined
       }
     >
+      {props.findEntryId !== undefined &&
+      info.item.type !== "pending-fold" &&
+      info.item.type !== "guest-pending" &&
+      threadFeedEntryMatchesSource(info.item, props.findEntryId) ? (
+        <View
+          pointerEvents="none"
+          className="absolute inset-0 rounded-xl border border-primary bg-primary/10"
+        />
+      ) : null}
       <MessageImageGalleryScope
         entry={info.item}
         environmentId={props.environmentId}
