@@ -91,6 +91,11 @@ export interface AppBarProps {
    */
   readonly refresh?: Pick<AppBarAction, "accessibilityLabel" | "disabled" | "onPress">;
   readonly menus?: ReadonlyArray<AppBarMenu>;
+  /**
+   * Duo rail: gather trailing tools into one menu when there is more than one. A bar that must
+   * keep its tools visible opts out.
+   */
+  readonly groupTrailing?: boolean;
   readonly search?: AppBarSearch;
   readonly onBack?: () => void;
   /** Back runs `onBack` and swipe-back is off, so a `usePreventRemove` guard sees it first. */
