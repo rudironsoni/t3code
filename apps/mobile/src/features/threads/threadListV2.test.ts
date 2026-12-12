@@ -374,6 +374,41 @@ describe("getThreadListV2OrderedSection", () => {
 });
 
 describe("buildThreadListV2Items", () => {
+  it("collapses a group to its heading and keeps the open member", () => {
+    const group = { id: "release", name: "Release train" };
+    const modelSelection = {
+      instanceId: ProviderInstanceId.make("codex"),
+      model: "gpt-6-astra",
+    };
+    const threads = [
+      makeThread({ id: ThreadId.make("a"), title: "A", group, modelSelection }),
+      makeThread({ id: ThreadId.make("b"), title: "B", group, modelSelection }),
+    ];
+    const collapsed = buildThreadListV2Items({
+      threads,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      collapsedGroupIds: new Set([group.id]),
+    });
+
+    expect(collapsed.items.map((item) => item.thread.id)).toEqual(["a"]);
+    expect(collapsed.items[0]?.collapsed).toBe(true);
+    expect(collapsed.items[0]?.outline?.heading).toBe("Release train  ·  2");
+
+    const withOpenMember = buildThreadListV2Items({
+      threads,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      selectedThreadKey: `${environmentId}:b`,
+      collapsedGroupIds: new Set([group.id]),
+    });
+
+    expect(withOpenMember.items.map((item) => item.thread.id)).toEqual(["a", "b"]);
+    expect(withOpenMember.items[1]?.outline?.heading).toBeNull();
+  });
+
   it("hides snoozed threads and counts them — visibility parity with web", () => {
     const layout = buildThreadListV2Items({
       threads: [
@@ -558,6 +593,45 @@ describe("buildThreadListV2Items settled paging", () => {
       "active",
       "settled-3",
       "settled-2",
+    ]);
+  });
+
+  // regression: #51232 project folders listed a group's active threads with no group heading
+  it("heads a group in each project folder that lists its active threads", () => {
+    const group = { id: "feature-x", name: "Feature X" };
+    const [web, api] = [ProjectId.make("web"), ProjectId.make("api")];
+    const modelSelection = makeRawThreadShell({}).modelSelection;
+    const thread = (id: string, projectId: ProjectId, settled = false) =>
+      makeThread({
+        id: ThreadId.make(id),
+        title: id,
+        projectId,
+        modelSelection,
+        group,
+        ...(settled ? { settledOverride: "settled" as const } : {}),
+      });
+    const layout = buildThreadListV2Items({
+      threads: [thread("a", web), thread("b", web), thread("c", api), thread("d", web, true)],
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      projectFolders: {
+        groups: [web, api].map((projectId) => ({
+          key: projectId,
+          memberProjectRefs: [{ environmentId, projectId }],
+        })),
+        collapsedKeys: new Set(),
+        showAllKeys: new Set(),
+      },
+    });
+
+    expect(
+      layout.items.map((item) => [item.thread.id, item.variant, item.outline?.heading ?? null]),
+    ).toEqual([
+      ["a", "folder", "Feature X  ·  2"],
+      ["b", "folder", null],
+      ["c", "folder", "Feature X  ·  1"],
+      ["d", "slim", "Feature X  ·  1"],
     ]);
   });
 
