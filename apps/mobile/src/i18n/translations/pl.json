@@ -15241,5 +15241,10 @@
   "b7c494a23aadbf6e": "Dotknij elementu, aby go zbadać.",
   "ba74e391e0b107cb": "Nie można wykonać zrzutu ekranu",
   "cd663c777e47df47": ["Wybrano ", ["element"]],
-  "e64c93044ac166cc": "Zbadaj element"
+  "e64c93044ac166cc": "Zbadaj element",
+  "0a64b8e3c2f85eed": "Następne dopasowanie",
+  "2fd8f7b2b667030c": "Brak dopasowań",
+  "4764ea56fa675e1b": "Znajdź w wątku",
+  "af52301cc40d02ae": [["current"], " z ", ["total"]],
+  "de15a761c845d969": "Poprzednie dopasowanie"
 }

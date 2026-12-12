@@ -868,6 +868,10 @@ function ThreadRouteContent(
   const threadId = firstRouteParam(params.threadId);
   const routeThreadIdentity =
     environmentIdRaw !== null && threadId !== null ? `${environmentIdRaw}:${threadId}` : null;
+  const [findThreadIdentity, setFindThreadIdentity] = useState<string | null>(null);
+  if (findThreadIdentity !== null && findThreadIdentity !== routeThreadIdentity) {
+    setFindThreadIdentity(null);
+  }
   // The chosen mode survives thread switches; "route" only applies while the route
   // supplies an inspector, which is also the default whenever it does.
   const [chosenInspectorMode, setChosenInspectorMode] = useState<ThreadInspectorMode | null>(null);
@@ -1494,6 +1498,7 @@ function ThreadRouteContent(
     selectedThreadDetail.runs.findLast((run) => run.workspacePreparation !== undefined)
       ?.workspacePreparation?.type === "worktree";
   const serverConfig = routeEnvironmentRuntime?.serverConfig ?? null;
+  const canFindInThread = !props.inspectorPresentation && serverConfig?.threadFind === true;
   return (
     <>
       {inspectorHeader}
@@ -1530,6 +1535,9 @@ function ThreadRouteContent(
               onOpenFilesInspector={handleOpenFilesInspector}
               hasSubagents={hasSubagents}
               onOpenAgentsInspector={handleOpenAgentsInspector}
+              onFindInThread={
+                canFindInThread ? () => setFindThreadIdentity(routeThreadIdentity) : undefined
+              }
               onReturnToThread={props.onReturnToThread}
             />
           )
@@ -1538,6 +1546,8 @@ function ThreadRouteContent(
         selectedThread={selectedThreadWithDraftSettings ?? selectedThread}
         selectedThreadDetailRef={selectedThreadDetailRef}
         onOpenAgentsInspector={props.inspectorPresentation ? undefined : handleOpenAgentsInspector}
+        findOpen={canFindInThread && findThreadIdentity !== null}
+        onCloseFind={() => setFindThreadIdentity(null)}
         contentPresentation={contentPresentation}
         syncing={syncingMessages}
         screenTone={connectionTone(

@@ -13925,5 +13925,10 @@
   "b7c494a23aadbf6e": "Tap an element to inspect it.",
   "ba74e391e0b107cb": "Could not capture screenshot",
   "cd663c777e47df47": ["Selected ", ["element"]],
-  "e64c93044ac166cc": "Inspect element"
+  "e64c93044ac166cc": "Inspect element",
+  "0a64b8e3c2f85eed": "Next match",
+  "2fd8f7b2b667030c": "No matches",
+  "4764ea56fa675e1b": "Find in thread",
+  "af52301cc40d02ae": [["current"], " of ", ["total"]],
+  "de15a761c845d969": "Previous match"
 }

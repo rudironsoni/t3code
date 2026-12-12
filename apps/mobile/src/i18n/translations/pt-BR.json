@@ -14132,5 +14132,10 @@
   "b7c494a23aadbf6e": "Toque em um elemento para inspecioná-lo.",
   "ba74e391e0b107cb": "Não foi possível fazer a captura de tela",
   "cd663c777e47df47": ["Elemento selecionado: ", ["element"]],
-  "e64c93044ac166cc": "Inspecionar elemento"
+  "e64c93044ac166cc": "Inspecionar elemento",
+  "0a64b8e3c2f85eed": "Próximo resultado",
+  "2fd8f7b2b667030c": "Nenhuma correspondência",
+  "4764ea56fa675e1b": "Localizar na thread",
+  "af52301cc40d02ae": [["current"], " de ", ["total"]],
+  "de15a761c845d969": "Resultado anterior"
 }
