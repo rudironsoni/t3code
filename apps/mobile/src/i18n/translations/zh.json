@@ -12990,5 +12990,12 @@
   "c868b348e6b2f4b0": "移出队列",
   "a8edc9a3b31cf829": "移出队列？",
   "6601877529f4e924": "Two-line folder rows",
-  "779ec1e6f01dbd22": "Show folder threads on two lines: the title, then the items you place in Thread rows."
+  "779ec1e6f01dbd22": "Show folder threads on two lines: the title, then the items you place in Thread rows.",
+  "1011bed18e781abc": "无法检查此元素。",
+  "5fbb0c4aa0187270": "附加屏幕截图",
+  "948e55075dcb4c18": "附加元素",
+  "b7c494a23aadbf6e": "点按要检查的元素。",
+  "ba74e391e0b107cb": "无法截取屏幕截图",
+  "cd663c777e47df47": ["已选择 ", ["element"]],
+  "e64c93044ac166cc": "检查元素"
 }
