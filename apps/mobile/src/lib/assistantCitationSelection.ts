@@ -1,6 +1,9 @@
 import { type M, mSource } from "gt-react-native";
 import { markdownMathRanges } from "@t3tools/shared/markdownMath";
-import { createAssistantTextSelector } from "@t3tools/shared/assistantCitations";
+import {
+  assistantMessageOpening,
+  createAssistantTextSelector,
+} from "@t3tools/shared/assistantCitations";
 import {
   splitCodexArtifactTemplateMarkdown,
   renderCodexInlineDirectivesAsMarkdown,
@@ -86,6 +89,14 @@ function citationSegments(
         : [],
     );
   });
+}
+
+export function captureMobileAssistantMessageOpening(markdown: string, m: M = mSource) {
+  const text = citationSegments(markdown, undefined, undefined, m)
+    .map((segment) => segment.text)
+    .filter((text) => text.trim())
+    .join("\n");
+  return assistantMessageOpening(text.trim() ? text : markdown);
 }
 
 function occurrences(text: string, quote: string): number[] {
