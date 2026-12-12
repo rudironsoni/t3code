@@ -7,6 +7,7 @@ import {
   secretRequestPrivacyNote,
 } from "@t3tools/client-runtime/secret-request";
 import * as Atom from "effect/reactivity/Atom";
+import { formatAssistantCitationHref } from "@t3tools/shared/assistantCitations";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { msg, T, useGT, useLocale, useMessages } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -25,7 +26,10 @@ import { formatWholeSecondsDuration } from "@t3tools/shared/orchestrationTimingC
 import { Sheet } from "../../components/ui/Sheet";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListSection } from "../../components/ui/ListSection";
-import { collectMobileAssistantTextSelectors } from "../../lib/assistantCitationSelection";
+import {
+  captureMobileAssistantMessageOpening,
+  collectMobileAssistantTextSelectors,
+} from "../../lib/assistantCitationSelection";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import {
@@ -48,6 +52,7 @@ import type {
 import type {
   OrchestrationMessageContext,
   ReviewCommentContextRecord,
+  ResponseContextRecord,
 } from "@t3tools/contracts/composerContext";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
@@ -304,6 +309,7 @@ import {
   runFoldAgentsLink,
   type ThreadFeedDisplay,
   type ThreadFeedEntry,
+  type ThreadFeedMessage,
   type ThreadFeedLatestRun,
   type WorkRowCopyCoordinator,
   type WorkRowCopyRequest,
@@ -545,6 +551,11 @@ export interface ThreadFeedProps {
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
   readonly canCiteInThread?: boolean;
   readonly onCiteAssistantText?: (citation: AssistantCitation) => boolean;
+  readonly onReplyToResponse?:
+    | ((response: Pick<ResponseContextRecord, "citation" | "itemId">) => void)
+    | undefined;
+  readonly rewindTargets?: ReadonlyMap<MessageId, number> | undefined;
+  readonly onRewindMessage?: (message: ThreadFeedMessage) => void;
   readonly onAttachPreviewFile?: AttachPreviewFile | undefined;
 }
 
@@ -597,6 +608,9 @@ function UserMessageCopyButton(props: {
   );
 }
 
+// Sideways slop stays within half of gap-1, so a tap on a neighbor's frame never lands here.
+const RESPONSE_ACTION_HIT_SLOP = { top: 10, bottom: 10, left: 2, right: 2 } as const;
+
 function AssistantForkButton(props: {
   readonly environmentId: EnvironmentId;
   readonly iconColor: ColorValue;
@@ -625,6 +639,7 @@ function AssistantForkButton(props: {
       accessibilityRole="button"
       accessibilityLabel={gt`Fork from this response`}
       disabled={busy}
+      hitSlop={RESPONSE_ACTION_HIT_SLOP}
       onPress={() => {
         fork({ sourceThreadId: props.projectedItem.sourceThreadId, runId });
       }}
@@ -2205,6 +2220,9 @@ type AssistantMessageRowProps = {
   readonly renderMarkdownImage: MarkdownImageRenderer;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
   readonly onCiteAssistantText?: (citation: AssistantCitation) => void;
+  readonly onReplyToResponse?:
+    | ((response: Pick<ResponseContextRecord, "citation" | "itemId">) => void)
+    | undefined;
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
   readonly onPressPreview: (source: FilePreviewSource) => void;
   readonly onPlaybackStart: () => void;
@@ -2287,6 +2305,41 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
             buttonSize={props.replyActionSize.button}
             iconSize={props.replyActionSize.icon}
           />
+          {props.onReplyToResponse && message.projectedItem && renderedText.trim().length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={m(msg("Reply to this response"))}
+              onPress={() => {
+                const opening = captureMobileAssistantMessageOpening(renderedText, m);
+                const sourceItemId = message.projectedItem?.sourceItemId;
+                if (opening === null || sourceItemId === undefined) return;
+                props.onReplyToResponse?.({
+                  itemId: sourceItemId,
+                  citation: {
+                    version: 1,
+                    environmentId: props.environmentId,
+                    threadId: props.threadId,
+                    messageId: message.id,
+                    ...opening,
+                  },
+                });
+              }}
+              hitSlop={RESPONSE_ACTION_HIT_SLOP}
+              className="h-7 w-7 items-center justify-center"
+              style={
+                Platform.OS === "android"
+                  ? { width: props.replyActionSize.button, height: props.replyActionSize.button }
+                  : undefined
+              }
+            >
+              <SymbolView
+                name="arrowshape.turn.up.left"
+                size={props.replyActionSize.icon}
+                tintColor={iconSubtleColor}
+                type="monochrome"
+              />
+            </Pressable>
+          ) : null}
           {message.projectedItem ? (
             <AssistantForkButton
               environmentId={props.environmentId}
@@ -2337,6 +2390,9 @@ function renderFeedEntry(
     | "onUseArtifactTemplate"
     | "canCiteInThread"
     | "onCiteAssistantText"
+    | "onReplyToResponse"
+    | "rewindTargets"
+    | "onRewindMessage"
     | "skills"
     | "dispatchingMessageId"
     | "onEditPendingMessage"
@@ -3153,6 +3209,17 @@ function renderFeedEntry(
                   <SymbolView name="pencil" size={14} tintColor={iconSubtleColor} />
                 </Pressable>
               ) : null}
+              {props.rewindTargets?.has(message.id) ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={m(msg("Edit from here"))}
+                  hitSlop={8}
+                  className="size-7 items-center justify-center"
+                  onPress={() => props.onRewindMessage?.(message)}
+                >
+                  <SymbolView name="pencil" size={14} tintColor={iconSubtleColor} />
+                </Pressable>
+              ) : null}
               {renderedText.trim().length > 0 ? (
                 <UserMessageCopyButton
                   text={renderedText}
@@ -3193,6 +3260,7 @@ function renderFeedEntry(
         renderMarkdownImage={props.renderMarkdownImage}
         skills={props.skills}
         onCiteAssistantText={props.onCiteAssistantText}
+        onReplyToResponse={props.onReplyToResponse}
         onUseArtifactTemplate={props.onUseArtifactTemplate}
         onPressPreview={props.onPressPreview}
         onPlaybackStart={props.onPlaybackStart}
@@ -3305,8 +3373,11 @@ function UserMessageContent(props: UserMessageContentProps) {
   const body = splitUserMessageFileQuotes(liveText, props.context?.records);
   const { text, secrets } = linkPastedSecretReferences(
     replaceComposerContextReferences(body.text, (ref) => {
-      const available = props.context?.records.some((record) => record.contextId === ref.contextId);
-      const label = available
+      const record = props.context?.records.find((item) => item.contextId === ref.contextId);
+      if (record?.kind === "response" && "citation" in record) {
+        return `[${ref.label}](${formatAssistantCitationHref(record.citation)})`;
+      }
+      const label = record
         ? displayLabel(ref.label, ref.contextId)
         : gt`${{ label: ref.label }} (unavailable)`;
       return `[${label}](t3-context://v1/${ref.kind}/${ref.contextId})`;
@@ -4552,6 +4623,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     disclosureLayout,
     canCiteInThread: props.canCiteInThread,
     onCiteAssistantText: props.onCiteAssistantText,
+    onReplyToResponse: props.onReplyToResponse,
+    rewindTargets: props.rewindTargets,
+    onRewindMessage: props.onRewindMessage,
     formatMessageTime,
     worktreeSetup: props.worktreeSetup,
     preparingWorktree: props.preparingWorktree,
@@ -5463,6 +5537,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onUseArtifactTemplate: props.onUseArtifactTemplate,
             canCiteInThread: props.canCiteInThread === true,
             onCiteAssistantText: props.onCiteAssistantText,
+            onReplyToResponse: props.onReplyToResponse,
+            rewindTargets: props.rewindTargets,
+            onRewindMessage: props.onRewindMessage,
             threadId: props.threadId,
             copiedRowId,
             expandedWorkRows,

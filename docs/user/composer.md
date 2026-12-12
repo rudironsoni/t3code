@@ -13,6 +13,7 @@ Open a file chip to preview. **Unlock** uses the password on your device. Save a
 
 ## Reference work
 
+- Choose **Reply to this response** under a reply to reference all of it.
 - Select reply or plan text and choose **Cite**. Select the quote to add a comment. Change live formatting in **Settings → Chat → Rich text composer**.
 - Type `@` for a thread, project path or model. A mention leaves the workspace and model unchanged. Agents read referenced threads on demand. Dragging a thread from an unlinked environment attaches a transcript instead.
 - On web and desktop, type `#` and a PR number or search term.
@@ -31,7 +32,7 @@ On web and desktop, `Cmd/Ctrl+S` stashes a draft after uploads finish. Press it 
 
 ## Edit an earlier prompt
 
-Choose **Edit from here** on web or desktop. **Revert and keep changes** rewinds the conversation and preserves files. **Revert files too** restores the checkpoint, **discarding your own later edits**. It requires an unshared worktree. Rewind needs provider support and can't undo external actions.
+Choose **Edit from here** under a sent message. Its text and attachments return to the composer. **Revert and keep changes** rewinds the conversation and preserves files. **Revert files too** restores the checkpoint, **discarding your own later edits**. It requires an unshared worktree. Rewind needs provider support and can't undo external actions.
 
 ## Commands and skills
 
