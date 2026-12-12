@@ -1,4 +1,10 @@
 import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { responseSubagents } from "@t3tools/client-runtime/state/subagentRuntime";
+import {
+  collectComposerContextReferences,
+  formatComposerContextReference,
+  responseContextRecord,
+} from "@t3tools/shared/composerContextReferences";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -167,9 +173,11 @@ import {
   getComposerDraftSnapshot,
   setFreshSessionPending,
   insertComposerCitation,
+  insertComposerDraftContext,
 } from "../../state/use-composer-drafts";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
 import type { ComposerMediaSource } from "../../lib/composerImages";
+import type { ResponseContextRecord } from "@t3tools/contracts/composerContext";
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
 import {
   ANDROID_READING_MAX_WIDTH,
@@ -259,6 +267,7 @@ import {
 } from "./ThreadComposer";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
+import { useThreadRewind } from "./useThreadRewind";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
 import { useThreadHasSubagents, useThreadTurnSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
@@ -584,7 +593,11 @@ function ThreadDetailBody(
   const navigation = useNavigation();
   const openLinkedThread = useOpenLinkedThread();
   const openInspector = useOpenThreadInspector();
-  const { session: voiceInputSession, pendingSendOwnerKey } = useGlobalVoiceInput();
+  const {
+    session: voiceInputSession,
+    pendingSendOwnerKey,
+    isBusy: voiceInputBusy,
+  } = useGlobalVoiceInput();
   const reportedModelSelection = useThreadReportedModelSelection(props.selectedThreadDetailRef);
   const deviceSupportEnabled =
     !props.draftMode && props.serverConfig?.settings.enableDeviceSupport === true;
@@ -1582,10 +1595,37 @@ function ThreadDetailBody(
       : (appAtomRegistry.get(
           environmentThreadDetails.pendingRequestsAtom(props.selectedThreadDetailRef),
         )?.approvals ?? []);
+  const conversationProvider = props.serverConfig?.providers.find(
+    (provider) => provider.instanceId === selectedInstanceId,
+  );
+  const rewind = useThreadRewind({
+    threadRef: props.selectedThreadDetailRef,
+    enabled:
+      props.canOperateThread &&
+      props.composerDraftKey === selectedThreadKey &&
+      !isProviderSubagent &&
+      !composerSlotHidden &&
+      !props.activeThreadBusy &&
+      !props.dispatchingMessageId &&
+      props.queuedRunEdit === null &&
+      !props.isSavingQueuedEdit &&
+      !props.draftMode?.interactionLocked &&
+      pendingSendOwnerKey !== props.composerDraftKey &&
+      !(voiceInputSession.ownerKey === props.composerDraftKey && voiceInputBusy) &&
+      conversationProvider != null &&
+      conversationProvider.supportsConversationRollback !== false,
+    history: props.historyControls,
+    threadScope,
+    onRestore: (length) => {
+      composerEditorRef.current?.focus();
+      composerEditorRef.current?.setSelection({ start: length, end: length });
+    },
+  });
   const handleSendMessage = async (
     followUp?: ActiveTurnComposerAction,
     stillSendable?: () => boolean,
   ) => {
+    if (rewind.isBusy()) return null;
     const scope = threadScope.current.signal;
     const targetThreadKey = selectedThreadKey;
     const hasUserMessage =
@@ -1717,7 +1757,10 @@ function ThreadDetailBody(
     !composerSlotHidden &&
     !props.draftMode?.interactionLocked;
   const canCiteAssistantText =
-    canCiteInThread && !props.isSavingQueuedEdit && pendingSendOwnerKey !== props.composerDraftKey;
+    canCiteInThread &&
+    !rewind.busy &&
+    !props.isSavingQueuedEdit &&
+    pendingSendOwnerKey !== props.composerDraftKey;
   const handleCiteAssistantText = useStableCallback((citation: AssistantCitation) => {
     if (!canCiteAssistantText || props.composerDraftKey === null) return false;
     if (!insertComposerCitation(props.composerDraftKey, citation)) {
@@ -1730,6 +1773,57 @@ function ThreadDetailBody(
     composerEditorRef.current?.focus();
     return true;
   });
+
+  const handleReplyToResponse = useStableCallback(
+    (response: Pick<ResponseContextRecord, "citation" | "itemId">) => {
+      const { composerDraftKey, selectedThreadDetailRef } = props;
+      if (!canCiteAssistantText || composerDraftKey === null || selectedThreadDetailRef === null)
+        return;
+      const projection = appAtomRegistry.get(
+        environmentThreadDetails.quietThreadAtom(selectedThreadDetailRef),
+      )?.projection;
+      const subagents = projection
+        ? responseSubagents(
+            projection,
+            response.itemId,
+            (child) =>
+              appAtomRegistry.get(
+                environmentThreadShells.quietThreadShellAtom({
+                  environmentId: child.environmentId ?? props.environmentId,
+                  threadId: child.threadId,
+                }),
+              )?.title,
+          )
+        : [];
+      const record = responseContextRecord({ ...response, subagents });
+      const { text } = getComposerDraftSnapshot(composerDraftKey);
+      if (
+        !collectComposerContextReferences(text).some((ref) => ref.contextId === record.contextId)
+      ) {
+        const inserted = insertComposerDraftContext(
+          composerDraftKey,
+          {
+            text: formatComposerContextReference(record),
+            context: { version: 1, records: [record] },
+          },
+          { text, start: text.length, end: text.length },
+        );
+        if (!inserted) {
+          Dialog.alert(
+            gt`Could not add reply`,
+            gt`Remove a context item from the draft and try again.`,
+          );
+          return;
+        }
+      }
+      // The feed blurs the composer when the tap that pressed Reply ends.
+      requestAnimationFrame(() => {
+        const { length } = getComposerDraftSnapshot(composerDraftKey).text;
+        composerEditorRef.current?.focus();
+        composerEditorRef.current?.setSelection({ start: length, end: length });
+      });
+    },
+  );
 
   const handleUseArtifactTemplate = useStableCallback((template: CodexArtifactTemplate) => {
     const draftMessage =
@@ -1889,6 +1983,9 @@ function ThreadDetailBody(
     skills: selectedProviderSkills,
     canCiteInThread,
     onCiteAssistantText: canCiteAssistantText ? handleCiteAssistantText : undefined,
+    onReplyToResponse: canCiteAssistantText ? handleReplyToResponse : undefined,
+    rewindTargets: rewind.targets,
+    onRewindMessage: rewind.onRewind,
     onAttachPreviewFile:
       props.canOperateThread &&
       !isProviderSubagent &&
@@ -2366,7 +2463,7 @@ function ThreadDetailBody(
                                 ? gt`Starting the task…`
                                 : null
                         }
-                        interactionLocked={props.draftMode?.interactionLocked}
+                        interactionLocked={rewind.busy || props.draftMode?.interactionLocked}
                         draftKey={props.composerDraftKey ?? undefined}
                         followUpBehavior={
                           props.activePendingApprovals.length > 0 &&
