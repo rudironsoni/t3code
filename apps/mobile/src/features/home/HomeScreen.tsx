@@ -474,6 +474,7 @@ export function HomeScreen(props: HomeScreenProps) {
     workingShelfEnabled,
     workingShelfExpanded,
     boringSidebarEnabled,
+    boringSidebarMultilineRows,
     collapsedProjectFolderKeys,
     toggleSettledShelf,
     toggleSnoozedShelf,
@@ -488,6 +489,7 @@ export function HomeScreen(props: HomeScreenProps) {
     resolveNewThreadProject,
   } = useThreadListProjectFolders({
     enabled: boringSidebarEnabled,
+    multiline: boringSidebarMultilineRows,
     projectScopes,
     threads: props.threads,
     filterScope: v2ScopedProjectGroup,
@@ -760,6 +762,7 @@ export function HomeScreen(props: HomeScreenProps) {
         thread={thread}
         variant={item.item.variant}
         outline={item.item.outline}
+        folderRow={item.folderRow}
         hasQueuedMessages={item.hasQueuedMessages}
         snoozed={item.item.snoozed}
         pinned={item.item.pinned}
@@ -779,11 +782,7 @@ export function HomeScreen(props: HomeScreenProps) {
         )}
         providerInstance={resolveProviderInstance(thread)}
         providers={providersByEnvironmentId.get(thread.environmentId)}
-        environmentLabel={
-          environmentLabelsById.size > 1
-            ? (environmentLabelsById.get(thread.environmentId) ?? null)
-            : null
-        }
+        environmentLabel={environmentLabelsById.get(thread.environmentId) ?? null}
         environmentMachine={machineByEnvironmentId.get(thread.environmentId)}
         searchMatch={
           // Only rows listed for their messages show one and open at it.
@@ -1044,7 +1043,9 @@ export function HomeScreen(props: HomeScreenProps) {
                 renderItem={renderV2Item}
                 keyExtractor={v2KeyExtractor}
                 getItemType={(item) =>
-                  item.type === "v2-thread" ? `v2-thread:${item.item.variant}` : item.type
+                  item.type === "v2-thread"
+                    ? `v2-thread:${item.item.variant}${item.folderRow === "two-line" ? ":two-line" : ""}`
+                    : item.type
                 }
                 itemsAreEqual={homeItemsAreEqual}
                 estimatedItemSize={ESTIMATED_THREAD_LIST_V2_ROW_HEIGHT}

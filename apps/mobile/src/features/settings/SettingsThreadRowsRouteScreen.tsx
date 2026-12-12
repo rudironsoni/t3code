@@ -12,7 +12,6 @@ import {
   setSidebarRowTokenForm,
   sidebarRowItemForms,
   storedSidebarRowLayout,
-  withoutSidebarRowItem,
   type SidebarRowItemForm,
   type SidebarRowLayout,
   type SidebarRowToken,
@@ -246,8 +245,7 @@ export function SettingsThreadRowsRouteScreen() {
     AsyncResult.isSuccess(preferences) ? (preferences.value.threadRowLayout ?? {}) : {},
     MOBILE_DEFAULT_STORED_LAYOUT,
   );
-  // The thread list does not track terminals, so the preview leaves them out as the list does.
-  const rowLayout = withoutSidebarRowItem(layout, "terminals");
+  const rowLayout = layout;
   // Each edit reads the newest saved layout, so quick changes never undo one another.
   const edit = (change: (current: SidebarRowLayout) => SidebarRowLayout) => {
     void save({

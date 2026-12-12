@@ -103,12 +103,12 @@ function parseToken(stored: string): Omit<SidebarRowToken, "key"> | null {
   };
 }
 
-/** Mobile's thread list keeps its two-line look until someone edits the layout. */
+/** The mobile flat row: desktop items, with the title on top and the project name under it. */
 export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   top: ["projectIcon", "title:wrap", "time"],
-  middle: [],
-  bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
-  hidden: ["projectName", "branch:wide", "terminals", "subagents", "issues"],
+  middle: ["environment:wide", "spacer", "issues", "agents"],
+  bottom: ["projectName", "branch:wide", "spacer", "pullRequest"],
+  hidden: ["terminals", "subagents"],
   keep: ["middle", "bottom"],
 };
 
