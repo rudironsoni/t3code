@@ -54,6 +54,7 @@ export function ThreadHeader(props: {
   readonly cwd: string | null;
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
+  readonly onFindInThread?: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -163,6 +164,14 @@ export function ThreadHeader(props: {
       ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
       : (gitMenu ?? props.activityMenu);
   const menus = [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null);
+  if (props.onFindInThread) {
+    actions.push({
+      accessibilityLabel: gt`Find in thread`,
+      icon: "magnifyingglass",
+      separateBackground: false,
+      onPress: props.onFindInThread,
+    });
+  }
 
   const bar = (
     <AppBar
@@ -182,6 +191,7 @@ export function ThreadHeader(props: {
       }
       actions={actions}
       menus={menus}
+      groupTrailing={false}
       hideBottomBorder
     />
   );
