@@ -15555,5 +15555,9 @@
   "1200e62a6d540c14": [["hop"], " · Nie sprawdzono"],
   "35191466396e93e0": ["+", ["percent"], "% teraz"],
   "eb1790e015a8b351": ["+", ["percent"], "% resetuje się za chwilę"],
-  "8e371011c030c973": ["+", ["percent"], "% za ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], "% za ", ["duration"]],
+  "11808094777900f8": "Otwórz grupę ponownie",
+  "6e8a03b314b28718": "Zakończ grupę",
+  "dabce79473702a2b": "Wybudź grupę",
+  "7a5fe3b80532692e": "Odłóż grupę"
 }

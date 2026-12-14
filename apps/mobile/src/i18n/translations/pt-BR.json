@@ -14416,5 +14416,9 @@
   "1200e62a6d540c14": [["hop"], " · Não verificado"],
   "35191466396e93e0": ["+", ["percent"], "% agora"],
   "eb1790e015a8b351": ["+", ["percent"], "% Renova em instantes"],
-  "8e371011c030c973": ["+", ["percent"], "% em ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], "% em ", ["duration"]],
+  "11808094777900f8": "Reabrir grupo",
+  "6e8a03b314b28718": "Concluir grupo",
+  "dabce79473702a2b": "Reativar grupo",
+  "7a5fe3b80532692e": "Adiar grupo"
 }

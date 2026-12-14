@@ -14477,5 +14477,9 @@
   "1200e62a6d540c14": [["hop"], " · Non vérifié"],
   "35191466396e93e0": ["+", ["percent"], " % maintenant"],
   "eb1790e015a8b351": ["+", ["percent"], " % Réinitialisation imminente"],
-  "8e371011c030c973": ["+", ["percent"], " % dans ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % dans ", ["duration"]],
+  "11808094777900f8": "Rouvrir le groupe",
+  "6e8a03b314b28718": "Clore le groupe",
+  "dabce79473702a2b": "Réactiver le groupe",
+  "7a5fe3b80532692e": "Mettre le groupe en veille"
 }
