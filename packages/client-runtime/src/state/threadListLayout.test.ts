@@ -10,6 +10,7 @@ import {
   buildThreadListRowItems,
   changeThreadSwipe,
   DEFAULT_THREAD_SWIPES,
+  layoutThreadGroupSection,
   partitionThreadList,
   resolveThreadSwipeButtons,
   threadGroupHeadingsEqual,
@@ -225,4 +226,25 @@ describe("buildThreadListItems", () => {
       `${settledOpen!.id}:end=true:active=true:wake=false:div=false`,
     ]);
   });
+});
+
+it("lets an active group move back past the ungrouped thread it stepped over", () => {
+  const row = (id: string, grouped: boolean) => ({
+    ...active!,
+    id: ThreadId.make(id),
+    group: grouped ? { id: "group-a", name: "Alpha" } : null,
+  });
+  const moves = (ids: ReadonlyArray<string>) => {
+    const { heading } = layoutThreadGroupSection({
+      groupIcons: new Map(),
+      threads: ids.map((id) => row(id, id !== "x")),
+      section: "active",
+      startIndex: 0,
+      toggledGroupKeys: undefined,
+      selectedThreadKey: null,
+    }).headings[0]!;
+    return [heading.canMoveUp, heading.canMoveDown];
+  };
+  expect(moves(["a", "b", "x"])).toEqual([false, true]);
+  expect(moves(["x", "a", "b"])).toEqual([true, false]);
 });

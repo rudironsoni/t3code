@@ -14546,5 +14546,9 @@
   "1200e62a6d540c14": [["hop"], " · Sin comprobar"],
   "35191466396e93e0": ["+", ["percent"], " % ahora"],
   "eb1790e015a8b351": ["+", ["percent"], " % Se restablece en un momento"],
-  "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]],
+  "11808094777900f8": "Reabrir grupo",
+  "6e8a03b314b28718": "Finalizar grupo",
+  "dabce79473702a2b": "Reactivar grupo",
+  "7a5fe3b80532692e": "Posponer grupo"
 }

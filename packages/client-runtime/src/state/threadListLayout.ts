@@ -505,6 +505,7 @@ export interface ThreadListProjectFolders {
 }
 
 export interface ThreadListProjectFolder {
+  readonly previewSource?: ReadonlyArray<EnvironmentThreadShell>;
   readonly key: string;
   readonly collapsed: boolean;
   readonly startIndex: number;
@@ -583,6 +584,7 @@ export function buildProjectFolderSections(input: {
       collapsed,
       startIndex: input.startIndex + visibleThreads.length,
       rowCount: shown.length,
+      ...(!collapsed && hiddenThreads.length ? { previewSource: threads } : {}),
       hiddenCount: hiddenThreads.length,
       dot: resolveProjectFolderDot(hiddenThreads),
       canShowLess: showAll && hidden.length > 0,
@@ -593,6 +595,10 @@ export function buildProjectFolderSections(input: {
 }
 
 export interface ThreadListGroupHeading {
+  readonly members: ReadonlyArray<EnvironmentThreadShell>;
+  readonly folderKey?: string;
+  readonly canMoveUp: boolean;
+  readonly canMoveDown: boolean;
   /** `group:<section>:<group id>`; a group with threads in two sections has a heading in each. */
   readonly key: string;
   readonly group: ThreadGroup;
@@ -621,6 +627,9 @@ export interface ThreadListGroupHeadingPlacement {
 export function threadGroupHeadingsEqual(a: ThreadListGroupHeading, b: ThreadListGroupHeading) {
   return (
     a.key === b.key &&
+    a.canMoveUp === b.canMoveUp &&
+    a.canMoveDown === b.canMoveDown &&
+    a.members.every((member, index) => member === b.members[index]) &&
     sameThreadGroup(a.group, b.group) &&
     a.count === b.count &&
     a.partial === b.partial &&
@@ -683,6 +692,9 @@ export function layoutThreadGroupSection(input: {
         index: input.startIndex + shown.length,
         heading: {
           key: `group:${section}:${group.id}`,
+          members,
+          canMoveUp: thread !== threads[0],
+          canMoveDown: members.at(-1) !== threads.at(-1),
           group: icon ? { ...group, icon } : group,
           section,
           count: members.length,
@@ -826,6 +838,7 @@ export function spliceProjectFolderListItems<Item>(
   activeEnd: number,
   folders: ReadonlyArray<ThreadListProjectFolder>,
   shelfDisabled: boolean,
+  folderRows?: (folder: ThreadListProjectFolder) => ReadonlyArray<Item>,
 ): Array<Item | ThreadListProjectFolderListItem | ThreadListProjectFolderMoreListItem> {
   const out: Array<Item | ThreadListProjectFolderListItem | ThreadListProjectFolderMoreListItem> =
     threadItems.slice(0, folders[0]?.startIndex ?? activeEnd);
@@ -839,7 +852,10 @@ export function spliceProjectFolderListItems<Item>(
       dot: folder.dot,
       disabled: shelfDisabled,
     });
-    out.push(...threadItems.slice(folder.startIndex, folder.startIndex + folder.rowCount));
+    out.push(
+      ...(folderRows?.(folder) ??
+        threadItems.slice(folder.startIndex, folder.startIndex + folder.rowCount)),
+    );
     if ((!folder.collapsed && folder.hiddenCount > 0) || folder.canShowLess) {
       out.push({
         type: "list-project-folder-more",
