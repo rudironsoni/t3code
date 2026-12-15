@@ -62,11 +62,11 @@ credentials out of captures and replies.
 ### Expo (`apps/mobile`)
 
 Run `vp run dev:client` in `apps/mobile` or reuse this checkout's Metro. Open its printed URL
-with `open com.t3tools.t3code.dev <url>` and all returned target arguments.
+with `open com.rudironsoni.r3code.dev <url>` and all returned target arguments.
 Append `&disableAutoLaunch=1&disableFab=1` if developer chrome obscures the UI.
 
 From the repo root, pass the returned executable and target arguments to the
-Expo pairing helper. It creates a fresh credential and opens T3 Code Dev.
+Expo pairing helper. It creates a fresh credential and opens R3 Code Dev.
 
 ```bash
 .agents/skills/test-t3-mobile/scripts/pair-client.sh \

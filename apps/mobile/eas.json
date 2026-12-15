@@ -8,6 +8,7 @@
     "development": {
       "corepack": true,
       "env": {
+        "R3CODE_EAS_REQUIRED": "1",
         "APP_VARIANT": "development",
         "NODE_OPTIONS": "--max-old-space-size=4096"
       },
@@ -28,6 +29,7 @@
     "preview": {
       "corepack": true,
       "env": {
+        "R3CODE_EAS_REQUIRED": "1",
         "APP_VARIANT": "preview",
         "NODE_OPTIONS": "--max-old-space-size=4096"
       },
@@ -41,6 +43,7 @@
     "preview:dev": {
       "corepack": true,
       "env": {
+        "R3CODE_EAS_REQUIRED": "1",
         "APP_VARIANT": "preview",
         "MOBILE_VERSION_POLICY": "fingerprint",
         "NODE_OPTIONS": "--max-old-space-size=4096"
@@ -65,9 +68,10 @@
     "production": {
       "corepack": true,
       "env": {
+        "R3CODE_EAS_REQUIRED": "1",
         "APP_VARIANT": "production",
         "NODE_OPTIONS": "--max-old-space-size=4096",
-        "SOURCEMAP_FILE": "/tmp/t3code-ios-main.jsbundle.map",
+        "SOURCEMAP_FILE": "/tmp/r3code-ios-main.jsbundle.map",
         "ORG_GRADLE_PROJECT_reactNativeArchitectures": "armeabi-v7a,arm64-v8a"
       },
       "channel": "production",
@@ -86,9 +90,7 @@
       "extends": "production"
     },
     "production": {
-      "ios": {
-        "ascAppId": "6787819824"
-      },
+      "ios": {},
       "android": {
         "track": "internal"
       }

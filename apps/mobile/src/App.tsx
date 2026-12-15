@@ -72,8 +72,8 @@ import { environmentShell, shellCachesReadAtom } from "./state/shell";
 import { OverlayPortalHost } from "./components/ui/OverlayPortal";
 import { useControlTheme } from "./components/ui/useControlTheme";
 import { preloadWelcomeArt } from "./components/ui/WelcomeIntro";
+import { APP_LINK_PREFIXES } from "./lib/appLinkPrefixes";
 import {
-  APP_LINK_PREFIXES,
   consumeInitialAppURL,
   restoreDraftLinkState,
   shouldHandleAppLink,
