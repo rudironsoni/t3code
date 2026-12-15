@@ -1,6 +1,7 @@
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
+import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
@@ -198,9 +199,12 @@ async function readInitialURL(): Promise<string | null> {
 const appLinking = {
   prefixes: [
     Linking.createURL("/"),
-    "t3code://",
-    "t3code-dev://",
-    "t3code-preview://",
+    "r3code://",
+    "r3code-dev://",
+    "r3code-preview://",
+    ...(Constants.expoConfig?.extra?.appLinkOrigin
+      ? [Constants.expoConfig.extra.appLinkOrigin]
+      : []),
     DEFAULT_HOSTED_APP_URL,
   ],
   config: { initialRouteName: "Home" },
