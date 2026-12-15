@@ -63,8 +63,7 @@ export function WorkflowDefinitionsScreen({
 }: StaticScreenProps<{ readonly environmentId?: EnvironmentId } | undefined>) {
   const gt = useGT();
   const navigation = useNavigation();
-  const [selected, setSelected] = useState(route.params?.environmentId);
-  const { environments, host } = useWorkflowHost(selected);
+  const { environments, host } = useWorkflowHost(route.params?.environmentId);
   return (
     <View className="flex-1 bg-screen">
       <AppBar title={gt`Workflow definitions`} onBack={() => navigation.goBack()} />
@@ -75,7 +74,7 @@ export function WorkflowDefinitionsScreen({
         <WorkflowHostPicker
           environments={environments}
           selected={host?.environmentId}
-          onSelect={setSelected}
+          onSelect={(environmentId) => navigation.setParams({ environmentId })}
         />
         {host === undefined ? (
           <NoWorkflowHost />
