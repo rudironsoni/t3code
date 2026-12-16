@@ -79,6 +79,8 @@ const VARIANT_CONFIG = {
     backgroundColor: "#347FF8",
     notificationColor: "#00639B",
     identifier: "com.rudironsoni.r3code.dev",
+    androidForeground: "./assets/android-icon-foreground.png",
+    androidMonochrome: "./assets/android-icon-mark.png",
   },
   preview: {
     appName: "R3 Code Preview",
@@ -86,13 +88,17 @@ const VARIANT_CONFIG = {
     backgroundColor: "#111533",
     notificationColor: "#7565C7",
     identifier: "com.rudironsoni.r3code.preview",
+    androidForeground: "./assets/android-icon-foreground.png",
+    androidMonochrome: "./assets/android-icon-mark.png",
   },
   production: {
     appName: "R3 Code",
     scheme: "r3code",
-    backgroundColor: "#000000",
+    backgroundColor: "#004F60",
     notificationColor: "#FFFFFF",
     identifier: "com.rudironsoni.r3code",
+    androidForeground: "./assets/android-icon-production.png",
+    androidMonochrome: "./assets/android-icon-production.png",
   },
 } as const;
 
@@ -303,8 +309,8 @@ const config: ExpoConfig = {
       : {}),
     adaptiveIcon: {
       backgroundColor: variant.backgroundColor,
-      foregroundImage: "./assets/android-icon-foreground.png",
-      monochromeImage: "./assets/android-icon-mark.png",
+      foregroundImage: variant.androidForeground,
+      monochromeImage: variant.androidMonochrome,
     },
     // JS back dispatch needs RN's Android 16 shim and withAndroidPredictiveBackCompat on Android 13-15.
     predictiveBackGestureEnabled: true,
@@ -383,7 +389,7 @@ const config: ExpoConfig = {
       {
         androidIcons: {
           shortcut_icon: {
-            foregroundImage: "./assets/android-icon-foreground.png",
+            foregroundImage: variant.androidForeground,
             backgroundColor: variant.backgroundColor,
           },
         },
