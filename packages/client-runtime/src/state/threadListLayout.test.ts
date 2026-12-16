@@ -1,4 +1,4 @@
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { previewThreads } from "../threadRowPreviewThreads.ts";
@@ -186,5 +186,48 @@ describe("buildThreadListItems", () => {
       "group:snoozed:group-b:true:true",
       `${settledOpen!.id}:end=true:active=true:wake=false:div=false`,
     ]);
+  });
+});
+
+describe("thread groups in project folders", () => {
+  it("keeps collapsed headings in their folders and shows the selected member", () => {
+    const { environmentId } = active!;
+    const threads = ["a", "b"].map((id) => ({
+      ...active!,
+      id: ThreadId.make(id),
+      title: id,
+      projectId: ProjectId.make(id),
+      group: { id: "shared", name: "Shared" },
+    }));
+    const layout = buildThreadListItems({
+      threads,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      isWorking: () => false,
+      toggledGroupKeys: new Set(["shared"]),
+      selectedThreadKey: `${environmentId}:b`,
+      projectFolders: {
+        groups: threads.map(({ projectId }) => ({
+          key: projectId,
+          memberProjectRefs: [{ environmentId, projectId }],
+        })),
+        collapsedKeys: new Set(),
+        showAllKeys: new Set(),
+      },
+    });
+    const items = buildThreadListRowItems({
+      ...layout,
+      pendingTasks: [],
+    });
+    expect(items.map((item) => item.type)).toEqual([
+      "list-project-folder",
+      "list-group",
+      "list-project-folder",
+      "list-group",
+      "list-thread",
+    ]);
+    expect(new Set(items.map((item) => item.key)).size).toBe(items.length);
+    expect(layout.items.map((item) => item.thread.id)).toEqual(["b"]);
   });
 });
