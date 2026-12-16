@@ -61,6 +61,7 @@ import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-gro
 import { createThreadRowProviderInstanceResolver } from "@t3tools/client-runtime/state/thread-provider-instance";
 import {
   MOBILE_DEFAULT_STORED_LAYOUT,
+  folderMultilineRowLayout,
   resolveSidebarRowLayout,
   withoutSidebarRowItem,
 } from "@t3tools/client-runtime/thread-row-layout";
@@ -1159,6 +1160,13 @@ function ChatsContent() {
       ),
     [preferences.threadRowLayout],
   );
+  const folderRowLayout = useMemo(
+    () =>
+      preferences.boringSidebarMultilineRows
+        ? folderMultilineRowLayout(threadRowLayout)
+        : undefined,
+    [preferences.boringSidebarMultilineRows, threadRowLayout],
+  );
   const syncingEnvironmentIds = useAtomValueWhileVisible(staleThreadRowEnvironmentIdsAtom, focused);
   const contextFor = useCallback(
     (item: ThreadListThreadRow): ThreadRowContext => {
@@ -1197,6 +1205,7 @@ function ChatsContent() {
         threadSwipes: preferences.threadSwipes,
         titleQuery: searchQuery,
         rowLayout: threadRowLayout,
+        folderRowLayout: item.item.variant === "folder" ? folderRowLayout : undefined,
         selected: selectedThreadKey === `${environmentId}:${thread.id}`,
         selectionMode,
         multiSelected: selectedThreadKeys?.has(`${environmentId}:${thread.id}`) ?? false,
@@ -1224,6 +1233,7 @@ function ChatsContent() {
       rowSearchQuery,
       searchQuery,
       threadRowLayout,
+      folderRowLayout,
       preferences.threadSwipes,
       selectedThreadKey,
       selectionMode,

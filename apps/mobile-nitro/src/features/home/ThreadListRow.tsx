@@ -210,6 +210,19 @@ const SIDEBAR_FOLDER_ROW_LAYOUT = {
   paddingLeft: 38.5,
   paddingRight: 10.5,
 } as const;
+const FOLDER_CARD_CONTAINER_LAYOUT = {
+  minHeight: FOLDER_ROW_LAYOUT.minHeight,
+  justifyContent: "center" as const,
+  paddingTop: FOLDER_ROW_LAYOUT.paddingTop,
+  paddingBottom: FOLDER_ROW_LAYOUT.paddingBottom,
+  paddingLeft: FOLDER_ROW_LAYOUT.paddingLeft,
+  paddingRight: FOLDER_ROW_LAYOUT.paddingRight,
+};
+const SIDEBAR_FOLDER_CARD_CONTAINER_LAYOUT = {
+  ...FOLDER_CARD_CONTAINER_LAYOUT,
+  paddingLeft: SIDEBAR_FOLDER_ROW_LAYOUT.paddingLeft,
+  paddingRight: SIDEBAR_FOLDER_ROW_LAYOUT.paddingRight,
+};
 const TOP_ROW_LAYOUT = { flexDirection: "row" as const, alignItems: "flex-start" as const, gap: 8 };
 const PROJECT_ICON_WRAP_LAYOUT = { height: TITLE_LINE_HEIGHT, justifyContent: "center" as const };
 const FLEX_ONE_LAYOUT = { flex: 1 } as const;
@@ -385,6 +398,8 @@ export interface ThreadRowContext {
   /** The typed search, which titles bold at once; searchQuery lags it until messages answer. */
   readonly titleQuery: string;
   readonly rowLayout: SidebarRowLayout;
+  /** Set on folder rows when they take two lines; see folderMultilineRowLayout. */
+  readonly folderRowLayout: SidebarRowLayout | undefined;
   readonly threadSwipes: ThreadSwipePreferences;
   readonly selected: boolean;
   readonly selectionMode: boolean;
@@ -749,6 +764,8 @@ interface ThreadCardProps {
   readonly context: CardContext;
   /** Set for a thread in a group: the row shows only what differs from its siblings. */
   readonly outline?: ThreadGroupRow | undefined;
+  /** Replaces the row layout, as a two-line folder row does. */
+  readonly layout?: SidebarRowLayout | undefined;
   /** The card's colors on its surface; the screen's when omitted. */
   readonly tone?: ThreadRowTone;
   /** Omitted for a sample in the Thread rows preview: its badges and status do nothing. */
@@ -844,7 +861,7 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
     tone.status ?? (card.showsWoke ? theme.working : (card.entry?.color(theme) ?? tone.time));
   return (
     <ThreadRowLines
-      layout={outline?.differences.layout ?? context.rowLayout}
+      layout={props.layout ?? outline?.differences.layout ?? context.rowLayout}
       projectIconReplacement={props.projectIconReplacement}
       content={{
         tone,
@@ -1634,6 +1651,7 @@ function ThreadListRowView(props: ThreadRowData) {
       : rowStyles.sidebarTone;
   preloadRowIcons(theme, tone);
   const inFolder = variant === "folder";
+  const folderLayout = inFolder ? context.folderRowLayout : undefined;
   const folderCard = inFolder ? threadCardStatus(thread, item.item.wokeAt, context) : null;
   const syncDimmed =
     context.syncing === true &&
@@ -1644,6 +1662,7 @@ function ThreadListRowView(props: ThreadRowData) {
     !isDefaultSidebarRowLayout(context.rowLayout, MOBILE_DEFAULT_STORED_LAYOUT);
   const showsSlimIssues =
     variant !== "card" &&
+    folderLayout === undefined &&
     firstIssue !== undefined &&
     !context.rowLayout.hidden.some((token) => token.id === "issues");
   const grouped = outline !== undefined;
@@ -1662,11 +1681,15 @@ function ThreadListRowView(props: ThreadRowData) {
     ? sidebarPane
       ? SIDEBAR_GROUP_CARD_CONTAINER_LAYOUT
       : GROUP_CARD_CONTAINER_LAYOUT
-    : variant === "card"
+    : folderLayout
       ? sidebarPane
-        ? SIDEBAR_CARD_CONTAINER_LAYOUT
-        : CARD_CONTAINER_LAYOUT
-      : null;
+        ? SIDEBAR_FOLDER_CARD_CONTAINER_LAYOUT
+        : FOLDER_CARD_CONTAINER_LAYOUT
+      : variant === "card"
+        ? sidebarPane
+          ? SIDEBAR_CARD_CONTAINER_LAYOUT
+          : CARD_CONTAINER_LAYOUT
+        : null;
   const body =
     cardLayout !== null ? (
       grouped ? (
@@ -1693,8 +1716,9 @@ function ThreadListRowView(props: ThreadRowData) {
           ) : null}
         </View>
       ) : (
-        (usesCustomLayout ? threadCardLines : defaultThreadCard)(
+        (usesCustomLayout || folderLayout ? threadCardLines : defaultThreadCard)(
           {
+            layout: folderLayout,
             thread,
             wokeAt: item.item.wokeAt,
             pinned: item.item.pinned,
