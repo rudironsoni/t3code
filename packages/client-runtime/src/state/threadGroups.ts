@@ -1,5 +1,14 @@
 import { resolveSidebarRowLayout, type SidebarRowLayout } from "../threadRowLayout.ts";
-import type { ThreadGroup } from "@t3tools/contracts";
+import {
+  ProjectMonogramText,
+  sameThreadGroup,
+  type ThreadGroup,
+  ProjectIconColor,
+} from "@t3tools/contracts";
+import { graphemeCutIndex } from "@t3tools/shared/String";
+import { projectMonogram } from "@t3tools/shared/projectMonogram";
+import * as Schema from "effect/Schema";
+import { msg, type M } from "gt-i18n";
 import {
   legacyThreadPullRequestKey,
   resolveThreadCurrentPullRequestLink,
@@ -286,4 +295,85 @@ export function threadGroupName(raw: string) {
     .slice(0, 80)
     .trim();
   return name.length > 0 ? name : null;
+}
+
+export function threadGroupColors(m: M) {
+  return [
+    { id: "gray", title: m(msg({ context: "colour name, project icon colour" })`Gray`) },
+    { id: "red", title: m(msg({ context: "colour name, project icon colour" })`Red`) },
+    { id: "orange", title: m(msg({ context: "colour name, project icon colour" })`Orange`) },
+    { id: "amber", title: m(msg({ context: "colour name, project icon colour" })`Amber`) },
+    { id: "yellow", title: m(msg({ context: "colour name, project icon colour" })`Yellow`) },
+    { id: "lime", title: m(msg({ context: "colour name, project icon colour" })`Lime`) },
+    { id: "green", title: m(msg({ context: "colour name, project icon colour" })`Green`) },
+    { id: "emerald", title: m(msg({ context: "colour name, project icon colour" })`Emerald`) },
+    { id: "teal", title: m(msg({ context: "colour name, project icon colour" })`Teal`) },
+    { id: "cyan", title: m(msg({ context: "colour name, project icon colour" })`Cyan`) },
+    { id: "sky", title: m(msg({ context: "colour name, project icon colour" })`Sky`) },
+    { id: "blue", title: m(msg({ context: "colour name, project icon colour" })`Blue`) },
+    { id: "indigo", title: m(msg({ context: "colour name, project icon colour" })`Indigo`) },
+    { id: "violet", title: m(msg({ context: "colour name, project icon colour" })`Violet`) },
+    { id: "purple", title: m(msg({ context: "colour name, project icon colour" })`Purple`) },
+    { id: "fuchsia", title: m(msg({ context: "colour name, project icon colour" })`Fuchsia`) },
+    { id: "pink", title: m(msg({ context: "colour name, project icon colour" })`Pink`) },
+    { id: "rose", title: m(msg({ context: "colour name, project icon colour" })`Rose`) },
+  ] satisfies Array<{ id: ProjectIconColor; title: string }>;
+}
+
+export function threadGroupIconChoices(m: M, message: string, remove: string) {
+  return [
+    { id: "emoji", title: m(msg("Emoji")) },
+    { id: "monogram", title: m(msg("Monogram")) },
+    { id: "message-square-dashed", title: message },
+    { id: "remove", title: remove },
+  ];
+}
+
+const validLetters = Schema.is(ProjectMonogramText);
+
+export function editedThreadGroupIcon(
+  group: ThreadGroup,
+  action: string,
+  value = "",
+): ThreadGroup["icon"] | null {
+  const icon = group.icon;
+  const color = icon && icon.kind !== "emoji" ? icon.color : "blue";
+  if (action === "remove") return undefined;
+  if (action === "message-square-dashed") return { kind: "lucide", name: action, color };
+  if (action === "monogram") {
+    const text = value.normalize("NFKC").trim().toUpperCase();
+    const characters = Array.from(text);
+    const boundaries = characters.filter(
+      (_, index) => graphemeCutIndex(characters, index) === index,
+    );
+    return validLetters(text) && boundaries.length <= 2 ? { kind: "monogram", text, color } : null;
+  }
+  if (action === "emoji") {
+    const characters = Array.from(value.trim());
+    const end = characters.findIndex(
+      (_, index) => index > 0 && graphemeCutIndex(characters, index) === index,
+    );
+    const emoji = characters.slice(0, end < 0 ? undefined : end).join("");
+    return emoji &&
+      emoji.length <= 32 &&
+      /\p{Extended_Pictographic}|^\p{Regional_Indicator}{2}$|^[#*0-9]\uFE0F?\u20E3$/u.test(emoji)
+      ? { kind: "emoji", emoji }
+      : null;
+  }
+  const nextColor = ProjectIconColor.literals.find((entry) => entry === action);
+  if (!nextColor || icon?.kind === "emoji") return null;
+  return icon
+    ? { ...icon, color: nextColor }
+    : { kind: "monogram", text: projectMonogram(group.name), color: nextColor };
+}
+
+export function threadGroupIconChanges<T extends Listed>(
+  threads: readonly T[],
+  groupId: string,
+  icon: ThreadGroup["icon"],
+) {
+  return threadGroupEditTargets(threads, groupId).flatMap((thread) => {
+    const group = { id: groupId, name: thread.group!.name, ...(icon ? { icon } : {}) };
+    return sameThreadGroup(thread.group, group) ? [] : [{ thread, group }];
+  });
 }

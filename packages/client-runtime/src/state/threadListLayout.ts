@@ -9,7 +9,11 @@ import {
   threadGroupPullRequestCount,
 } from "./threadGroups.ts";
 import type { EnvironmentId, ProjectId, ScopedProjectRef, ThreadGroup } from "@t3tools/contracts";
-import { isListedThreadLineage, isProviderNativeSubagentThread } from "@t3tools/contracts";
+import {
+  sameThreadGroup,
+  isListedThreadLineage,
+  isProviderNativeSubagentThread,
+} from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
 import * as Schema from "effect/Schema";
@@ -619,13 +623,32 @@ export interface ThreadListGroupHeadingPlacement {
   readonly heading: ThreadListGroupHeading;
 }
 
+export function withLoadedGroupIcons(
+  placements: ThreadListGroupHeadingPlacement[],
+  threads: readonly EnvironmentThreadShell[],
+) {
+  if (!placements.length) return placements;
+  const icons = new Map<string, NonNullable<ThreadGroup["icon"]>>();
+  for (const { group } of threads) {
+    if (group?.icon && !icons.has(group.id)) icons.set(group.id, group.icon);
+  }
+  if (!icons.size) return placements;
+  return placements.map((placement) => {
+    const { heading } = placement;
+    const icon = icons.get(heading.group.id);
+    return icon && icon !== heading.group.icon
+      ? { ...placement, heading: { ...heading, group: { ...heading.group, icon } } }
+      : placement;
+  });
+}
+
 export function threadGroupHeadingsEqual(a: ThreadListGroupHeading, b: ThreadListGroupHeading) {
   return (
     a.key === b.key &&
     a.canMoveUp === b.canMoveUp &&
     a.canMoveDown === b.canMoveDown &&
     a.members.every((member, index) => member === b.members[index]) &&
-    a.group.name === b.group.name &&
+    sameThreadGroup(a.group, b.group) &&
     a.count === b.count &&
     a.partial === b.partial &&
     a.collapsed === b.collapsed &&
@@ -1436,6 +1459,6 @@ export function buildThreadListItems(input: {
     settledShelfHeaderIndex,
     nextSnoozeWakeAt: partition.nextSnoozeWakeAt,
     contentOnlyThreadKeys: NO_CONTENT_ONLY_KEYS,
-    groupHeadings,
+    groupHeadings: withLoadedGroupIcons(groupHeadings, input.threads),
   };
 }

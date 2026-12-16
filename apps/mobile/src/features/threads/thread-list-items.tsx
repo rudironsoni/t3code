@@ -1,4 +1,8 @@
-import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
+import {
+  threadGroupColors,
+  threadGroupIconChoices,
+  type ThreadGroupRow,
+} from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ThreadRowProviderInstance } from "./thread-provider-instance";
@@ -123,6 +127,7 @@ import { useCanMoveThreadWorkspace } from "./useThreadWorkspace";
 import { canTurnThreadIntoProject, turnThreadIntoProject } from "./turnThreadIntoProject";
 import {
   addThreadToNewGroup,
+  applyThreadGroupIcon,
   joinThreadGroup,
   removeThreadFromGroup,
   renameThreadGroup,
@@ -782,6 +787,13 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   const pullRequestLabel = `${heading.pullRequestCount}${heading.partial ? "+" : ""}`;
   const [custom, setCustom] = useState<string | null>(null);
   const { members, section } = heading;
+  const icon = heading.group.icon;
+  const initialValue = (kind: string) =>
+    icon?.kind === "emoji" && kind === "emoji"
+      ? icon.emoji
+      : icon?.kind === "monogram" && kind === "monogram"
+        ? icon.text
+        : "";
   const snoozable =
     section !== "snoozed" && members.every((thread) => canSnooze(thread, { now: props.now }));
   const presets = resolveThreadListSnoozePresets(
@@ -799,6 +811,21 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
     section === "pinned" ||
     (section === "active" && !props.workingShelfEnabled && heading.folderKey === undefined);
   const menuActions: MenuAction[] = [
+    {
+      id: "icon",
+      title: gt`Icon`,
+      attributes: { disabled: !props.canEdit },
+      subactions: threadGroupIconChoices(m, gt`Message`, gt`Remove icon`).map(({ id, title }) => ({
+        id: `appearance:${id}`,
+        title,
+      })),
+    },
+    {
+      id: "color",
+      title: gt`Color`,
+      attributes: { disabled: !props.canEdit || icon?.kind === "emoji" },
+      subactions: threadGroupColors(m).map(({ id, title }) => ({ id: `appearance:${id}`, title })),
+    },
     ...(movable
       ? [
           {
@@ -851,6 +878,18 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   const onMenuAction = ({ nativeEvent }: { readonly nativeEvent: { readonly event: string } }) => {
     if (!props.canEdit) return;
     const { event } = nativeEvent;
+    if (event.startsWith("appearance:")) {
+      const action = event.slice("appearance:".length);
+      if (action === "emoji" || action === "monogram") {
+        void Dialog.prompt({
+          title: action === "emoji" ? gt`Emoji` : gt`Monogram`,
+          initialValue: initialValue(action),
+          confirmText: gt`Save`,
+          onConfirm: (value) => applyThreadGroupIcon(heading.group, action, value, m),
+        });
+      } else applyThreadGroupIcon(heading.group, action, "", m);
+      return;
+    }
     if (event === "up" || event === "down")
       void props.onMoveThread(members[0]!, event, { groupId: heading.group.id });
     if (event === "settle") {
@@ -935,6 +974,14 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
               style={{ transform: [{ rotate: heading.collapsed ? "-90deg" : "0deg" }] }}
             />
           </View>
+          {icon ? (
+            <ProjectFavicon
+              environmentId={members[0]!.environmentId}
+              projectTitle={heading.group.name}
+              projectIcon={icon}
+              size={16}
+            />
+          ) : null}
           <Text
             className={cn(
               "min-w-0 flex-1 text-sm font-t3-medium",

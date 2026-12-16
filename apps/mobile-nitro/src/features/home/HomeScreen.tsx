@@ -1,3 +1,4 @@
+import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentProject,
@@ -207,6 +208,10 @@ type Rows = {
   chips: { readonly groups: ReadonlyArray<FilterGroup | ChipButton> };
   group: {
     readonly heading: ThreadListGroupHeading;
+    readonly now: string;
+    readonly canMove: boolean;
+    readonly canSnooze: boolean;
+    readonly presets: ReadonlyArray<SnoozePresetSetting> | undefined;
     readonly sharedWakeLabelText: string | undefined;
     readonly canEdit: boolean;
     readonly sidebarPane: boolean;
@@ -386,6 +391,10 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
   group: (left, right) =>
     threadGroupHeadingsEqual(left.data.heading, right.data.heading) &&
     left.data.sharedWakeLabelText === right.data.sharedWakeLabelText &&
+    left.data.now === right.data.now &&
+    left.data.canMove === right.data.canMove &&
+    left.data.canSnooze === right.data.canSnooze &&
+    left.data.presets === right.data.presets &&
     left.data.canEdit === right.data.canEdit &&
     left.data.sidebarPane === right.data.sidebarPane,
   thread: sameThreadRow,
@@ -1418,6 +1427,16 @@ function ChatsContent() {
           key: entry.key,
           data: {
             heading: entry.heading,
+            now: snoozeLabelNow,
+            canMove:
+              entry.heading.section === "pinned" ||
+              (entry.heading.section === "active" &&
+                !activeReorderDisabled &&
+                entry.heading.folderKey === undefined),
+            canSnooze: entry.heading.environmentIds.every((id) => snoozeEnvironmentIds.has(id)),
+            presets: listEnvironments.snoozePresetsByEnvironmentId.get(
+              entry.heading.members[0]!.environmentId,
+            ),
             sharedWakeLabelText: entry.sharedWakeLabelText,
             canEdit: entry.heading.environmentIds.every(
               (id) => operateScopes.get(id)?.canOperate === true,
@@ -1558,6 +1577,10 @@ function ChatsContent() {
     machineByEnvironmentId,
     projectIconFallbacksByKey,
     operateScopes,
+    activeReorderDisabled,
+    snoozeLabelNow,
+    snoozeEnvironmentIds,
+    listEnvironments,
     folderScopeByKey,
     preferredFolderProjectRef,
     toggleProjectFolder,

@@ -2,6 +2,8 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
+  editedThreadGroupIcon,
+  threadGroupIconChanges,
   listedThreadGroups,
   threadGroupEditTargets,
   threadGroupName,
@@ -159,4 +161,20 @@ export async function ungroupThreadGroup(group: ThreadGroup) {
   if (targets.length === 0 || !canChange(targets)) return;
   impactHaptic();
   await setThreadGroups(targets.map((thread) => ({ thread, group: null })));
+}
+
+export function applyThreadGroupIcon(group: ThreadGroup, action: string, value: string) {
+  const members = threadGroupEditTargets(liveThreads(), group.id);
+  const current = members.find((thread) => thread.group?.icon)?.group ?? members[0]?.group;
+  if (!current || !canChange(members)) return;
+  const icon = editedThreadGroupIcon(current, action, value);
+  if (icon === null) {
+    alert(
+      m(msg("Could not update group")),
+      m(msg("Enter one emoji or up to two letters or numbers.")),
+    );
+    return;
+  }
+  const changes = threadGroupIconChanges(members, group.id, icon);
+  if (changes.length > 0) void setThreadGroups(changes);
 }

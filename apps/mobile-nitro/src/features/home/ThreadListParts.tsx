@@ -1,6 +1,16 @@
+import {
+  threadGroupIconChoices,
+  threadGroupColors,
+} from "@t3tools/client-runtime/state/thread-groups";
+import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
+import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
+import { alert, chooseOption, prompt } from "../../ui/uikit.ts";
+import * as Actions from "./threadListActions.ts";
 import type { HomeProjectScope } from "@t3tools/client-runtime/state/home-project-scopes";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import {
+  resolveThreadListSnoozeMenuSelection,
+  resolveThreadListSnoozePresets,
   THREAD_LIST_SETTLED_PAGE_COUNT,
   type ProjectFolderDot,
   type ThreadListGroupHeading,
@@ -19,7 +29,11 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme, type Theme } from "../../ui/theme.ts";
-import { renameThreadGroup, ungroupThreadGroup } from "./threadGroupActions.ts";
+import {
+  applyThreadGroupIcon,
+  renameThreadGroup,
+  ungroupThreadGroup,
+} from "./threadGroupActions.ts";
 
 const SHELF_LABELS = {
   working: msg({ context: "thread list section" })`Working`,
@@ -105,6 +119,10 @@ const GROUP_PRESSABLE_LAYOUT = {
 /** apps/mobile's ThreadListGroupHeader: toggles a group's rows, and long press or ⋯ edits it. */
 export function ThreadGroupHeader(props: {
   readonly heading: ThreadListGroupHeading;
+  readonly now: string;
+  readonly canMove: boolean;
+  readonly canSnooze: boolean;
+  readonly presets: ReadonlyArray<SnoozePresetSetting> | undefined;
   readonly sharedWakeLabelText: string | undefined;
   /** Every machine under the heading lets this connection change its threads. */
   readonly canEdit: boolean;
@@ -122,7 +140,98 @@ export function ThreadGroupHeader(props: {
   const pullRequestLabel = `${heading.pullRequestCount}${heading.partial ? "+" : ""}`;
   const renameTitle = m(msg("Rename group"));
   const ungroupTitle = m(msg("Ungroup threads"));
+  const { members, section } = heading;
+  const icon = heading.group.icon;
+  const initialValue = (kind: string) =>
+    icon?.kind === "emoji" && kind === "emoji"
+      ? icon.emoji
+      : icon?.kind === "monogram" && kind === "monogram"
+        ? icon.text
+        : "";
+  const snoozed = section === "snoozed";
+  const chooseSnooze = async () => {
+    const presets = resolveThreadListSnoozePresets(
+      { secondary: "snooze", now: new Date().toISOString(), presets: props.presets },
+      m,
+    );
+    const index = await chooseOption(m(msg("Snooze group")), [
+      ...presets.map((preset) => ({
+        title: [preset.label, preset.whenLabel].join(" · "),
+        selected: false,
+      })),
+      { title: m(msg({ context: "custom snooze time" })`Custom…`), selected: false },
+    ]);
+    if (index === presets.length) {
+      const until = await Actions.chooseCustomSnooze();
+      if (until) await Actions.snoozeThreads(members, until);
+      return;
+    }
+    const preset = presets[index];
+    if (!preset) return;
+    const selection = resolveThreadListSnoozeMenuSelection({
+      event: `snooze:${preset.id}`,
+      displayedPresets: presets,
+      now: new Date(),
+      presets: props.presets,
+      resolve: m,
+    });
+    if (selection._tag === "selected")
+      await Actions.snoozeThreads(members, selection.preset.snoozedUntil);
+    else if (selection._tag === "expired")
+      alert(
+        m(msg("Could not snooze thread")),
+        m(msg("That snooze time has passed. Choose another time.")),
+      );
+  };
+  const editIcon = async (color: boolean) => {
+    const choices = color
+      ? threadGroupColors(m)
+      : threadGroupIconChoices(m, m(msg("Message")), m(msg("Remove icon")));
+    const index = await chooseOption(
+      color ? m(msg("Color")) : m(msg("Icon")),
+      choices.map(({ id, title }) => ({
+        title,
+        selected: icon && icon.kind !== "emoji" && color ? icon.color === id : icon?.kind === id,
+      })),
+    );
+    const choice = choices[index];
+    if (!choice) return;
+    const value =
+      choice.id === "emoji" || choice.id === "monogram"
+        ? await prompt({
+            title: choice.title,
+            initialValue: initialValue(choice.id),
+            confirmText: m(msg("Save")),
+          })
+        : "";
+    if (value !== undefined) applyThreadGroupIcon(heading.group, choice.id, value);
+  };
   const contextMenuItems: ReadonlyArray<MenuEntry> = [
+    { id: "icon", title: m(msg("Icon")), disabled: !props.canEdit },
+    { id: "color", title: m(msg("Color")), disabled: !props.canEdit || icon?.kind === "emoji" },
+    ...(props.canMove
+      ? [
+          { id: "up", title: m(msg("Move up")), disabled: !props.canEdit || !heading.canMoveUp },
+          {
+            id: "down",
+            title: m(msg("Move down")),
+            disabled: !props.canEdit || !heading.canMoveDown,
+          },
+        ]
+      : []),
+    {
+      id: "settle",
+      title: section === "settled" ? m(msg("Reopen group")) : m(msg("Settle group")),
+      disabled: !props.canEdit,
+    },
+    {
+      id: "snooze",
+      title: snoozed ? m(msg("Wake group")) : m(msg("Snooze group")),
+      disabled:
+        !props.canEdit ||
+        !props.canSnooze ||
+        (!snoozed && !members.every((thread) => canSnooze(thread, { now: props.now }))),
+    },
     {
       id: GROUP_MENU_ACTION_IDS.rename,
       title: renameTitle,
@@ -147,6 +256,17 @@ export function ThreadGroupHeader(props: {
     ...(entry.destructive === undefined ? {} : { destructive: entry.destructive }),
   }));
   const handleMenuAction = (id: string) => {
+    if (!props.canEdit) return;
+    if (id === "icon" || id === "color") void editIcon(id === "color");
+    if (id === "up" || id === "down") void Actions.moveThread(members[0]!, id, heading.group.id);
+    if (id === "settle") {
+      if (section === "settled") void Actions.unsettleThreads(members);
+      else void Actions.settleThreads(members);
+    }
+    if (id === "snooze") {
+      if (snoozed) void Actions.unsnoozeThreads(members);
+      else void chooseSnooze();
+    }
     if (id === GROUP_MENU_ACTION_IDS.rename) void renameThreadGroup(heading.group);
     if (id === GROUP_MENU_ACTION_IDS.ungroup) void ungroupThreadGroup(heading.group);
   };
@@ -170,6 +290,14 @@ export function ThreadGroupHeader(props: {
               color={mutedColor}
             />
           </View>
+          {icon ? (
+            <ProjectFavicon
+              environmentId={members[0]!.environmentId}
+              projectTitle={heading.group.name}
+              projectIcon={icon}
+              size={16}
+            />
+          ) : null}
           <Text
             fontSize={14}
             fontWeight="medium"

@@ -33,6 +33,7 @@ import {
   partitionThreadList,
   threadGroupHeadingsEqual,
   withThreadGroupHeadings,
+  withLoadedGroupIcons,
   type ThreadListSection,
   type ThreadListGroupHeading,
   type ThreadListGroupHeadingPlacement,
@@ -940,6 +941,6 @@ export function buildThreadListItems(input: {
     settledShelfHeaderIndex,
     nextSnoozeWakeAt: partition.nextSnoozeWakeAt,
     contentOnlyThreadKeys: new Set<string>(),
-    groupHeadings,
+    groupHeadings: withLoadedGroupIcons(groupHeadings, input.threads),
   };
 }

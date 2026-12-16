@@ -1,6 +1,7 @@
 import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
+import { editedThreadGroupIcon, threadGroupIconChanges } from "./threadGroups.ts";
 import { previewThreads } from "../threadRowPreviewThreads.ts";
 // Import through the same entry as the apps so threadList.ts initializes before threadListLayout.ts.
 import {
@@ -230,4 +231,32 @@ describe("thread groups in project folders", () => {
     expect(new Set(items.map((item) => item.key)).size).toBe(items.length);
     expect(layout.items.map((item) => item.thread.id)).toEqual(["b"]);
   });
+});
+
+it("recolors a saved symbol and retries only unfinished, unarchived group members", () => {
+  const group = {
+    id: "a",
+    name: "Alpha",
+    icon: { kind: "lucide", name: "book", color: "red" },
+  } as const;
+  const icon = editedThreadGroupIcon(group, "blue");
+  expect(icon).toEqual({ ...group.icon, color: "blue" });
+  if (!icon) throw new Error("Expected a colored icon");
+  const member = { group, archivedAt: null, settledOverride: null };
+  const changed = { ...group, icon };
+  expect(
+    threadGroupIconChanges(
+      [
+        member,
+        { ...member, group: changed },
+        { ...member, archivedAt: NOW },
+        { ...member, group: { ...group, id: "other" } },
+      ],
+      group.id,
+      icon,
+    ),
+  ).toEqual([{ thread: member, group: changed }]);
+  expect(editedThreadGroupIcon(group, "remove")).toBeUndefined();
+  expect(editedThreadGroupIcon(group, "monogram", "abc")).toBeNull();
+  expect(editedThreadGroupIcon(group, "emoji", "👩‍💻")).toEqual({ kind: "emoji", emoji: "👩‍💻" });
 });
