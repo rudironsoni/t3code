@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  folderMultilineRowLayout,
   insertSidebarRowSpacer,
   MOBILE_DEFAULT_STORED_LAYOUT,
   moveSidebarRowToken,
@@ -105,4 +106,15 @@ it("takes the newest agent set across servers, and none older than a local edit"
   });
   expect(newestAgentSidebarRowLayout(configs, "2026-11-29")).toBeNull();
   expect(newestAgentSidebarRowLayout([config("")], "")).toBeNull();
+});
+
+it("lays a two-line folder row out as desktop does, without the project the folder names", () => {
+  const folder = folderMultilineRowLayout(
+    resolveSidebarRowLayout({}, MOBILE_DEFAULT_STORED_LAYOUT),
+  );
+  expect(ids(folder.top)).toEqual(["title", "time"]);
+  expect(ids(folder.middle)).toEqual([]);
+  expect(ids(folder.bottom)).toEqual(["environment", "spacer", "pullRequest", "agents"]);
+  expect(ids(folder.hidden)).toContain("projectIcon");
+  expect(folder.keepLines).toEqual(["bottom"]);
 });

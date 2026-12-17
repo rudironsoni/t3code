@@ -333,3 +333,56 @@ export function newestAgentSidebarRowLayout(
 export function sidebarRowLayoutEditedAt(localSetAt: string, now: string): string {
   return localSetAt > now ? localSetAt : now;
 }
+
+function withoutStraySpacers(tokens: ReadonlyArray<SidebarRowToken>) {
+  return tokens.filter(
+    (token, index) =>
+      token.id !== "spacer" ||
+      (index > 0 &&
+        index < tokens.length - 1 &&
+        tokens[index - 1]?.id !== "spacer" &&
+        tokens.slice(index + 1).some((next) => next.id !== "spacer")),
+  );
+}
+
+const FOLDER_ROW_OMITTED = new Set<SidebarRowItemId>([
+  "projectIcon",
+  "projectName",
+  "title",
+  "time",
+]);
+
+/**
+ * A two-line row in a boring sidebar project folder, as desktop draws it: the title line keeps its
+ * items and the time, every other line joins one line under it, and the folder already names the
+ * project.
+ */
+export function folderMultilineRowLayout(layout: SidebarRowLayout): SidebarRowLayout {
+  const titleLine =
+    (["top", "middle", "bottom"] as const).find((line) =>
+      layout[line].some((token) => token.id === "title"),
+    ) ?? "middle";
+  const kept = (tokens: ReadonlyArray<SidebarRowToken>) =>
+    tokens.filter((token) => !FOLDER_ROW_OMITTED.has(token.id));
+  const visible = [...layout.top, ...layout.middle, ...layout.bottom];
+  const title = visible.find((token) => token.id === "title");
+  const time = visible.find((token) => token.id === "time");
+  return {
+    top: [
+      ...(title ? [title] : []),
+      ...withoutStraySpacers(kept(layout[titleLine])),
+      ...(time ? [time] : []),
+    ],
+    middle: [],
+    bottom: withoutStraySpacers(
+      (["top", "middle", "bottom"] as const)
+        .filter((line) => line !== titleLine)
+        .flatMap((line) => kept(layout[line])),
+    ),
+    hidden: [
+      ...layout.hidden,
+      ...visible.filter((token) => token.id === "projectIcon" || token.id === "projectName"),
+    ],
+    keepLines: layout.keepLines.length > 0 ? ["bottom"] : [],
+  };
+}

@@ -1304,6 +1304,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly environmentLabel: string | null;
   readonly environmentMachine?: EnvironmentMachineKind;
   readonly rowLayout: SidebarRowLayout;
+  /** Set when folder rows take two lines; see folderMultilineRowLayout. */
+  readonly folderRowLayout?: SidebarRowLayout | undefined;
   readonly threadSwipes?: ThreadSwipePreferences;
   readonly pane?: "screen" | "sidebar";
   readonly showTrailingDivider?: boolean;
@@ -1391,6 +1393,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const selectionMode = props.selectionMode === true;
   const multiSelected = selectionMode && props.multiSelected === true;
   const inFolder = variant === "folder";
+  const folderLayout = inFolder ? props.folderRowLayout : undefined;
   const dormant = useSwipeRowDormant(props.activationKey);
 
   const { providerStack, providerIconUrl } = useMemo(() => {
@@ -2230,6 +2233,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const replacesProjectIcon =
     selectionMode &&
     !grouped &&
+    !folderLayout &&
     Boolean(props.project) &&
     VISIBLE_ROW_LINES.some((line) => rowLayout[line].some((token) => token.id === "projectIcon"));
   const checkboxSize =
@@ -2243,7 +2247,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       importantForAccessibility="no-hide-descendants"
       className="justify-center"
       style={
-        variant === "card" && !replacesProjectIcon ? { height: metrics.titleLineHeight } : undefined
+        (variant === "card" || folderLayout) && !replacesProjectIcon
+          ? { height: metrics.titleLineHeight }
+          : undefined
       }
     >
       <View
@@ -2274,7 +2280,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const cardContent = (
     <ThreadRowLines
       content={rowItemContent}
-      layout={props.outline?.differences.layout ?? rowLayout}
+      layout={props.outline?.differences.layout ?? folderLayout ?? rowLayout}
       projectIconReplacement={replacesProjectIcon ? selectionCheckbox : undefined}
       error={
         showsError
@@ -2416,7 +2422,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     },
   });
   const rowContent = (close: () => void) =>
-    variant === "card" || props.outline ? (
+    variant === "card" || props.outline || folderLayout ? (
       <RowPressable
         key={`${thread.environmentId}:${thread.id}`}
         interactionClassName={rowAppearance.interactionClassName}
@@ -2454,7 +2460,18 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             sidebarPane={sidebarPane}
           />
         ) : null}
-        {sidebarPane ? (
+        {folderLayout ? (
+          <View
+            className={cn(
+              "min-h-[38px] justify-center py-1.5",
+              sidebarPane
+                ? THREAD_LIST_SIDEBAR_FOLDER_ROW_CONTENT_CLASS_NAME
+                : THREAD_LIST_FOLDER_ROW_CONTENT_CLASS_NAME,
+            )}
+          >
+            {selectableCardContent}
+          </View>
+        ) : sidebarPane ? (
           selectableCardContent
         ) : (
           <View>

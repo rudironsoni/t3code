@@ -113,6 +113,17 @@ export function SettingsLabsRouteScreen() {
                 void savePreferences({ boringSidebarEnabled: value });
               }}
             />
+            {boringSidebarEnabled ? (
+              <SettingsSwitchRow
+                icon="folder"
+                label={gt`Two-line folder rows`}
+                subtitle={gt`Show folder threads on two lines: the title, then the items you place in Thread rows.`}
+                value={preferences.value.boringSidebarMultilineRows === true}
+                onValueChange={(value) =>
+                  void savePreferences({ boringSidebarMultilineRows: value })
+                }
+              />
+            ) : null}
           </SettingsSection>
           <Text className="px-2 text-sm text-foreground-muted">
             {gt`Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.`}
