@@ -64,7 +64,10 @@ import { fileReturnToThread } from "../threads/thread-inspector-navigation";
 import { ThreadRouteScreen } from "../threads/ThreadRouteScreen";
 import { FilePreviewLoading, FilePreviewNotice } from "./FilePreviewFeedback";
 import { FileMarkdownPreview } from "./FileMarkdownPreview";
-import { canEditWorkspaceFile } from "./FileEditorRouteScreen";
+import {
+  canEditWorkspaceFile,
+  canEditWorkspacePath,
+} from "@t3tools/client-runtime/mobile-file-editor";
 import { FileTreeBrowser } from "./FileTreeBrowser";
 import { useFileTreeEntries } from "./useFileTreeEntries";
 import { preloadWorkspaceFileContents } from "./preload-workspace-file";
@@ -87,7 +90,6 @@ import {
   fileRoutePathSegments,
   resolveWorkspaceFilePath,
   resolveWorkspaceRelativeFilePath,
-  isAbsolutePath,
   isAudioPreviewFile,
   isMarkdownPreviewFile,
   isSvgImagePreviewFile,
@@ -1003,9 +1005,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
       canWriteFile &&
       environmentId !== null &&
       cwd !== null &&
-      !isAbsolutePath(relativePath) &&
-      !relativePath.startsWith("~/") &&
-      !relativePath.startsWith("~\\") &&
+      canEditWorkspacePath(relativePath) &&
       !isImageFile &&
       !isVideoFile &&
       !isAudioFile &&
