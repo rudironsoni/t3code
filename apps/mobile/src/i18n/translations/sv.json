@@ -1358,11 +1358,8 @@
   "2c5ad3233c3687d6": "Inloggad",
   "2da10feda785e931": "Inte inloggad",
   "0ff2465b58b32b0c": "Inte installerad",
-  "9b8cb359d2026cd5": ["Ta bort ", ["account"], "?"],
-  "bf97ec2bcc7c633a": ["Det försvinner från modellväljaren på ", ["environment"], ". Konfigurationsmappen och dess inloggning finns kvar på servern."],
   "795f6b613f378165": "Ta bort",
   "9b65a664cac0ff3b": "Standardmapp för konfiguration",
-  "01b8416f538d6481": ["Alternativ för ", ["account"]],
   "be53fcb88a74fd09": "Redigera",
   "0ed4879986a0ea7c": ["Lägg till ", ["provider"], "-konto"],
   "b44ae3182f1aa316": ["Använd en ", ["provider"], "-konfigurationsmapp som redan är inloggad på den här servern."],
@@ -1591,7 +1588,6 @@
   "538d8a4caf440163": "Välj en ansluten miljö.",
   "70637b2572ccdabd": "Begränsade behörigheter",
   "edfb4e1dda239c75": ["Den här sessionen kan visa leverantörerna för ", ["environment"], " men inte ändra deras inställningar."],
-  "192c9355c404e1c1": "Konfigurera en leverantör med inloggning i appen under Inställningar på webben eller skrivbordet.",
   "2c11d08fee52b9e3": "Kunde inte läsa inloggningsstatusen.",
   "caa7d94f4b91f896": "Kunde inte uppdatera leverantörsinloggningen.",
   "87db335d17f1a59a": "Söker efter inloggningsmetoder…",
@@ -7403,9 +7399,11 @@
   "f1a040ab0109b4df": "Läs in modeller",
   "bd25b528a9b8bf86": "Testa en modell",
   "3afd68ce7b2d47e6": "Modellen svarade",
+  "685a060e2cfa4722": "Inga modeller hittades.",
   "ee6fca7b65411a29": "Ta bort textgenerator",
   "d725033c80fa1a30": "Ta bort textgeneratorn?",
   "302e0389a4e90eec": "leverantörskonfiguration",
   "f217ad036423f17a": "anpassade modeller",
-  "6dc27602649dcf1c": "textgeneratorer"
+  "6dc27602649dcf1c": "textgeneratorer",
+  "2440f2872d96a896": "Den här textgeneratorn finns inte längre."
 }

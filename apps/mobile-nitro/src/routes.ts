@@ -6,6 +6,8 @@ import type {
   EnvironmentId,
   MessageId,
   ProjectId,
+  ProviderDriverKind,
+  ProviderInstanceId,
   PullRequestActor,
   PullRequestListEntry,
   PullRequestReviewPosition,
@@ -339,6 +341,12 @@ export type SettingsRoutes = {
   VoiceModels: { readonly environmentId: EnvironmentId };
   CloudVoice: { readonly environmentId: EnvironmentId };
   Providers: undefined;
+  Provider: { readonly environmentId: EnvironmentId; readonly instanceId: ProviderInstanceId };
+  AddProvider: { readonly environmentId: EnvironmentId };
+  NewProvider: { readonly environmentId: EnvironmentId; readonly driver: ProviderDriverKind };
+  AcpRegistry: { readonly environmentId: EnvironmentId };
+  /** `id` null adds a text generator. */
+  TextGenerator: { readonly environmentId: EnvironmentId; readonly id: ProviderInstanceId | null };
   ServerSettings: { readonly page: ServerSettingsPage };
   SourceControlProvider: {
     readonly environmentId: EnvironmentId;

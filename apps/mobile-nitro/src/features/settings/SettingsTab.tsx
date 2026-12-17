@@ -35,6 +35,12 @@ import { NavigationTabsScreen } from "./NavigationTabsScreen.tsx";
 import { NotificationsScreen } from "./NotificationsScreen.tsx";
 import { ChatScreen, GeneralScreen, KeyboardScreen, LanguageScreen } from "./PreferencePages.tsx";
 import { ProjectScreen, ProjectsScreen } from "./ProjectsScreen.tsx";
+import {
+  AcpRegistryScreen,
+  AddProviderScreen,
+  NewProviderScreen,
+  ProviderScreen,
+} from "./ProviderSetupScreens.tsx";
 import { ProvidersScreen } from "./ProvidersScreen.tsx";
 import { ScheduledTaskBranchScreen, ScheduledTaskThreadScreen } from "./ScheduledTaskPickers.tsx";
 import { ScheduledTaskScreen, ScheduledTasksScreen } from "./ScheduledTasksScreen.tsx";
@@ -42,6 +48,7 @@ import { HomeWidgetsScreen } from "./HomeWidgetsScreen.tsx";
 import { SERVER_SETTINGS_TITLES, ServerSettingsScreen } from "./ServerSettingsScreen.tsx";
 import { SettingsScreen } from "./SettingsScreen.tsx";
 import { IssueTrackerScreen, SourceControlProviderScreen } from "./SourceControlScreens.tsx";
+import { TextGeneratorScreen } from "./TextGeneratorScreen.tsx";
 import { ThreadRowsScreen } from "./ThreadRowsScreen.tsx";
 import { TOOLS_TITLE, ToolsScreen } from "./ToolsScreen.tsx";
 import {
@@ -81,6 +88,11 @@ const StandardVoiceAdvancedScreen = standardSettings(VoiceAdvancedScreen);
 const StandardVoiceModelsScreen = standardSettings(VoiceModelsScreen);
 const StandardCloudVoiceScreen = standardSettings(CloudVoiceScreen);
 const StandardProvidersScreen = standardSettings(ProvidersScreen);
+const StandardProviderScreen = standardSettings(ProviderScreen);
+const StandardAddProviderScreen = standardSettings(AddProviderScreen);
+const StandardNewProviderScreen = standardSettings(NewProviderScreen);
+const StandardAcpRegistryScreen = standardSettings(AcpRegistryScreen);
+const StandardTextGeneratorScreen = standardSettings(TextGeneratorScreen);
 const StandardSourceControlProviderScreen = standardSettings(SourceControlProviderScreen);
 const StandardIssueTrackerScreen = standardSettings(IssueTrackerScreen);
 const StandardScheduledTasksScreen = standardSettings(ScheduledTasksScreen);
@@ -200,6 +212,34 @@ export function SettingsTab() {
         component={StandardProvidersScreen}
         getId={() => "Providers"}
         options={{ title: m(msg("Providers")) }}
+      />
+      <SettingsStack.Screen
+        name="Provider"
+        component={StandardProviderScreen}
+        options={{ title: m(msg("Provider setup")) }}
+      />
+      <SettingsStack.Screen
+        name="AddProvider"
+        component={StandardAddProviderScreen}
+        options={{ title: m(msg("Add provider")) }}
+      />
+      <SettingsStack.Screen
+        name="NewProvider"
+        component={StandardNewProviderScreen}
+        options={{ title: m(msg("Add provider")) }}
+      />
+      <SettingsStack.Screen
+        name="AcpRegistry"
+        component={StandardAcpRegistryScreen}
+        options={{ title: m(msg("ACP Registry")) }}
+      />
+      <SettingsStack.Screen
+        name="TextGenerator"
+        component={StandardTextGeneratorScreen}
+        options={({ route }) => ({
+          title:
+            route.params.id === null ? m(msg("Add text generator")) : m(msg("Edit text generator")),
+        })}
       />
       <SettingsStack.Screen
         name="ServerSettings"

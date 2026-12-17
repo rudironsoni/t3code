@@ -1358,11 +1358,8 @@
   "2c5ad3233c3687d6": "Sesión iniciada",
   "2da10feda785e931": "Sin sesión iniciada",
   "0ff2465b58b32b0c": "No instalado",
-  "9b8cb359d2026cd5": ["¿Quitar ", ["account"], "?"],
-  "bf97ec2bcc7c633a": ["Sale del selector de modelos en ", ["environment"], ". La carpeta de configuración y su inicio de sesión se quedan en el servidor."],
   "795f6b613f378165": "Quitar",
   "9b65a664cac0ff3b": "Carpeta de configuración predeterminada",
-  "01b8416f538d6481": ["Opciones de ", ["account"]],
   "be53fcb88a74fd09": "Editar",
   "0ed4879986a0ea7c": ["Añadir cuenta de ", ["provider"]],
   "b44ae3182f1aa316": ["Usa una carpeta de configuración de ", ["provider"], " que ya tenga la sesión iniciada en este servidor."],
@@ -1591,7 +1588,6 @@
   "538d8a4caf440163": "Selecciona un entorno conectado.",
   "70637b2572ccdabd": "Permisos limitados",
   "edfb4e1dda239c75": ["Esta sesión puede ver los proveedores de ", ["environment"], ", pero no cambiar sus ajustes."],
-  "192c9355c404e1c1": "Configura un proveedor con inicio de sesión en la app en los ajustes de la web o el escritorio.",
   "2c11d08fee52b9e3": "No se pudo leer el estado de inicio de sesión.",
   "caa7d94f4b91f896": "No se pudo actualizar el inicio de sesión del proveedor.",
   "87db335d17f1a59a": "Buscando métodos de inicio de sesión…",
@@ -7643,9 +7639,11 @@
   "f1a040ab0109b4df": "Cargar modelos",
   "bd25b528a9b8bf86": "Probar un modelo",
   "3afd68ce7b2d47e6": "El modelo respondió",
+  "685a060e2cfa4722": "No se encontraron modelos.",
   "ee6fca7b65411a29": "Eliminar generador de texto",
   "d725033c80fa1a30": "¿Eliminar el generador de texto?",
   "302e0389a4e90eec": "configuración del proveedor",
   "f217ad036423f17a": "modelos personalizados",
-  "6dc27602649dcf1c": "generadores de texto"
+  "6dc27602649dcf1c": "generadores de texto",
+  "2440f2872d96a896": "Este generador de texto ya no existe."
 }

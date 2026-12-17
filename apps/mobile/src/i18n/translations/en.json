@@ -1358,11 +1358,8 @@
   "2c5ad3233c3687d6": "Signed in",
   "2da10feda785e931": "Not signed in",
   "0ff2465b58b32b0c": "Not installed",
-  "9b8cb359d2026cd5": ["Remove ", ["account"], "?"],
-  "bf97ec2bcc7c633a": ["It leaves the model picker on ", ["environment"], ". The config folder and its sign-in stay on the server."],
   "795f6b613f378165": "Remove",
   "9b65a664cac0ff3b": "Default config folder",
-  "01b8416f538d6481": [["account"], " options"],
   "be53fcb88a74fd09": "Edit",
   "0ed4879986a0ea7c": ["Add ", ["provider"], " account"],
   "b44ae3182f1aa316": ["Use a ", ["provider"], " config folder that is already signed in on this server."],
@@ -1591,7 +1588,6 @@
   "538d8a4caf440163": "Select a connected environment.",
   "70637b2572ccdabd": "Limited permissions",
   "edfb4e1dda239c75": ["This session can view ", ["environment"], "'s providers but can't change their settings."],
-  "192c9355c404e1c1": "Configure a provider with in-app sign-in in web or desktop Settings.",
   "2c11d08fee52b9e3": "Could not read the sign-in state.",
   "caa7d94f4b91f896": "Could not update provider sign-in.",
   "87db335d17f1a59a": "Discovering sign-in methods…",
@@ -7151,9 +7147,11 @@
   "f1a040ab0109b4df": "Load models",
   "bd25b528a9b8bf86": "Test a model",
   "3afd68ce7b2d47e6": "Model answered",
+  "685a060e2cfa4722": "No models found.",
   "ee6fca7b65411a29": "Remove text generator",
   "d725033c80fa1a30": "Remove text generator?",
   "302e0389a4e90eec": "provider setup",
   "f217ad036423f17a": "custom models",
-  "6dc27602649dcf1c": "text generators"
+  "6dc27602649dcf1c": "text generators",
+  "2440f2872d96a896": "This text generator no longer exists."
 }

@@ -1386,11 +1386,8 @@
   "2c5ad3233c3687d6": "Angemeldet",
   "2da10feda785e931": "Nicht angemeldet",
   "0ff2465b58b32b0c": "Nicht installiert",
-  "9b8cb359d2026cd5": [["account"], " entfernen?"],
-  "bf97ec2bcc7c633a": ["Es verschwindet aus der Modellauswahl auf ", ["environment"], ". Der Konfigurationsordner und seine Anmeldung bleiben auf dem Server."],
   "795f6b613f378165": "Entfernen",
   "9b65a664cac0ff3b": "Standard-Konfigurationsordner",
-  "01b8416f538d6481": ["Optionen für ", ["account"]],
   "be53fcb88a74fd09": "Bearbeiten",
   "0ed4879986a0ea7c": [["provider"], "-Konto hinzufügen"],
   "b44ae3182f1aa316": ["Einen ", ["provider"], "-Konfigurationsordner verwenden, der auf diesem Server bereits angemeldet ist."],
@@ -1619,7 +1616,6 @@
   "538d8a4caf440163": "Wähle eine verbundene Umgebung.",
   "70637b2572ccdabd": "Eingeschränkte Berechtigungen",
   "edfb4e1dda239c75": ["Diese Sitzung kann die Anbieter von ", ["environment"], " anzeigen, aber ihre Einstellungen nicht ändern."],
-  "192c9355c404e1c1": "Konfiguriere einen Anbieter mit In-App-Anmeldung in den Einstellungen im Web oder auf dem Desktop.",
   "2c11d08fee52b9e3": "Der Anmeldestatus konnte nicht gelesen werden.",
   "caa7d94f4b91f896": "Anbieter-Anmeldung konnte nicht aktualisiert werden.",
   "87db335d17f1a59a": "Anmeldemethoden werden ermittelt…",
@@ -7803,9 +7799,11 @@
   "f1a040ab0109b4df": "Modelle laden",
   "bd25b528a9b8bf86": "Ein Modell testen",
   "3afd68ce7b2d47e6": "Modell hat geantwortet",
+  "685a060e2cfa4722": "Keine Modelle gefunden.",
   "ee6fca7b65411a29": "Textgenerator entfernen",
   "d725033c80fa1a30": "Textgenerator entfernen?",
   "302e0389a4e90eec": "Anbietereinrichtung",
   "f217ad036423f17a": "benutzerdefinierte Modelle",
-  "6dc27602649dcf1c": "Textgeneratoren"
+  "6dc27602649dcf1c": "Textgeneratoren",
+  "2440f2872d96a896": "Dieser Textgenerator existiert nicht mehr."
 }

@@ -1358,11 +1358,8 @@
   "2c5ad3233c3687d6": "Conectado",
   "2da10feda785e931": "Não conectado",
   "0ff2465b58b32b0c": "Não instalado",
-  "9b8cb359d2026cd5": ["Remover ", ["account"], "?"],
-  "bf97ec2bcc7c633a": ["Ela sai do seletor de modelos em ", ["environment"], ". A pasta de configuração e o login dela continuam no servidor."],
   "795f6b613f378165": "Remover",
   "9b65a664cac0ff3b": "Pasta de configuração padrão",
-  "01b8416f538d6481": ["Opções de ", ["account"]],
   "be53fcb88a74fd09": "Editar",
   "0ed4879986a0ea7c": ["Adicionar conta do ", ["provider"]],
   "b44ae3182f1aa316": ["Use uma pasta de configuração do ", ["provider"], " que já esteja conectada neste servidor."],
@@ -1591,7 +1588,6 @@
   "538d8a4caf440163": "Selecione um ambiente conectado.",
   "70637b2572ccdabd": "Permissões limitadas",
   "edfb4e1dda239c75": ["Esta sessão pode ver os provedores de ", ["environment"], ", mas não pode alterar as configurações deles."],
-  "192c9355c404e1c1": "Configure um provedor com login no app nas Configurações da web ou do desktop.",
   "2c11d08fee52b9e3": "Não foi possível ler o estado do login.",
   "caa7d94f4b91f896": "Não foi possível atualizar o login do provedor.",
   "87db335d17f1a59a": "Descobrindo métodos de login…",
@@ -7607,9 +7603,11 @@
   "f1a040ab0109b4df": "Carregar modelos",
   "bd25b528a9b8bf86": "Testar um modelo",
   "3afd68ce7b2d47e6": "O modelo respondeu",
+  "685a060e2cfa4722": "Nenhum modelo encontrado.",
   "ee6fca7b65411a29": "Remover gerador de texto",
   "d725033c80fa1a30": "Remover o gerador de texto?",
   "302e0389a4e90eec": "configuração do provedor",
   "f217ad036423f17a": "modelos personalizados",
-  "6dc27602649dcf1c": "geradores de texto"
+  "6dc27602649dcf1c": "geradores de texto",
+  "2440f2872d96a896": "Este gerador de texto não existe mais."
 }

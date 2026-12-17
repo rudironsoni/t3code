@@ -6,7 +6,6 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
-  isManagedSettingPath,
   type ProviderInstanceId,
   type ProviderInstanceMutation,
   type ServerProvider,
@@ -22,12 +21,9 @@ import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { showAlert } from "../../ui/uikit.ts";
 import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
-import { EllipsisMenu } from "./EllipsisMenu.tsx";
 import {
   claudeConfigDir,
-  DEFAULT_CLAUDE_INSTANCE_ID,
   planClaudeAccountSave,
   type ClaudeAccountDraft,
 } from "./claudeAccounts.ts";
@@ -73,7 +69,6 @@ export function ClaudeAccount(props: {
   const m = useMessages();
   const theme = useTheme();
   const [editing, setEditing] = useState(false);
-  const { run, pending, error } = useProviderInstanceMutation(environment);
   const instance = environment.serverConfig.settings.providerInstances[provider.instanceId];
   const configDir = claudeConfigDir(instance);
   const name = provider.displayName ?? "Claude";
@@ -88,25 +83,6 @@ export function ClaudeAccount(props: {
           : !provider.installed
             ? m(msg("Not installed"))
             : null;
-  const removable =
-    provider.instanceId !== DEFAULT_CLAUDE_INSTANCE_ID &&
-    !isManagedSettingPath(
-      environment.serverConfig.managedPolicy,
-      `providerInstances.${provider.instanceId}`,
-    );
-  const remove = async () => {
-    const choice = await showAlert(
-      m(msg`Remove ${{ account: name }}?`),
-      m(
-        msg`It leaves the model picker on ${{ environment: environment.label }}. The config folder and its sign-in stay on the server.`,
-      ),
-      [
-        { title: m(msg("Cancel")), style: "cancel" },
-        { title: m(msg("Remove")), style: "destructive" },
-      ],
-    );
-    if (choice === 1) void run({ operation: "remove", instanceId: provider.instanceId });
-  };
   return (
     <View>
       <View
@@ -137,29 +113,7 @@ export function ClaudeAccount(props: {
           </Text>
         </View>
         {editing ? null : (
-          <EllipsisMenu
-            pill
-            accessibilityTitle={m(msg`${{ account: name }} options`)}
-            disabled={pending}
-            items={[
-              { id: "edit", title: m(msg("Edit")), systemImage: "pencil" },
-              ...(removable
-                ? [
-                    {
-                      id: "remove",
-                      title: m(msg("Remove")),
-                      systemImage: "trash",
-                      destructive: true,
-                    },
-                  ]
-                : []),
-            ]}
-            onSelect={(id) => {
-              if (pending) return;
-              if (id === "edit") setEditing(true);
-              else if (id === "remove") void remove();
-            }}
-          />
+          <Button compact label={m(msg("Edit"))} onPress={() => setEditing(true)} />
         )}
       </View>
       {editing ? (
@@ -169,15 +123,6 @@ export function ClaudeAccount(props: {
           initial={{ name: instance?.displayName ?? "", configDir }}
           onDone={() => setEditing(false)}
         />
-      ) : error !== null ? (
-        <Text
-          fontSize={15}
-          color={theme.danger}
-          numberOfLines={0}
-          layout={{ paddingLeft: 18, paddingRight: 18, paddingBottom: 12 }}
-        >
-          {error}
-        </Text>
       ) : null}
     </View>
   );
