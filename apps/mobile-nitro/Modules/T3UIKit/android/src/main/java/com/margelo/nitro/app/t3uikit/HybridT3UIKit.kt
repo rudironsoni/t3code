@@ -74,7 +74,9 @@ import com.margelo.nitro.renderer.ActivityAttachment
 import com.margelo.nitro.renderer.AndroidHost
 import com.margelo.nitro.renderer.HybridViewController
 import com.margelo.nitro.renderer.HybridViewControllerSpec
+import com.margelo.nitro.renderer.HybridViewSpec
 import com.margelo.nitro.renderer.ListScrollActivity
+import com.margelo.nitro.renderer.NativeView
 import com.margelo.nitro.renderer.TextInputColors
 import com.margelo.nitro.renderer.TextInputTheme
 import com.t3tools.media.beginBackgroundDownload
@@ -1421,6 +1423,19 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
   }
 
   override fun reducesMotion(): Boolean = !ValueAnimator.areAnimatorsEnabled()
+
+  override fun makePlainTextInput(input: HybridViewSpec) {
+    val edit = (input as? NativeView)?.nativeState?.view as? EditText ?: return
+    mainHandler.post {
+      val multiline = edit.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE
+      edit.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or multiline
+      edit.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+      if (edit.isFocused) {
+        val imm = edit.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.restartInput(edit)
+      }
+    }
+  }
 
   override fun isListScrolling(): Boolean = ListScrollActivity.isScrolling
 
