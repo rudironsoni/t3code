@@ -395,13 +395,21 @@ function putAhead(
   };
 }
 
-/** Puts a failed send's text and records back ahead of any text and records added since. */
+/**
+ * Puts a failed send's text and records back ahead of any text and records added since, or a
+ * rewound message's after them.
+ */
 export function restoreComposerDraft(
   key: string,
   text: string,
   records: ReadonlyArray<ComposerContextRecord>,
+  placement: "before" | "after" = "before",
 ): void {
-  update(key, (draft) => putAhead(draft, text, records));
+  update(key, (draft) =>
+    placement === "before"
+      ? putAhead(draft, text, records)
+      : putAhead({ ...draft, text, records }, draft.text, draft.records),
+  );
 }
 
 const freshSessionFamily = Atom.family((_key: string) => Atom.make(false).pipe(Atom.keepAlive));
