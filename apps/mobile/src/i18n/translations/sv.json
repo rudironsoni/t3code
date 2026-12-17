@@ -2597,7 +2597,6 @@
     ["environment"],
     " men inte ändra deras inställningar."
   ],
-  "192c9355c404e1c1": "Konfigurera en leverantör med inloggning i appen under Inställningar på webben eller skrivbordet.",
   "2c11d08fee52b9e3": "Kunde inte läsa inloggningsstatusen.",
   "caa7d94f4b91f896": "Kunde inte uppdatera leverantörsinloggningen.",
   "87db335d17f1a59a": "Söker efter inloggningsmetoder…",
@@ -14446,6 +14445,7 @@
   "809fa4674096b00a": "Kunde inte slutföra konfigurationen",
   "9064800223f7e641": "Textgeneratorer",
   "d70970c7c2262b55": "Anslut ett modell-API för textgenerering.",
+  "2440f2872d96a896": "Den här textgeneratorn finns inte längre.",
   "9725ee77a6ba783e": "Lägg till textgenerator",
   "53d3787f1630d071": "Redigera textgenerator",
   "9a75e164308d1946": "API-typ",

@@ -2632,7 +2632,6 @@
     ["environment"],
     " mais pas modifier leurs paramètres."
   ],
-  "192c9355c404e1c1": "Configurez un fournisseur avec connexion dans l’app dans les Paramètres web ou bureau.",
   "2c11d08fee52b9e3": "Impossible de lire l’état de connexion.",
   "caa7d94f4b91f896": "Impossible de mettre à jour la connexion au fournisseur.",
   "87db335d17f1a59a": "Recherche des méthodes de connexion…",
@@ -14642,6 +14641,7 @@
   "809fa4674096b00a": "Impossible de terminer la configuration",
   "9064800223f7e641": "Générateurs de texte",
   "d70970c7c2262b55": "Connectez une API de modèles pour les tâches de génération de texte.",
+  "2440f2872d96a896": "Ce générateur de texte n’existe plus.",
   "9725ee77a6ba783e": "Ajouter un générateur de texte",
   "53d3787f1630d071": "Modifier le générateur de texte",
   "9a75e164308d1946": "Type d’API",
