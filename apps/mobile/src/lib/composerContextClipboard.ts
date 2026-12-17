@@ -4,6 +4,7 @@ import { translatableError } from "@t3tools/client-runtime/errors";
 import {
   type ComposerContextClipboardFragment,
   type ComposerContextRecord,
+  type ImageContextRecord,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
@@ -197,8 +198,18 @@ export async function importComposerContextClipboard(
   }
 }
 
-async function importAttachment(
-  record: Extract<ComposerContextRecord, { attachmentId: string }>,
+/** A sent attachment, as a context record or a message names it. */
+export interface ImportableAttachment {
+  readonly attachmentId: string;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly kind: "image" | "file";
+  readonly source?: ImageContextRecord["source"];
+}
+
+/** Copies a sent attachment into a new draft attachment, from this device's copy when it has one. */
+export async function importAttachment(
+  record: ImportableAttachment,
   environmentId: EnvironmentId,
   signal: AbortSignal,
 ): Promise<DraftComposerAttachment> {
@@ -265,7 +276,7 @@ async function importAttachment(
 }
 
 async function persistImportedAttachment(
-  record: Extract<ComposerContextRecord, { attachmentId: string }>,
+  record: ImportableAttachment,
   uri: string,
   signal: AbortSignal,
 ): Promise<DraftComposerAttachment> {
