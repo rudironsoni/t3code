@@ -63,6 +63,8 @@ export function BrowserTabMenu(props: {
   readonly onOpenOnDevice: (url: string) => void;
   readonly onPaste?: () => void;
   readonly onReleaseControl?: () => void;
+  readonly onInspect?: () => void;
+  readonly onCapture?: () => void;
 }) {
   const { environmentId, tab, streaming, onPaste, onReleaseControl } = props;
   const m = useMessages();
@@ -106,6 +108,12 @@ export function BrowserTabMenu(props: {
   const items: MenuItem[] = streaming
     ? [
         ...openOnDevice,
+        ...(props.onInspect
+          ? [item("", "inspect", m(msg("Inspect element")), { systemImage: "cursorarrow.click" })]
+          : []),
+        ...(props.onCapture
+          ? [item("", "capture", m(msg("Attach screenshot")), { systemImage: "camera" })]
+          : []),
         ...(onPaste
           ? [
               item("", "paste", m(msg({ context: "verb" })`Paste`), {
@@ -157,6 +165,8 @@ export function BrowserTabMenu(props: {
     }
     if (id === "open-on-device" && deviceUrl) return props.onOpenOnDevice(deviceUrl);
     if (id === "paste") return onPaste?.();
+    if (id === "inspect") return props.onInspect?.();
+    if (id === "capture") return props.onCapture?.();
     if (id === "release-control") return onReleaseControl?.();
     if (id === "hard-reload") return void adjust({ hardReload: true });
     if (id === "zoom:in") return void adjust({ zoomFactor: zoomTo(1) });
