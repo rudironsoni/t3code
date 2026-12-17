@@ -5,13 +5,18 @@ import {
   listedWorkflowRuns,
   workflowQuestionKinds,
   workflowRunAsksKind,
+  workflowRunInvolves,
   workflowRunLists,
   workflowRunNow,
   workflowRunState,
   type WorkflowListTab,
   type WorkflowRunNode,
 } from "@t3tools/client-runtime/workflows";
-import type { EnvironmentId, WorkflowRunsSnapshot } from "@t3tools/contracts";
+import {
+  AuthFilesystemReadScope,
+  type EnvironmentId,
+  type WorkflowRunsSnapshot,
+} from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import { msg, type Msg } from "gt-i18n";
@@ -21,12 +26,13 @@ import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { ScrollView, ScrollViewContent, Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
-import { useSelectedSplitDetail } from "../../navigation/rootNavigation.ts";
+import { openAppLink, useSelectedSplitDetail } from "../../navigation/rootNavigation.ts";
 import { selectSplitDetail, useSplitRole } from "../../navigation/splitView.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { forgeEnvironmentsAtom } from "../../state/forge.ts";
 import { preferencesAtom, savePreferences } from "../../state/preferences.ts";
-import { serverEnvironment } from "../../state/server.ts";
+import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
+import { Button } from "../../ui/Button.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
@@ -42,6 +48,8 @@ import {
   workflowToneColor,
 } from "./WorkflowStepCard.tsx";
 import { useWorkflowSubjectOpener, workflowSubjectLine } from "./WorkflowSubject.tsx";
+import { useWorkflowHosts, WorkflowPickerChip } from "./WorkflowHostPicker.tsx";
+import { workflowHostLabel, workflowNameOptions } from "./workflows.logic.ts";
 
 const TABS = [
   {
@@ -63,7 +71,7 @@ const NOTHING: Record<WorkflowListTab, string> = {
 
 const TAB_ORDER: ReadonlyArray<WorkflowListTab> = ["needs-you", "running", "all"];
 
-const needsYouSources = (snapshots: ReadonlyArray<WorkflowRunsSnapshot>) =>
+const needsYouSources = (snapshots: ReadonlyArray<WorkflowRunsSnapshot>, workflow: string | null) =>
   snapshots.map((snapshot) => ({
     workflows: snapshot.workflows,
     nodes: workflowRunLists(
@@ -72,42 +80,8 @@ const needsYouSources = (snapshots: ReadonlyArray<WorkflowRunsSnapshot>) =>
         listedWorkflowRuns(snapshot.runs, false).runs,
         snapshot.questions,
       ),
-    )["needs-you"],
+    )["needs-you"].filter((node) => workflow === null || workflowRunInvolves(node, workflow)),
   }));
-
-function FilterChip(props: {
-  readonly label: string;
-  readonly selected: boolean;
-  readonly onPress: () => void;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={props.onPress}
-      layout={{
-        height: 32,
-        paddingLeft: 12,
-        paddingRight: 12,
-        alignItems: "center",
-        justifyContent: "center",
-        borderWidth: 1,
-      }}
-      style={{
-        background: props.selected ? theme.primary : theme.subtle,
-        borderColor: props.selected ? theme.primary : theme.subtle,
-        cornerRadius: 16,
-      }}
-    >
-      <Text
-        fontSize={12}
-        fontWeight="medium"
-        color={props.selected ? theme.primaryForeground : theme.muted}
-      >
-        {props.label}
-      </Text>
-    </Pressable>
-  );
-}
 
 function RunRow(props: {
   readonly node: WorkflowRunNode;
@@ -189,6 +163,7 @@ function EnvironmentRuns(props: {
   readonly label: string | null;
   readonly snapshot: WorkflowRunsSnapshot;
   readonly tab: WorkflowListTab;
+  readonly workflow: string | null;
   readonly kind: string | null;
 }) {
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
@@ -205,11 +180,18 @@ function EnvironmentRuns(props: {
   const m = useMessages();
   const subjectOpener = useWorkflowSubjectOpener(props.environmentId);
   const [showSkipped, setShowSkipped] = useState(false);
-  const { snapshot, tab } = props;
+  const { snapshot, tab, workflow } = props;
   const visible = listedWorkflowRuns(snapshot.runs, showSkipped);
   const inTab = workflowRunLists(
     groupWorkflowRuns(snapshot.workflows, visible.runs, snapshot.questions),
-  )[tab];
+  )[tab].filter((node) => workflow === null || workflowRunInvolves(node, workflow));
+  const skipped =
+    workflow === null
+      ? visible.skipped
+      : listedWorkflowRuns(
+          snapshot.runs.filter((run) => run.workflow === workflow),
+          false,
+        ).skipped;
   const kind = tab === "needs-you" ? props.kind : null;
   const listed =
     kind === null
@@ -253,17 +235,101 @@ function EnvironmentRuns(props: {
           />
         ))
       )}
-      {tab === "all" && visible.skipped > 0 ? (
+      {tab === "all" && skipped > 0 ? (
         <Pressable
           onPress={() => setShowSkipped((current) => !current)}
           layout={{ alignItems: "center", paddingTop: 16, paddingBottom: 16 }}
         >
           <Text fontSize={12} color={theme.muted}>
-            {showSkipped
-              ? m(msg("Hide skipped"))
-              : m(msg`Show ${{ count: visible.skipped }} skipped`)}
+            {showSkipped ? m(msg("Hide skipped")) : m(msg`Show ${{ count: skipped }} skipped`)}
           </Text>
         </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** Workflows on/off and skipped-run retention live in Labs, as on desktop. */
+function openWorkflowSettings() {
+  openAppLink({ kind: "settings", screen: { name: "Labs" } });
+}
+
+/**
+ * What one host needs from you before its runs can go on: its file fixed, or Workflows on. A host
+ * that is off fails its live query; the notice replaces that error.
+ */
+function HostNotice(props: {
+  readonly environmentId: EnvironmentId;
+  readonly label: string | null;
+  readonly problem: string | null;
+  readonly error: string | null;
+  readonly onOpenDefinitions: (environmentId: EnvironmentId) => void;
+}) {
+  const { environmentId, label, problem, error } = props;
+  const theme = useTheme();
+  const m = useMessages();
+  const canReadDefinitions = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
+  const off = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.settings.workflowsEnabled === false,
+  );
+  if (!off && problem === null) {
+    if (error === null) return null;
+    return (
+      <Text
+        fontSize={13}
+        color={theme.danger}
+        numberOfLines={0}
+        layout={{ paddingLeft: 20, paddingRight: 20, paddingTop: 10, paddingBottom: 6 }}
+      >
+        {label === null ? error : `${label}: ${error}`}
+      </Text>
+    );
+  }
+  return (
+    <View
+      layout={{
+        gap: 8,
+        marginLeft: 20,
+        marginRight: 20,
+        marginTop: 12,
+        paddingLeft: 12,
+        paddingRight: 12,
+        paddingTop: 12,
+        paddingBottom: 12,
+        borderWidth: 1,
+      }}
+      style={{ borderColor: off ? theme.borderSubtle : theme.danger, cornerRadius: 12 }}
+    >
+      {off ? null : (
+        <Text fontSize={15} fontWeight="medium" color={theme.danger} numberOfLines={0}>
+          {m(msg("A workflow file has a problem."))}
+        </Text>
+      )}
+      {label === null ? null : (
+        <Text fontSize={14} fontWeight={off ? "medium" : "regular"} color={theme.foreground}>
+          {label}
+        </Text>
+      )}
+      <Text fontSize={14} color={off ? theme.secondary : theme.foreground} numberOfLines={0}>
+        {off
+          ? m(msg("While off, existing runs wait until you turn Workflows on again."))
+          : (problem ?? "")}
+      </Text>
+      {off ? (
+        <Button
+          compact
+          tone="text"
+          label={m(msg("Workflow settings"))}
+          onPress={openWorkflowSettings}
+        />
+      ) : canReadDefinitions ? (
+        <Button
+          compact
+          tone="text"
+          label={m(msg("Open definitions"))}
+          onPress={() => props.onOpenDefinitions(environmentId)}
+        />
       ) : null}
     </View>
   );
@@ -277,15 +343,26 @@ export function WorkflowsScreen(props?: { readonly standalone?: boolean }) {
   const theme = useTheme();
   const insets = useSafeArea("bottom");
   const m = useMessages();
+  const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
+  const splitRole = useSplitRole();
   const forgeTitle = useForgeListTitle("workflows");
   const environments = useAtomValue(forgeEnvironmentsAtom);
+  const hosts = useWorkflowHosts();
   const [tab, setTab] = useState<WorkflowListTab | null>(null);
+  const [workflow, setWorkflow] = useState<string | null>(null);
   const live = useAtomValue(
     serverEnvironment.workflowsLiveAcross(
       JSON.stringify(environments.map((environment) => environment.environmentId)),
     ),
   );
   const preferences = useAtomValue(preferencesAtom);
+  const openDefinitions = (environmentId?: EnvironmentId) =>
+    selectSplitDetail<DetailRoutes, "WorkflowDefinitions">(
+      navigation,
+      splitRole,
+      "WorkflowDefinitions",
+      environmentId === undefined ? undefined : { environmentId },
+    );
 
   const navBar = (
     <NavigationBar
@@ -295,6 +372,23 @@ export function WorkflowsScreen(props?: { readonly standalone?: boolean }) {
           : forgeTitle
       }
       railCompose={!props?.standalone}
+      menu={{
+        title: m(msg("Workflows")),
+        items: [
+          {
+            id: "definitions",
+            title: m(msg("Definitions")),
+            icon: "doc.text",
+            onPress: () => openDefinitions(),
+          },
+          {
+            id: "settings",
+            title: m(msg("Workflow settings")),
+            icon: "gearshape",
+            onPress: openWorkflowSettings,
+          },
+        ],
+      }}
     />
   );
 
@@ -311,6 +405,10 @@ export function WorkflowsScreen(props?: { readonly standalone?: boolean }) {
     );
   }
 
+  const hostLabel = (environment: (typeof environments)[number]) => {
+    const host = hosts.find((candidate) => candidate.environmentId === environment.environmentId);
+    return host === undefined ? environment.label : workflowHostLabel(host, hosts);
+  };
   const sections = environments.map((environment) => {
     const result = live.find((entry) => entry.environmentId === environment.environmentId)?.result;
     return {
@@ -321,6 +419,10 @@ export function WorkflowsScreen(props?: { readonly standalone?: boolean }) {
   });
   const withRuns = sections.flatMap(({ environment, snapshot }) =>
     snapshot !== null && snapshot.runs.length > 0 ? [{ environment, snapshot }] : [],
+  );
+  const workflowOptions = workflowNameOptions(
+    sections.flatMap(({ snapshot }) => (snapshot === null ? [] : [snapshot])),
+    workflow,
   );
   const settled = sections.every(({ snapshot, error }) => snapshot !== null || error !== null);
   const opening =
@@ -336,7 +438,13 @@ export function WorkflowsScreen(props?: { readonly standalone?: boolean }) {
   const kind = shown === "needs-you" ? preferences.workflowQuestionKind : null;
   const kinds =
     shown === "needs-you"
-      ? workflowQuestionKinds(needsYouSources(withRuns.map(({ snapshot }) => snapshot)), kind)
+      ? workflowQuestionKinds(
+          needsYouSources(
+            withRuns.map(({ snapshot }) => snapshot),
+            workflow,
+          ),
+          kind,
+        )
       : [];
   const pickKind = (next: string | null) => {
     setTab("needs-you");
@@ -346,96 +454,134 @@ export function WorkflowsScreen(props?: { readonly standalone?: boolean }) {
   return (
     <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
       {navBar}
-      {withRuns.length === 0 && settled ? (
-        <ListMessage
-          icon="point.3.connected.trianglepath.dotted"
-          title={m(msg("No workflow runs yet"))}
-          detail={m(
-            msg(
-              "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one on your computer, under Workflows, then Definitions.",
-            ),
-          )}
-        />
-      ) : (
-        <ScrollPage
-          paddingBottom={Platform.OS === "android" && !props?.standalone ? insets.bottom + 88 : 28}
-        >
-          {sections.flatMap(({ environment, snapshot, error }) =>
-            snapshot === null && error !== null
-              ? [
-                  <Text
-                    key={`error:${environment.environmentId}`}
-                    fontSize={13}
-                    color={theme.danger}
-                    numberOfLines={0}
-                    layout={{ paddingLeft: 20, paddingRight: 20, paddingTop: 10, paddingBottom: 6 }}
-                  >
-                    {environments.length > 1 ? `${environment.label}: ${error}` : error}
-                  </Text>,
-                ]
-              : [],
-          )}
-          {withRuns.length > 0 ? (
-            <>
-              <View
-                key="tabs"
-                layout={{ paddingLeft: 20, paddingRight: 20, paddingTop: 12, paddingBottom: 8 }}
-              >
-                <SegmentedControl
-                  options={TABS.map((option) => ({ ...option, label: m(option.label) }))}
-                  selected={shown}
-                  onSelect={setTab}
-                />
-              </View>
-              {kinds.length === 0 ? null : (
-                <ScrollView
-                  key="kinds"
-                  layout={{ flex: undefined, flexDirection: "row", height: 40 }}
-                >
-                  <ScrollViewContent
-                    layout={{
-                      flexDirection: "row",
-                      gap: 8,
-                      paddingLeft: 20,
-                      paddingRight: 20,
-                      paddingBottom: 8,
-                    }}
-                  >
-                    <FilterChip
-                      label={m(
-                        msg({ context: "filter, every kind of workflow question" })`All kinds`,
-                      )}
-                      selected={kind === null}
-                      onPress={() => pickKind(null)}
-                    />
-                    {kinds.map((candidate) => (
-                      <FilterChip
-                        key={candidate.kind}
-                        label={`${
-                          candidate.label ??
-                          m(msg({ context: "workflow questions that have no kind" })`Other`)
-                        } ${candidate.count}`}
-                        selected={kind === candidate.kind}
-                        onPress={() => pickKind(candidate.kind)}
-                      />
-                    ))}
-                  </ScrollViewContent>
-                </ScrollView>
+      <ScrollPage
+        paddingBottom={Platform.OS === "android" && !props?.standalone ? insets.bottom + 88 : 28}
+      >
+        {sections.map(({ environment, snapshot, error }) => (
+          <HostNotice
+            key={`notice:${environment.environmentId}`}
+            environmentId={environment.environmentId}
+            label={environments.length > 1 ? hostLabel(environment) : null}
+            problem={snapshot?.definition?.problem ?? null}
+            error={snapshot === null ? error : null}
+            onOpenDefinitions={openDefinitions}
+          />
+        ))}
+        {withRuns.length === 0 && workflowOptions.length === 0 ? (
+          settled ? (
+            <ListMessage
+              key="empty"
+              icon="point.3.connected.trianglepath.dotted"
+              title={m(msg("No workflow runs yet"))}
+              detail={m(
+                msg(
+                  "A workflow ties agents, code, schedules and questions to you into one run that survives restarts.",
+                ),
               )}
-              {withRuns.map(({ environment, snapshot }) => (
-                <EnvironmentRuns
-                  key={environment.environmentId}
-                  environmentId={environment.environmentId}
-                  label={environments.length > 1 ? environment.label : null}
-                  snapshot={snapshot}
-                  tab={shown}
-                  kind={kind}
-                />
-              ))}
-            </>
-          ) : null}
-        </ScrollPage>
-      )}
+            />
+          ) : null
+        ) : (
+          <>
+            <View
+              key="tabs"
+              layout={{ paddingLeft: 20, paddingRight: 20, paddingTop: 12, paddingBottom: 8 }}
+            >
+              <SegmentedControl
+                options={TABS.map((option) => ({ ...option, label: m(option.label) }))}
+                selected={shown}
+                onSelect={setTab}
+              />
+            </View>
+            {workflowOptions.length === 0 ? null : (
+              <ScrollView
+                key="workflows"
+                layout={{ flex: undefined, flexDirection: "row", height: 40 }}
+              >
+                <ScrollViewContent
+                  layout={{
+                    flexDirection: "row",
+                    gap: 8,
+                    paddingLeft: 20,
+                    paddingRight: 20,
+                    paddingBottom: 8,
+                  }}
+                >
+                  <WorkflowPickerChip
+                    label={m(msg("All workflows"))}
+                    selected={workflow === null}
+                    onPress={() => setWorkflow(null)}
+                  />
+                  {workflowOptions.map((name) => (
+                    <WorkflowPickerChip
+                      key={name}
+                      label={name}
+                      selected={workflow === name}
+                      onPress={() => setWorkflow(name)}
+                    />
+                  ))}
+                </ScrollViewContent>
+              </ScrollView>
+            )}
+            {kinds.length === 0 ? null : (
+              <ScrollView
+                key="kinds"
+                layout={{ flex: undefined, flexDirection: "row", height: 40 }}
+              >
+                <ScrollViewContent
+                  layout={{
+                    flexDirection: "row",
+                    gap: 8,
+                    paddingLeft: 20,
+                    paddingRight: 20,
+                    paddingBottom: 8,
+                  }}
+                >
+                  <WorkflowPickerChip
+                    label={m(
+                      msg({ context: "filter, every kind of workflow question" })`All kinds`,
+                    )}
+                    selected={kind === null}
+                    onPress={() => pickKind(null)}
+                  />
+                  {kinds.map((candidate) => (
+                    <WorkflowPickerChip
+                      key={candidate.kind}
+                      label={`${
+                        candidate.label ??
+                        m(msg({ context: "workflow questions that have no kind" })`Other`)
+                      } ${candidate.count}`}
+                      selected={kind === candidate.kind}
+                      onPress={() => pickKind(candidate.kind)}
+                    />
+                  ))}
+                </ScrollViewContent>
+              </ScrollView>
+            )}
+            {withRuns.length === 0 && settled ? (
+              <Text
+                key="nothing"
+                fontSize={14}
+                color={theme.muted}
+                textAlign="center"
+                layout={{ paddingLeft: 20, paddingRight: 20, paddingTop: 24, paddingBottom: 24 }}
+              >
+                {m(NOTHING[shown])}
+              </Text>
+            ) : null}
+            {withRuns.map(({ environment, snapshot }) => (
+              <EnvironmentRuns
+                key={environment.environmentId}
+                environmentId={environment.environmentId}
+                label={environments.length > 1 ? hostLabel(environment) : null}
+                snapshot={snapshot}
+                tab={shown}
+                workflow={workflow}
+                kind={kind}
+              />
+            ))}
+          </>
+        )}
+      </ScrollPage>
     </View>
   );
 }

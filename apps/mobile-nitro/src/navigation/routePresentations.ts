@@ -37,6 +37,7 @@ const presentations: Partial<Record<keyof TabStackRoutes | keyof SettingsRoutes,
   // apps/mobile blocks the editor's swipe-to-dismiss; a full-screen modal has no swipe to block,
   // and its close button asks through `onCloseRequest`.
   ThreadFileEditor: modal,
+  WorkflowDefinition: modal,
   LinkedThread: sheet(0.9),
   GitOverview: sheet(0.55),
   ThreadPullRequests: sheet(0.55),

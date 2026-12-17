@@ -737,8 +737,10 @@ function IssueDetailsInspectorPane(props: {
   );
 }
 
-export function IssueScreen() {
-  const route = useRoute().params as DetailRoutes["Issue"];
+/** `params` draws it in another screen's inspector column, in place of its own route's. */
+export function IssueScreen(props?: { readonly params?: DetailRoutes["Issue"] }) {
+  const routeParams = useRoute().params as DetailRoutes["Issue"];
+  const route = props?.params ?? routeParams;
   const params = useMemo(() => issueIdentity(route), [route]);
   return <IssueRoute params={params} />;
 }
