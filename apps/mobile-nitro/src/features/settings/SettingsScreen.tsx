@@ -104,6 +104,11 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
     case "CloudVoice":
       return "voice";
     case "Providers":
+    case "Provider":
+    case "AddProvider":
+    case "NewProvider":
+    case "AcpRegistry":
+    case "TextGenerator":
       return "providers";
     case "ServerSettings":
       return typeof detail.params.page === "string" ? detail.params.page : null;
@@ -374,6 +379,10 @@ function settingsSections(input: {
           disabled: noServer,
           terms: [
             msg({ context: "settings search keyword" })`provider accounts`,
+            msg({ context: "settings search keyword" })`provider setup`,
+            "ACP Registry",
+            msg({ context: "settings search keyword" })`custom models`,
+            msg({ context: "settings search keyword" })`text generators`,
             "codex",
             "claude",
             "cursor",

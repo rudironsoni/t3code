@@ -2621,7 +2621,6 @@
     ["environment"],
     ", mas não pode alterar as configurações deles."
   ],
-  "192c9355c404e1c1": "Configure um provedor com login no app nas Configurações da web ou do desktop.",
   "2c11d08fee52b9e3": "Não foi possível ler o estado do login.",
   "caa7d94f4b91f896": "Não foi possível atualizar o login do provedor.",
   "87db335d17f1a59a": "Descobrindo métodos de login…",
@@ -14467,6 +14466,7 @@
   "809fa4674096b00a": "Não foi possível concluir a configuração",
   "9064800223f7e641": "Geradores de texto",
   "d70970c7c2262b55": "Conecte uma API de modelos para tarefas de geração de texto.",
+  "2440f2872d96a896": "Este gerador de texto não existe mais.",
   "9725ee77a6ba783e": "Adicionar gerador de texto",
   "53d3787f1630d071": "Editar gerador de texto",
   "9a75e164308d1946": "Tipo de API",

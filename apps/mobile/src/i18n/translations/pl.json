@@ -2725,7 +2725,6 @@
     ["environment"],
     ", ale nie może zmieniać ich ustawień."
   ],
-  "192c9355c404e1c1": "Skonfiguruj dostawcę z logowaniem w aplikacji w Ustawieniach webowych lub desktopowych.",
   "2c11d08fee52b9e3": "Could not read the sign-in state.",
   "caa7d94f4b91f896": "Nie udało się zaktualizować logowania dostawcy.",
   "87db335d17f1a59a": "Wykrywanie metod logowania…",
@@ -15606,6 +15605,7 @@
   "809fa4674096b00a": "Nie można ukończyć konfiguracji",
   "9064800223f7e641": "Generatory tekstu",
   "d70970c7c2262b55": "Połącz API modeli do zadań generowania tekstu.",
+  "2440f2872d96a896": "Ten generator tekstu już nie istnieje.",
   "9725ee77a6ba783e": "Dodaj generator tekstu",
   "53d3787f1630d071": "Edytuj generator tekstu",
   "9a75e164308d1946": "Typ API",
