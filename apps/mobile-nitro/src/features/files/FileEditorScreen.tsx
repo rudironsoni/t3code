@@ -37,7 +37,7 @@ export function ThreadFileEditorScreen() {
   const m = useMessages();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes, "ThreadFileEditor">>();
   const { environmentId, cwd, path } = useRoute().params as DetailRoutes["ThreadFileEditor"];
-  const insets = useSafeArea("left", "right");
+  const insets = useSafeArea("top", "left", "right");
   const bottomInset = useBottomInset();
   const keyboardInset = useKeyboardInset();
   const canWrite = useAtomValue(projectEnvironment.writeFile.permissionAtom(environmentId));
@@ -121,7 +121,7 @@ export function ThreadFileEditorScreen() {
           flex: 1,
           paddingLeft: insets.left + 16,
           paddingRight: insets.right + 16,
-          paddingTop: 8,
+          paddingTop: insets.top + 8,
           paddingBottom: bottomInset + keyboardInset,
         }}
       >
