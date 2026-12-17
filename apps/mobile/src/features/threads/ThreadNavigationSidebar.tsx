@@ -699,6 +699,16 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       case "list-group":
         return (
           <ThreadListGroupHeader
+            now={now}
+            presets={snoozePresetsByEnvironmentId.get(item.heading.members[0]!.environmentId)}
+            onSettleThread={settleThread}
+            onUnsettleThread={unsettleThread}
+            onSnoozeThread={snoozeThread}
+            onUnsnoozeThread={unsnoozeThread}
+            onPinThreads={threadListActions.pinThreads}
+            onUnpinThreads={threadListActions.unpinThreads}
+            onMoveThread={moveThread}
+            workingShelfEnabled={workingShelfEnabled}
             heading={item.heading}
             sharedWakeLabelText={item.sharedWakeLabelText}
             canEdit={item.heading.environmentIds.every(

@@ -287,7 +287,7 @@ export function useThreadListActions(): {
   readonly moveThread: (
     thread: EnvironmentThreadShell,
     direction: ThreadMoveDestination,
-    options?: { readonly skipActiveReorder?: boolean },
+    options?: { readonly skipActiveReorder?: boolean; readonly groupId?: string },
   ) => Promise<boolean>;
   readonly renameThread: (thread: EnvironmentThreadShell) => void;
   readonly regenerateThreadTitle: (thread: EnvironmentThreadShell) => Promise<boolean>;
@@ -828,7 +828,7 @@ export function useThreadListActions(): {
   const moveThread = async (
     thread: EnvironmentThreadShell,
     direction: ThreadMoveDestination,
-    options?: { readonly skipActiveReorder?: boolean },
+    options?: { readonly skipActiveReorder?: boolean; readonly groupId?: string },
   ) => {
     if (!checkThreadOperationPermission(m, thread, m(msg("Could not move thread")))) return false;
     if (getPendingThreadOrder() !== null || appAtomRegistry.get(threadDropBusyAtom)) return false;
@@ -896,7 +896,7 @@ export function useThreadListActions(): {
       reorderableEnvironmentIds: new Set(
         [...configs.keys()].filter((environmentId) => connectedEnvironmentIds.has(environmentId)),
       ),
-    })(scopedThreadKey(thread.environmentId, thread.id), direction);
+    })(scopedThreadKey(thread.environmentId, thread.id), direction, options?.groupId);
     if (assignments === null) return false;
     const lifecycle = threadDropLifecycle(thread, section, new Date().toISOString());
     const crossSection = !ordered.some(
@@ -920,6 +920,7 @@ export function useThreadListActions(): {
             ordered,
             movedId: scopedThreadKey(thread.environmentId, thread.id),
             direction,
+            groupId: options?.groupId,
             assignments,
           }),
         );

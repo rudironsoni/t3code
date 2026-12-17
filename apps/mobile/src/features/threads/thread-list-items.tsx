@@ -1,4 +1,8 @@
-import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
+import {
+  threadGroupColors,
+  threadGroupIconChoices,
+  type ThreadGroupRow,
+} from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ThreadRowProviderInstance } from "./thread-provider-instance";
@@ -123,6 +127,7 @@ import { useCanMoveThreadWorkspace } from "./useThreadWorkspace";
 import { canTurnThreadIntoProject, turnThreadIntoProject } from "./turnThreadIntoProject";
 import {
   addThreadToNewGroup,
+  applyThreadGroupIcon,
   joinThreadGroup,
   removeThreadFromGroup,
   renameThreadGroup,
@@ -745,6 +750,20 @@ const GROUP_MENU_ACTION_IDS = { rename: "group:rename", ungroup: "group:ungroup"
 /** A thread group's heading: toggles its rows, and long press or ⋯ renames or ungroups it. */
 export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: {
   readonly heading: ThreadListGroupHeading;
+  readonly workingShelfEnabled: boolean;
+  readonly now: string;
+  readonly presets: ReadonlyArray<SnoozePresetSetting> | undefined;
+  readonly onSettleThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
+  readonly onUnsettleThread: (thread: EnvironmentThreadShell) => void;
+  readonly onSnoozeThread: (thread: EnvironmentThreadShell, until: string) => Promise<boolean>;
+  readonly onUnsnoozeThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
+  readonly onPinThreads: (threads: ReadonlyArray<EnvironmentThreadShell>) => Promise<number>;
+  readonly onUnpinThreads: (threads: ReadonlyArray<EnvironmentThreadShell>) => Promise<number>;
+  readonly onMoveThread: (
+    thread: EnvironmentThreadShell,
+    direction: "up" | "down",
+    options: { readonly groupId: string },
+  ) => Promise<boolean>;
   readonly sharedWakeLabelText: string | undefined;
   /** Every machine under the heading lets this connection change its threads. */
   readonly canEdit: boolean;
@@ -768,7 +787,93 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   );
   const countLabel = `${heading.count}${heading.partial ? "+" : ""}`;
   const pullRequestLabel = `${heading.pullRequestCount}${heading.partial ? "+" : ""}`;
+  const [custom, setCustom] = useState<string | null>(null);
+  const { members, section } = heading;
+  const icon = heading.group.icon;
+  const initialValue = (kind: string) =>
+    icon?.kind === "emoji" && kind === "emoji"
+      ? icon.emoji
+      : icon?.kind === "monogram" && kind === "monogram"
+        ? icon.text
+        : "";
+  const snoozable =
+    section !== "snoozed" && members.every((thread) => canSnooze(thread, { now: props.now }));
+  const presets = resolveThreadListSnoozePresets(
+    {
+      secondary: snoozable ? "snooze" : null,
+      now: props.now,
+      presets: props.presets,
+    },
+    m,
+  );
+  const snooze = (until: string) => {
+    for (const thread of members) void props.onSnoozeThread(thread, until);
+  };
+  const movable =
+    section === "pinned" ||
+    (section === "active" && !props.workingShelfEnabled && heading.folderKey === undefined);
   const menuActions: MenuAction[] = [
+    {
+      id: "icon",
+      title: gt`Icon`,
+      attributes: { disabled: !props.canEdit },
+      subactions: threadGroupIconChoices(m, gt`Message`, gt`Remove icon`).map(({ id, title }) => ({
+        id: `appearance:${id}`,
+        title,
+      })),
+    },
+    {
+      id: "color",
+      title: gt`Color`,
+      attributes: { disabled: !props.canEdit || icon?.kind === "emoji" },
+      subactions: threadGroupColors(m).map(({ id, title }) => ({ id: `appearance:${id}`, title })),
+    },
+    ...(movable
+      ? [
+          {
+            id: "up",
+            title: gt`Move up`,
+            image: "arrow.up",
+            attributes: { disabled: !props.canEdit || !heading.canMoveUp },
+          },
+          {
+            id: "down",
+            title: gt`Move down`,
+            image: "arrow.down",
+            attributes: { disabled: !props.canEdit || !heading.canMoveDown },
+          },
+        ]
+      : []),
+    ...(section === "settled" || section === "snoozed"
+      ? []
+      : [
+          {
+            id: "pin",
+            title: section === "pinned" ? gt`Unpin group` : gt`Pin group`,
+            image: section === "pinned" ? "pin.slash" : "pin",
+            attributes: { disabled: !props.canEdit },
+          },
+        ]),
+    {
+      id: "settle",
+      title: section === "settled" ? gt`Reopen group` : gt`Settle group`,
+      attributes: { disabled: !props.canEdit },
+    },
+    section === "snoozed"
+      ? { id: "wake", title: gt`Wake group`, attributes: { disabled: !props.canEdit } }
+      : {
+          id: "snooze",
+          title: gt`Snooze group`,
+          attributes: { disabled: !props.canEdit || !snoozable },
+          subactions: [
+            ...presets.map((preset) => ({
+              id: `snooze:${preset.id}`,
+              title: preset.label,
+              subtitle: preset.whenLabel,
+            })),
+            { id: "snooze:custom", title: gt({ context: "custom snooze time" })`Custom…` },
+          ],
+        },
     {
       id: GROUP_MENU_ACTION_IDS.rename,
       title: gt`Rename group`,
@@ -783,6 +888,51 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
     },
   ];
   const onMenuAction = ({ nativeEvent }: { readonly nativeEvent: { readonly event: string } }) => {
+    if (!props.canEdit) return;
+    const { event } = nativeEvent;
+    if (event.startsWith("appearance:")) {
+      const action = event.slice("appearance:".length);
+      if (action === "emoji" || action === "monogram") {
+        void Dialog.prompt({
+          title: action === "emoji" ? gt`Emoji` : gt`Monogram`,
+          initialValue: initialValue(action),
+          confirmText: gt`Save`,
+          onConfirm: (value) => applyThreadGroupIcon(heading.group, action, value, m),
+        });
+      } else applyThreadGroupIcon(heading.group, action, "", m);
+      return;
+    }
+    if (event === "up" || event === "down")
+      void props.onMoveThread(members[0]!, event, { groupId: heading.group.id });
+    if (event === "pin") {
+      if (section === "pinned") void props.onUnpinThreads(members);
+      else void props.onPinThreads(members);
+    }
+    if (event === "settle") {
+      for (const thread of members) {
+        if (section === "settled") props.onUnsettleThread(thread);
+        else void props.onSettleThread(thread);
+      }
+    }
+    if (event === "wake") for (const thread of members) void props.onUnsnoozeThread(thread);
+    if (event === "snooze:custom") setCustom(heading.key);
+    else if (event.startsWith("snooze:")) {
+      const choice = resolveThreadListSnoozeMenuSelection(
+        {
+          event,
+          displayedPresets: presets,
+          now: new Date(),
+          presets: props.presets,
+        },
+        m,
+      );
+      if (choice._tag === "selected") snooze(choice.preset.snoozedUntil);
+      else if (choice._tag === "expired")
+        Dialog.alert(
+          gt`Could not snooze thread`,
+          gt`That snooze time has passed. Choose another time.`,
+        );
+    }
     if (nativeEvent.event === GROUP_MENU_ACTION_IDS.rename) renameThreadGroup(heading.group, m);
     if (nativeEvent.event === GROUP_MENU_ACTION_IDS.ungroup) ungroupThreadGroup(heading.group, m);
   };
@@ -809,6 +959,9 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
         ...(sidebarPane ? { paddingLeft: THREAD_LIST_SIDEBAR_ROW_STYLE.paddingHorizontal } : {}),
       }}
     >
+      {custom === heading.key && (
+        <CustomSnoozeSheet onClose={() => setCustom(null)} onSnooze={snooze} />
+      )}
       <Menu
         accessibilityLabel={accessibilityLabel}
         actions={menuActions}
@@ -837,6 +990,14 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
               style={{ transform: [{ rotate: heading.collapsed ? "-90deg" : "0deg" }] }}
             />
           </View>
+          {icon ? (
+            <ProjectFavicon
+              environmentId={members[0]!.environmentId}
+              projectTitle={heading.group.name}
+              projectIcon={icon}
+              size={16}
+            />
+          ) : null}
           <Text
             className={cn(
               "min-w-0 flex-1 text-sm font-t3-medium",
@@ -2422,7 +2583,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     },
   });
   const rowContent = (close: () => void) =>
-    variant === "card" || props.outline || folderLayout ? (
+    variant === "card" || (props.outline && !inFolder) || folderLayout ? (
       <RowPressable
         key={`${thread.environmentId}:${thread.id}`}
         interactionClassName={rowAppearance.interactionClassName}
@@ -2511,6 +2672,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         {...rowPress(close)}
         style={slimStyle}
       >
+        {grouped ? (
+          <ThreadGroupRail
+            end={props.groupEnd === true}
+            active={props.groupActive === true}
+            sidebarPane={sidebarPane}
+          />
+        ) : null}
         <View
           style={syncDimmed ? SYNC_DIMMED_STYLE : undefined}
           className={cn(

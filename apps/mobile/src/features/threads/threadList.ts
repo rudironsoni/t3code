@@ -33,6 +33,7 @@ import {
   partitionThreadList,
   threadGroupHeadingsEqual,
   withThreadGroupHeadings,
+  withLoadedGroupIcons,
   type ThreadListSection,
   type ThreadListGroupHeading,
   type ThreadListGroupHeadingPlacement,
@@ -625,16 +626,20 @@ export function buildThreadListRowItems(input: {
   const section = (start: number, end: number, sections: ReadonlyArray<ThreadListSection>) =>
     withThreadGroupHeadings(threadItems, start, end, headings, sections, toGroupItem);
   const folders = input.projectFolders;
-  // Folders list only the active section, whose rows have no headings.
   const pinnedEnd = folders?.[0]?.startIndex ?? activeEnd;
   const result: ThreadListRowItem[] = [
     ...pendingItems,
     ...(folders != null
       ? [
           ...section(0, pinnedEnd, ["pinned"]),
-          ...spliceProjectFolderListItems(threadItems, activeEnd, folders, shelfDisabled).slice(
-            pinnedEnd,
-          ),
+          ...spliceProjectFolderListItems(
+            threadItems,
+            activeEnd,
+            folders,
+            shelfDisabled,
+            headings,
+            toGroupItem,
+          ).slice(pinnedEnd),
         ]
       : section(0, activeEnd, ["pinned", "active"])),
   ];
@@ -831,10 +836,11 @@ export function buildThreadListItems(input: {
     listed: ReadonlyArray<EnvironmentThreadShell>,
     shape: Pick<ThreadListItem, "variant" | "snoozed" | "pinned">,
     loaded: ReadonlyArray<EnvironmentThreadShell> | null = listed,
+    folderKey?: string,
   ) => {
     // A closed shelf keeps only the open thread. Its group cannot expand until the shelf opens.
     const grouped =
-      loaded === null || shape.variant === "folder"
+      loaded === null
         ? { threads: listed, outlines: null, headings: [], ends: null, activeIds: null }
         : layoutThreadGroupSection({
             threads: listed,
@@ -844,7 +850,19 @@ export function buildThreadListItems(input: {
             toggledGroupKeys: input.toggledGroupKeys,
             selectedThreadKey,
           });
-    groupHeadings.push(...grouped.headings);
+    for (const { index, heading } of grouped.headings) {
+      groupHeadings.push({
+        index,
+        heading:
+          folderKey === undefined
+            ? heading
+            : {
+                ...heading,
+                folderKey,
+                key: `${heading.key}:${folderKey}`,
+              },
+      });
+    }
     for (const thread of grouped.threads) {
       items.push({
         thread,
@@ -869,13 +887,20 @@ export function buildThreadListItems(input: {
           startIndex: items.length,
           selectedThreadKey,
         });
-  if (builtFolders) {
-    push("active", builtFolders.visibleThreads, {
-      variant: "folder",
-      snoozed: false,
-      pinned: false,
-    });
-  } else {
+  const folders = builtFolders?.folders.map((folder) => {
+    const offset = folder.startIndex - builtFolders.folders[0]!.startIndex;
+    const listed = builtFolders.visibleThreads.slice(offset, offset + folder.rowCount);
+    const startIndex = items.length;
+    push(
+      "active",
+      listed,
+      { variant: "folder", snoozed: false, pinned: false },
+      folder.collapsed ? null : (folder.previewSource ?? listed),
+      folder.key,
+    );
+    return { ...folder, startIndex, rowCount: items.length - startIndex };
+  });
+  if (!builtFolders) {
     push("active", orderedActive, { variant: "card", snoozed: false, pinned: false });
   }
   const workingShelfHeaderIndex = shelves.workingCount > 0 ? items.length : null;
@@ -905,7 +930,7 @@ export function buildThreadListItems(input: {
   }
   return {
     items,
-    projectFolders: builtFolders?.folders ?? null,
+    projectFolders: folders ?? null,
     hiddenSettledCount: shelves.hiddenSettledCount,
     listedSettledThreads: shelves.listedSettledThreads,
     workingCount: shelves.workingCount,
@@ -916,6 +941,6 @@ export function buildThreadListItems(input: {
     settledShelfHeaderIndex,
     nextSnoozeWakeAt: partition.nextSnoozeWakeAt,
     contentOnlyThreadKeys: new Set<string>(),
-    groupHeadings,
+    groupHeadings: withLoadedGroupIcons(groupHeadings, input.threads),
   };
 }
