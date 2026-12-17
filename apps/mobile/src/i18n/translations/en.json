@@ -1481,7 +1481,6 @@
   "66436082d2f0231b": ["Add ", ["server"], " to T3 Code"],
   "dd93409ad3cb22af": "Every agent gets it from T3 Code. The agent's own config stays as it is.",
   "02e51bc910b0155a": "Every agent in this environment gets it.",
-  "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
   "55e1dbf06069a49a": "Tab order",
   "2d1af586539c9b77": "Hidden",
   "4679260d9418bfce": ["Tab ", ["position"]],
@@ -7093,5 +7092,6 @@
   "55253b2649fa3c7a": "This device's T3 Connect sign-in did not load",
   "c2ab471c74abf17c": "Reload or restart T3 Code on this device.",
   "9e2a4250338e7b0b": "If it still does not load, sign in to T3 Connect again in Settings.",
-  "69b9a667f6add019": ["Reference in ", ["source"]]
+  "69b9a667f6add019": ["Reference in ", ["source"]],
+  "4e4b3bd30c9a6faa": "The bottom bar shows the first four enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device."
 }

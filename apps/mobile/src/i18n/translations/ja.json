@@ -1495,7 +1495,6 @@
   "66436082d2f0231b": [["server"], " を T3 Code に追加"],
   "dd93409ad3cb22af": "すべてのエージェントが T3 Code から利用します。エージェント自身の設定は変わりません。",
   "02e51bc910b0155a": "この環境のすべてのエージェントが利用します。",
-  "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
   "55e1dbf06069a49a": "タブの順序",
   "2d1af586539c9b77": "非表示",
   "4679260d9418bfce": ["タブ ", ["position"]],
@@ -7601,5 +7600,6 @@
   "55253b2649fa3c7a": "このデバイスの T3 Connect のサインイン情報を読み込めませんでした",
   "c2ab471c74abf17c": "このデバイスで T3 Code を再読み込みまたは再起動してください。",
   "9e2a4250338e7b0b": "それでも読み込めない場合は、設定で T3 Connect にもう一度サインインしてください。",
-  "69b9a667f6add019": [["source"], "内の参照"]
+  "69b9a667f6add019": [["source"], "内の参照"],
+  "4e4b3bd30c9a6faa": "下部のバーには、有効なセクションのうち最初の4つと「設定」が表示されます。残りは「設定」の上部に表示されます。非表示のセクションはここにのみ表示されます。「設定」は常に最後です。このデバイスに保存されます。"
 }

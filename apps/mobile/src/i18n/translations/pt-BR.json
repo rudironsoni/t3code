@@ -1481,7 +1481,6 @@
   "66436082d2f0231b": ["Adicionar ", ["server"], " ao T3 Code"],
   "dd93409ad3cb22af": "Todo agente o recebe do T3 Code. A configuração do próprio agente continua como está.",
   "02e51bc910b0155a": "Todo agente deste ambiente o recebe.",
-  "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
   "55e1dbf06069a49a": "Ordem das abas",
   "2d1af586539c9b77": "Oculta",
   "4679260d9418bfce": ["Aba ", ["position"]],
@@ -7549,5 +7548,6 @@
   "55253b2649fa3c7a": "O login do T3 Connect deste dispositivo não carregou",
   "c2ab471c74abf17c": "Recarregue ou reinicie o T3 Code neste dispositivo.",
   "9e2a4250338e7b0b": "Se ainda não carregar, entre no T3 Connect novamente em Configurações.",
-  "69b9a667f6add019": ["Referência em ", ["source"]]
+  "69b9a667f6add019": ["Referência em ", ["source"]],
+  "4e4b3bd30c9a6faa": "A barra inferior mostra as quatro primeiras seções ativadas ao lado de Configurações. As demais aparecem no topo de Configurações. As seções ocultas aparecem apenas aqui. Configurações fica sempre por último. Salvo neste dispositivo."
 }

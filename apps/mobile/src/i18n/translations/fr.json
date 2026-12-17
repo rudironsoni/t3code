@@ -1481,7 +1481,6 @@
   "66436082d2f0231b": ["Ajouter ", ["server"], " à T3 Code"],
   "dd93409ad3cb22af": "Chaque agent le reçoit de T3 Code. La configuration propre de l’agent reste inchangée.",
   "02e51bc910b0155a": "Chaque agent de cet environnement le reçoit.",
-  "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
   "55e1dbf06069a49a": "Ordre des onglets",
   "2d1af586539c9b77": "Masqué",
   "4679260d9418bfce": ["Onglet ", ["position"]],
@@ -7605,5 +7604,6 @@
   "55253b2649fa3c7a": "La connexion T3 Connect de cet appareil ne s’est pas chargée",
   "c2ab471c74abf17c": "Rechargez ou redémarrez T3 Code sur cet appareil.",
   "9e2a4250338e7b0b": "Si elle ne se charge toujours pas, reconnectez-vous à T3 Connect dans les Paramètres.",
-  "69b9a667f6add019": ["Référence dans ", ["source"]]
+  "69b9a667f6add019": ["Référence dans ", ["source"]],
+  "4e4b3bd30c9a6faa": "La barre inférieure affiche les quatre premières sections activées à côté de Réglages. Les autres figurent en haut des réglages. Les sections masquées apparaissent uniquement ici. Réglages reste en dernière position. Enregistré sur cet appareil."
 }
