@@ -248,6 +248,7 @@ function buildTheme(themeId: ThemeId, appearance: MobileThemeAppearance) {
       v["--color-foreground"],
       appearance === "dark" ? 0.14 : 0.08,
     ),
+    findHighlight: themeColorWithAlpha(v["--color-primary"], 0.1),
     iconSubtle: v["--color-icon-subtle"],
     inputBackground: v["--color-input"],
     primaryText: v["--color-primary-text"],
