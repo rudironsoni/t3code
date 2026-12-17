@@ -550,6 +550,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
   private var contentInsetVertical: CGFloat = 0
   private var shouldAutoFocus = false
   private var didAutoFocus = false
+  private var restoresFocusAfterRotation = false
   private var isReadOnly = false
   private var isApplyingControlledValue = false
   private var nativeEventCount = 0
@@ -768,6 +769,22 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
     textView.clipboardFragment = fragment
   }
 
+  public override func willMove(toWindow newWindow: UIWindow?) {
+    super.willMove(toWindow: newWindow)
+    let rotation = window?.rootViewController?.transitionCoordinator
+    // UIKit resigns an editor that leaves its window; a column re-host mid-rotation is not a dismissal.
+    guard newWindow == nil, textView.isFirstResponder, let rotation,
+          !rotation.targetTransform.isIdentity else { return }
+    restoresFocusAfterRotation = true
+    rotation.animate(alongsideTransition: nil) { [weak self] _ in
+      guard let self, self.restoresFocusAfterRotation else { return }
+      self.restoresFocusAfterRotation = false
+      guard let window = self.window, window.rootViewController?.presentedViewController == nil,
+            self.textView.isEditable else { return }
+      self.textView.becomeFirstResponder()
+    }
+  }
+
   public override func didMoveToWindow() {
     super.didMoveToWindow()
     guard window != nil, shouldAutoFocus, !didAutoFocus else {
@@ -973,6 +990,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
   }
 
   func blurEditor() {
+    restoresFocusAfterRotation = false
     textView.resignFirstResponder()
   }
 
@@ -1064,6 +1082,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
   }
 
   public func textViewDidBeginEditing(_ textView: UITextView) {
+    restoresFocusAfterRotation = false
     revealSelectionAfterLayout()
     onComposerFocus()
   }
