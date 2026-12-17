@@ -27,6 +27,7 @@ import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navi
 import { Text, TextInput, type TextInputRef, View } from "nitro-ui-renderer";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
+import { useCanUseSplitInspector } from "../../navigation/splitView.ts";
 import { openUrl } from "../../platform/native.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -54,6 +55,7 @@ import {
   useWorkflowSubjectOpener,
   workflowSubjectLine,
 } from "./WorkflowSubject.tsx";
+import { useOpenWorkflowRelated, WorkflowRelatedInspector } from "./WorkflowRelatedPane.tsx";
 import { WorkflowTimeline } from "./WorkflowTimeline.tsx";
 
 // Module-level, so the field is focused when it mounts and not again on each render.
@@ -196,9 +198,10 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
   const m = useMessages();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const sessionId = useWorkflowSessionId(environmentId);
-  const subjectOpener = useWorkflowSubjectOpener(environmentId);
+  const openRelated = useOpenWorkflowRelated();
+  const subjectOpener = useWorkflowSubjectOpener(environmentId, openRelated);
   const threadTarget = useWorkflowThreadTarget(environmentId);
-  const openThread = useOpenWorkflowThread();
+  const openThread = useOpenWorkflowThread("push", openRelated);
   const detailResult = useAtomValue(
     serverEnvironment.workflowRun({ environmentId, input: { runId: run.runId } }),
   );
@@ -448,6 +451,7 @@ export function WorkflowRunScreen() {
   const m = useMessages();
   const params = useRoute().params as DetailRoutes["WorkflowRun"];
   const { environmentId, runId } = params;
+  const canUseInspector = useCanUseSplitInspector();
   const liveResult = useAtomValue(serverEnvironment.workflowsLive({ environmentId, input: {} }));
   // A run the list leaves out is read on its own: the list holds only the newest runs.
   const detailResult = useAtomValue(
@@ -476,6 +480,9 @@ export function WorkflowRunScreen() {
         ).find((candidate) => candidate.run.runId === runId);
   return (
     <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
+      {canUseInspector && params.related !== undefined ? (
+        <WorkflowRelatedInspector related={params.related} />
+      ) : null}
       {snapshot === null ? (
         <CenteredMessage
           title={liveError === null ? m(msg("Loading the run…")) : m(msg("Could not load the run"))}
