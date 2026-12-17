@@ -757,6 +757,8 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   readonly onUnsettleThread: (thread: EnvironmentThreadShell) => void;
   readonly onSnoozeThread: (thread: EnvironmentThreadShell, until: string) => Promise<boolean>;
   readonly onUnsnoozeThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
+  readonly onPinThreads: (threads: ReadonlyArray<EnvironmentThreadShell>) => Promise<number>;
+  readonly onUnpinThreads: (threads: ReadonlyArray<EnvironmentThreadShell>) => Promise<number>;
   readonly onMoveThread: (
     thread: EnvironmentThreadShell,
     direction: "up" | "down",
@@ -842,6 +844,16 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
           },
         ]
       : []),
+    ...(section === "settled" || section === "snoozed"
+      ? []
+      : [
+          {
+            id: "pin",
+            title: section === "pinned" ? gt`Unpin group` : gt`Pin group`,
+            image: section === "pinned" ? "pin.slash" : "pin",
+            attributes: { disabled: !props.canEdit },
+          },
+        ]),
     {
       id: "settle",
       title: section === "settled" ? gt`Reopen group` : gt`Settle group`,
@@ -892,6 +904,10 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
     }
     if (event === "up" || event === "down")
       void props.onMoveThread(members[0]!, event, { groupId: heading.group.id });
+    if (event === "pin") {
+      if (section === "pinned") void props.onUnpinThreads(members);
+      else void props.onPinThreads(members);
+    }
     if (event === "settle") {
       for (const thread of members) {
         if (section === "settled") props.onUnsettleThread(thread);
