@@ -29,6 +29,7 @@ import { Icon } from "../../ui/Icon.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
+import { WorkflowSkippedRunsRow } from "../workflows/WorkflowSkippedRunsRow.tsx";
 import { ChoiceRow, Note, SettingsPage, ToggleRow } from "./controls.tsx";
 
 interface LabsEnvironment {
@@ -40,7 +41,8 @@ interface LabsEnvironment {
 type MachineBetaSetting =
   | "fastWorktreeCheckout"
   | "threadGroupsEnabled"
-  | "backgroundCompactionEnabled";
+  | "backgroundCompactionEnabled"
+  | "workflowsEnabled";
 
 const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   readonly mode: AgentFeedbackMode;
@@ -186,6 +188,7 @@ function LabsSettings() {
   const feedback = environments.filter(
     (entry) => entry.config.environment.capabilities.agentFeedback === true,
   );
+  const runningWorkflows = environments.filter((entry) => entry.config.settings.workflowsEnabled);
   return (
     <SettingsPage>
       <GroupedSection
@@ -268,6 +271,41 @@ function LabsSettings() {
               key={entry.environmentId}
               environment={entry}
               setting="backgroundCompactionEnabled"
+            />
+          ))}
+        </GroupedSection>
+      )}
+      {environments.length === 0 ? null : (
+        <GroupedSection
+          key="workflows"
+          title={m(msg`Beta: ${{ feature: m(msg("Workflows")) }}`)}
+          footer={m(msg("While off, existing runs wait until you turn Workflows on again."))}
+        >
+          {environments.map((entry) => (
+            <MachineBetaRow
+              key={entry.environmentId}
+              environment={entry}
+              setting="workflowsEnabled"
+            />
+          ))}
+        </GroupedSection>
+      )}
+      {runningWorkflows.length === 0 ? null : (
+        <GroupedSection
+          key="workflow-retention"
+          title={m(msg("Skipped runs kept"))}
+          footer={m(
+            msg(
+              "The number of skipped runs to keep per workflow. Runs that did work are always kept.",
+            ),
+          )}
+        >
+          {runningWorkflows.map((entry) => (
+            <WorkflowSkippedRunsRow
+              key={entry.environmentId}
+              environmentId={entry.environmentId}
+              label={entry.label}
+              config={entry.config}
             />
           ))}
         </GroupedSection>

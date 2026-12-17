@@ -52,6 +52,10 @@ import { ThreadHandoffSheet } from "../features/thread/ThreadHandoffSheet.tsx";
 import { ThreadPullRequestsScreen } from "../features/thread/ThreadPullRequestsScreen.tsx";
 import { ThreadScreen } from "../features/thread/ThreadScreen.tsx";
 import { ThreadWorkspaceSheet } from "../features/thread/ThreadWorkspaceSheet.tsx";
+import {
+  WorkflowDefinitionScreen,
+  WorkflowDefinitionsScreen,
+} from "../features/workflows/WorkflowDefinitionsScreen.tsx";
 import { WorkflowsScreen } from "../features/workflows/WorkflowsScreen.tsx";
 import { WorkflowRunScreen } from "../features/workflows/WorkflowRunScreen.tsx";
 import { WorkflowStepScreen } from "../features/workflows/WorkflowStepScreen.tsx";
@@ -292,6 +296,17 @@ export function detailScreens(m: MessageResolver) {
         component={WorkflowRunScreen}
         getId={({ params }) => `${params.environmentId}:${params.runId}`}
         options={({ route }) => ({ title: route.params.title })}
+      />
+      <DetailStack.Screen
+        name="WorkflowDefinitions"
+        component={WorkflowDefinitionsScreen}
+        options={{ title: m(msg("Workflow definitions")) }}
+      />
+      <DetailStack.Screen
+        name="WorkflowDefinition"
+        component={WorkflowDefinitionScreen}
+        getId={({ params }) => `${params.environmentId}:${params.name}`}
+        options={({ route }) => ({ title: route.params.name })}
       />
       <DetailStack.Screen
         name="WorkflowStep"
