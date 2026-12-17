@@ -76,7 +76,7 @@ export function NavigationTabsScreen() {
       <Note>
         {m(
           msg(
-            "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
+            "The bottom bar shows the first four enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
           ),
         )}
       </Note>
