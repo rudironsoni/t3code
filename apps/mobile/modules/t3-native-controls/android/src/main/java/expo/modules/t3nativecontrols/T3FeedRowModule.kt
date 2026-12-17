@@ -1,8 +1,6 @@
 package expo.modules.t3nativecontrols
 
 import android.content.Context
-import android.content.pm.ApplicationInfo
-import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ScrollView
@@ -75,9 +73,6 @@ class T3FeedRow(context: Context, appContext: AppContext) : ExpoView(context, ap
       return
     }
     cell.translationY = offset.toFloat()
-    if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
-      Log.d("T3FeedRow", "row=$rowIndex width=${cell.width} top=${cell.top} height=${cell.height} shift=$offset")
-    }
     shift = offset
   }
 }
@@ -109,7 +104,7 @@ private class FeedGeometry(private val layer: ViewGroup, private val scroll: Scr
   private fun settle() {
     val mounted = rows.filter {
       it.rowIndex >= 0 && it.cell.top >= 0 && it.cell.height > 0 &&
-        it.cell.alpha == 1f && it.cell.translationY == it.shift.toFloat()
+        it.cell.alpha > 0f && it.cell.translationY == it.shift.toFloat()
     }.sortedBy { it.rowIndex }
     rows.forEach { if (it.shift != 0 && it !in mounted) it.move(0) }
     if (mounted.isEmpty()) {
@@ -130,9 +125,6 @@ private class FeedGeometry(private val layer: ViewGroup, private val scroll: Scr
       mounted.lastIndex
     } else {
       mounted.indexOfLast { it.cell.top <= line }.coerceAtLeast(0)
-    }
-    if (layer.context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
-      Log.d("T3FeedRow", "anchor=${mounted[anchor].rowIndex} count=${mounted.size} scroll=${scroll.scrollY} end=$atEnd")
     }
     mounted[anchor].move(0)
     for (i in anchor - 1 downTo 0) {

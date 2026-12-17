@@ -4,8 +4,8 @@
 
 - Feature screens never branch on width or platform. Keep selection in the [stack](../../apps/mobile/src/Stack.tsx).
   Declare `<Inspector>` and call `showInspector()`. The shell chooses sheet or column.
-  iPadOS 18–25 shares JS columns with Android.
-- Android mounts Home twice. For Back, accept focus or `usePaneRole() === "sidebar"`.
+  iPhone (except the unfolded Duo) and iPadOS 18–25 share JS columns with Android.
+- Android and iPhone mount Home twice. For Back, accept focus or `usePaneRole() === "sidebar"`.
   Use [selectWorkspaceDetail](../../apps/mobile/src/features/layout/workspace/workspace-detail-selection.ts)
   to replace selection and `StackActions.push` for a Back path. Sidebar transitions also fire for layout changes.
 - Attach only the active iOS inspector. Opacity leaves hidden native bars over the visible pane.
