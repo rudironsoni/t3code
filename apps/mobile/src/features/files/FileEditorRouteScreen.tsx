@@ -1,11 +1,12 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import {
+  canEditWorkspaceFile,
+  fileEditorDocument,
+  saveWorkspaceFileEdit,
+} from "@t3tools/client-runtime/mobile-file-editor";
 import { projectEntryPath } from "@t3tools/client-runtime/project-entry-path";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  type ProjectReadFileResult,
-  type ProjectWriteFileInput,
-} from "@t3tools/contracts";
+import { type EnvironmentId, type ProjectWriteFileInput } from "@t3tools/contracts";
 import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useContext, useRef, useState } from "react";
@@ -23,12 +24,6 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { FileEditorInput } from "./FileEditorInput";
 import { basename } from "./filePath";
 import { FilePreviewNotice } from "./FilePreviewFeedback";
-
-export function canEditWorkspaceFile(
-  file: ProjectReadFileResult | null | undefined,
-): file is ProjectReadFileResult {
-  return file != null && file.exists !== false && !file.truncated && file.byteLength <= 256 * 1024;
-}
 
 type FileEditorParams = { readonly environmentId: EnvironmentId } & Pick<
   ProjectWriteFileInput,
@@ -52,11 +47,8 @@ export function FileEditorRouteScreen({ route }: StaticScreenProps<FileEditorPar
   const saved = useRef(false);
   const source = file.successResult?.value;
   const original = draft?.original ?? (canEditWorkspaceFile(source) ? source.contents : null);
-  const usesCrlf =
-    original !== null &&
-    original.includes("\r\n") &&
-    !original.replaceAll("\r\n", "").includes("\n");
-  const initialText = usesCrlf ? original.replaceAll("\r\n", "\n") : original;
+  const document = original === null ? null : fileEditorDocument(original);
+  const initialText = document?.text ?? null;
   const text = draft?.text ?? initialText;
   const dirty = draft !== null && draft.text !== initialText;
 
@@ -76,28 +68,25 @@ export function FileEditorRouteScreen({ route }: StaticScreenProps<FileEditorPar
   });
 
   const save = async () => {
-    if (!canWrite || !dirty || draft === null || inFlight.current) return;
+    if (!canWrite || !dirty || draft === null || document === null || inFlight.current) return;
     inFlight.current = true;
     setSaving(true);
-    const contents = usesCrlf ? draft.text.replace(/\r?\n/g, "\r\n") : draft.text;
-    const failure = await executeAtomQuery(registry, fileAtom, {
-      refresh: true,
-      reportFailure: false,
-    })
-      .then(async (current) => {
-        if (current._tag === "Failure") return formatEnvironmentQueryError(current.cause, resolve);
-        if (!canEditWorkspaceFile(current.value) || current.value.contents !== draft.original) {
-          return gt`The file changed on the host. Copy your edits before reopening the file.`;
-        }
-        const result = await write({ environmentId, input: { cwd, relativePath, contents } });
-        return result._tag === "Failure"
-          ? formatEnvironmentQueryError(result.cause, resolve)
-          : null;
-      })
-      .finally(() => {
-        inFlight.current = false;
-        setSaving(false);
-      });
+    const outcome = await saveWorkspaceFileEdit({
+      original: draft.original,
+      contents: document.contents(draft.text),
+      readCurrent: () =>
+        executeAtomQuery(registry, fileAtom, { refresh: true, reportFailure: false }),
+      write: (edit) => write({ environmentId, input: { cwd, relativePath, ...edit } }),
+    }).finally(() => {
+      inFlight.current = false;
+      setSaving(false);
+    });
+    const failure =
+      outcome._tag === "Saved"
+        ? null
+        : outcome._tag === "Conflict"
+          ? gt`The file changed on the host. Copy your edits before reopening the file.`
+          : formatEnvironmentQueryError(outcome.result.cause, resolve);
     if (failure !== null) {
       Dialog.alert(gt`Could not save file`, failure);
       return;
