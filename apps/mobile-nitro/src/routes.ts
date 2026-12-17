@@ -302,6 +302,16 @@ export type DetailRoutes = AddProjectRoutes & {
     readonly environmentId: EnvironmentId;
     readonly runId: string;
     readonly title: string;
+    /** apps/mobile's WorkflowRelatedPane: what the run's inspector column shows beside it. */
+    readonly related?: WorkflowRelatedTarget;
+  };
+  /** apps/mobile's WorkflowDefinitions: the workflow files of one environment. */
+  WorkflowDefinitions: { readonly environmentId?: EnvironmentId } | undefined;
+  /** apps/mobile's WorkflowDefinition editor; `create` opens a name that has no file yet. */
+  WorkflowDefinition: {
+    readonly environmentId: EnvironmentId;
+    readonly name: string;
+    readonly create?: true;
   };
   /** apps/mobile's WorkflowStep sheet: one step of a run, named by `title`. */
   WorkflowStep: {
@@ -320,6 +330,12 @@ export type DetailRoutes = AddProjectRoutes & {
     readonly labelColors: Readonly<Record<string, string>>;
   };
 };
+
+export type WorkflowRelatedTarget =
+  | { readonly kind: "thread"; readonly params: DetailRoutes["Thread"] }
+  | { readonly kind: "linkedThread"; readonly params: DetailRoutes["LinkedThread"] }
+  | { readonly kind: "issue"; readonly params: DetailRoutes["Issue"] }
+  | { readonly kind: "pullRequest"; readonly params: DetailRoutes["PullRequest"] };
 
 export type ServerSettingsPage = "threads" | "source-control" | "worktrees" | "maintenance";
 
