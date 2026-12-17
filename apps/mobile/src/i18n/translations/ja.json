@@ -2349,7 +2349,7 @@
   "e16a9dad2a2b646f": "ベータ機能を試すには環境を接続してください。",
   "115808deb6cce3ae": "ベータ: エージェントのフィードバック",
   "0679c5c182b11ff5": ["ベータ: エージェントのフィードバック · ", ["label"]],
-  "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
+  "4e4b3bd30c9a6faa": "下部のバーには、有効なセクションのうち最初の4つと「設定」が表示されます。残りは「設定」の上部に表示されます。非表示のセクションはここにのみ表示されます。「設定」は常に最後です。このデバイスに保存されます。",
   "55e1dbf06069a49a": "タブの順序",
   "2d1af586539c9b77": "非表示",
   "4679260d9418bfce": ["タブ ", ["position"]],
@@ -12717,7 +12717,6 @@
     ]
   ],
   "627b14be9aa10437": "デバイスにビューを保存できませんでした。もう一度お試しください。",
-  "2e6d340986340a5d": [["list"], "、リストを切り替え"],
   "90ad2e9842897efe": "スレッド",
   "f90f0350d232b28f": "スレッドを絞り込む",
   "f1f93588e6aae8ba": "スレッド一覧のオプション",
