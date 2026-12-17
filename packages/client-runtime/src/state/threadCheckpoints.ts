@@ -20,7 +20,8 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 
 import { needsWorkspaceBasenameLookup } from "../workspaceBasenameLookup.ts";
-import type { ThreadOutline, ThreadStructure } from "./models.ts";
+import { threadRuntimeIsActive, type ThreadOutline, type ThreadStructure } from "./models.ts";
+import { deriveThreadStructureRuntime } from "./threadExecution.ts";
 import type { ThreadHistoryGapSeam } from "./threadHistoryMerge.ts";
 import {
   deriveTurnRepositoryChanges,
@@ -337,6 +338,75 @@ export function hasThreadStartCheckpoint(
         row.item.type === "fork" &&
         row.item.targetThreadId === projection.thread.id,
     )
+  );
+}
+
+/** The turn count each sent user message rewinds to, for a client's "Edit from here" control. */
+export function deriveThreadRewindTargets(
+  projection: ThreadStructure,
+  history: {
+    readonly hasMoreHistory: boolean;
+    readonly gaps?: ReadonlyArray<ThreadHistoryGapSeam> | undefined;
+  },
+) {
+  const entries = projection.visibleTurnItems.flatMap<RewindTimelineEntry>((row) => {
+    const item = row.item;
+    switch (item.type) {
+      case "user_message":
+      case "assistant_message":
+        return [
+          {
+            kind: "message",
+            projectedItem: row,
+            message: {
+              id: item.messageId,
+              role: item.type === "user_message" ? "user" : "assistant",
+              runId: item.runId,
+              inputIntent: item.type === "user_message" ? item.inputIntent : undefined,
+            },
+          },
+        ];
+      case "notification":
+        return [
+          {
+            kind: "work",
+            entry: { itemType: "notification", projectedItem: row, runId: item.runId },
+          },
+        ];
+      default:
+        return [];
+    }
+  });
+  return deriveRevertTurnCountByUserMessageId({
+    timelineEntries: entries,
+    // Only a fallback when no available turn counts are given, and they always are here.
+    checkpoints: [],
+    availableRevertTurnCounts: deriveAvailableRevertTurnCounts(projection),
+    historyGaps: history.gaps,
+    threadStartCheckpointAvailable: hasThreadStartCheckpoint(projection, history.hasMoreHistory),
+  });
+}
+
+/**
+ * Whether `current` still rewinds `messageId` to the checkpoint confirmed from `confirmed`: nothing
+ * runs, and neither the provider session, the latest run, the target nor the checkpoint moved.
+ */
+export function rewindStillCurrent(input: {
+  readonly confirmed: ThreadStructure;
+  readonly current: ThreadStructure | null;
+  readonly currentTargets: (current: ThreadStructure) => ReadonlyMap<MessageId, number>;
+  readonly messageId: MessageId;
+  readonly turnCount: number;
+  readonly checkpointId: CheckpointId;
+}): boolean {
+  const { confirmed, current } = input;
+  return (
+    current !== null &&
+    !threadRuntimeIsActive(deriveThreadStructureRuntime(current)) &&
+    current.thread.activeProviderThreadId === confirmed.thread.activeProviderThreadId &&
+    current.runs.at(-1)?.id === confirmed.runs.at(-1)?.id &&
+    input.currentTargets(current).get(input.messageId) === input.turnCount &&
+    findRevertCheckpoint(current, input.turnCount)?.id === input.checkpointId
   );
 }
 

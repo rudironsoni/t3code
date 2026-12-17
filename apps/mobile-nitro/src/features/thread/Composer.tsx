@@ -19,6 +19,7 @@ import type {
   ThreadPendingUserInput,
 } from "@t3tools/client-runtime/state/thread-requests";
 import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
+import { voiceInputBlocksSubmission } from "@t3tools/client-runtime/voice-input";
 import {
   pastedTextDisposition,
   replaceTextSelection,
@@ -33,6 +34,7 @@ import {
   type OrchestrationMessageContext,
   type OrchestrationV2PromptSuggestion,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+  type ResponseContextRecord,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import {
@@ -42,6 +44,7 @@ import {
 } from "@t3tools/shared/assistantCitations";
 import {
   collectComposerContextReferences,
+  formatComposerContextReference,
   isInsideMarkdownCode,
   restoreAttachmentOnlyBootstrapPrompt,
 } from "@t3tools/shared/composerContextReferences";
@@ -114,6 +117,7 @@ import {
 } from "../../state/composerAttachments.ts";
 import { discardAttachmentFiles } from "../../state/attachmentCache.ts";
 import {
+  addComposerDraftRecord,
   clearComposerDraft,
   composerDraftContext,
   flushComposerDrafts,
@@ -540,8 +544,15 @@ const draftLoaders = new Map<
   }
 >();
 const citationInserters = new Map<string, (citation: AssistantCitation) => void>();
+const replyInserters = new Map<string, (record: ResponseContextRecord) => void>();
+
+/** Composers to focus as soon as their editor is editable again, e.g. after a rewind. */
+const focusWhenEditable = new Set<string>();
 
 const draftKeyOf = (ref: ScopedThreadRef) => `${ref.environmentId}:${ref.threadId}`;
+
+/** The thread's own draft, as opposed to the draft of a queued message being edited. */
+export const threadComposerDraftKey = draftKeyOf;
 
 /** Puts `text` in the thread's composer if that shows the draft now, else in the saved draft. */
 function writeDraft(composerKey: string, draftKey: string, text: string) {
@@ -573,6 +584,47 @@ export function queueComposerDraft(
   }
   if (mode === "replace") globalVoiceSession.cancel(key);
   writeDraft(key, key, text);
+}
+
+/** Dictation is capturing into this thread's composer; a queued voice send is `useComposerQuoteLocked`. */
+export function useComposerDictating(ref: ScopedThreadRef) {
+  const key = draftKeyOf(ref);
+  return useSyncExternalStore(globalVoiceSession.subscribe, () => {
+    const snapshot = globalVoiceSession.getSnapshot();
+    return snapshot.ownerKey === key && voiceInputBlocksSubmission(snapshot.state);
+  });
+}
+
+/** Adds a reply chip naming a whole response to the thread's composer and focuses it. */
+export function insertComposerReply(ref: ScopedThreadRef, record: ResponseContextRecord): void {
+  const key = draftKeyOf(ref);
+  if (hasQueuedDictationSend(key)) return;
+  replyInserters.get(key)?.(record);
+}
+
+/**
+ * Puts a rewound message back after the thread's draft: its text, the records its chips name
+ * and its attachments. The composer on screen shows it at once; one opened later reads the draft.
+ */
+export function restoreComposerMessage(
+  ref: ScopedThreadRef,
+  message: {
+    readonly text: string;
+    readonly records: ReadonlyArray<ComposerContextRecord>;
+    readonly attachments: ReadonlyArray<DraftAttachment>;
+  },
+): void {
+  const key = draftKeyOf(ref);
+  restoreDraftAttachments(key, ref.environmentId, message.attachments);
+  // Records go first so the chips the text names resolve when the editor draws it. Like desktop,
+  // the restored prompt follows whatever the draft already held.
+  restoreComposerDraft(key, message.text, message.records, "after");
+  const loader = draftLoaders.get(key);
+  if (loader?.draftKey !== key) return;
+  const text = readComposerDraft(key).text;
+  loader.replace(text, text.length);
+  // The rewind still locks the editor; it takes focus once it unlocks.
+  focusWhenEditable.add(key);
 }
 
 /** Inserts an assistant citation chip into the thread's composer and focuses it. */
@@ -610,6 +662,8 @@ export const Composer = memo(function Composer(props: {
   /** Shown above the draft, like apps/mobile's new-task context controls. */
   readonly accessory?: React.ReactNode;
   readonly onFocusChange?: (focused: boolean) => void;
+  /** Set while "Edit from here" restores a message into this draft. */
+  readonly rewinding?: boolean;
   /** An existing thread's run: Stop, Resume, the send-mode menu and approvals a send declines. */
   readonly run?: {
     readonly controls: ThreadRunControls;
@@ -970,7 +1024,7 @@ export const Composer = memo(function Composer(props: {
       : picks.current;
   const acceptsAudio =
     dictationEnabled && maxAudioBytes !== undefined && audioModel?.supportsAudioInput === true;
-  const canEdit = !uploading && !savingEdit && !handingOff;
+  const canEdit = !uploading && !savingEdit && !handingOff && props.rewinding !== true;
   const dictation = useDictation({
     disabled: !canEdit,
     ownerKey: composerKey,
@@ -1017,6 +1071,9 @@ export const Composer = memo(function Composer(props: {
     },
   });
   const editable = canEdit && !dictation.sendQueued && !savingPaste;
+  useEffect(() => {
+    if (editable && focusWhenEditable.delete(composerKey)) editor.current?.focus();
+  }, [composerKey, editable]);
 
   const latestSkillExpand = useRef<ComposerSkillExpand>(() => {});
   const latestSkillInsert = useRef<
@@ -1652,6 +1709,37 @@ export const Composer = memo(function Composer(props: {
     latestInsertCitation.current = insertCitation;
   });
 
+  // apps/mobile's reply action: one chip per response, added after the draft.
+  const insertReply = (record: ResponseContextRecord) => {
+    if (!editable) return;
+    const current = draftRef.current;
+    if (
+      collectComposerContextReferences(current).some((ref) => ref.contextId === record.contextId)
+    ) {
+      editor.current?.focus();
+      return;
+    }
+    const prefix = current.length > 0 && !/\s$/.test(current) ? " " : "";
+    const next = `${current}${prefix}${formatComposerContextReference(record)} `;
+    if (!assistantCitationDraftWithinLimit(next)) {
+      void showAlert(m(msg("Could not add reply")), "");
+      return;
+    }
+    if (!addComposerDraftRecord(draftKey, record)) {
+      void showAlert(
+        m(msg("Could not add reply")),
+        m(msg("Remove a context item from the draft and try again.")),
+      );
+      return;
+    }
+    replaceDraft(next);
+    editor.current?.focus();
+  };
+  const latestInsertReply = useRef(insertReply);
+  useLayoutEffect(() => {
+    latestInsertReply.current = insertReply;
+  });
+
   // A citation chip opens AssistantCitationSheet; file/thread chips open their target.
   const openChip = (source: string, start: number, end: number) => {
     const [secret] = pastedSecretReferenceFiles(source);
@@ -1855,9 +1943,11 @@ export const Composer = memo(function Composer(props: {
         if (view === null) return;
         draftLoaders.set(composerKey, { draftKey, replace: showDraft, selection, editor });
         citationInserters.set(composerKey, (citation) => latestInsertCitation.current(citation));
+        replyInserters.set(composerKey, (record) => latestInsertReply.current(record));
         return () => {
           draftLoaders.delete(composerKey);
           citationInserters.delete(composerKey);
+          replyInserters.delete(composerKey);
         };
       }}
       layout={outerLayout}
