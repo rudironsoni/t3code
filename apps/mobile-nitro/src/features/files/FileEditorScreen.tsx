@@ -24,7 +24,7 @@ import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme } from "../../ui/theme.ts";
-import { alert, dismissKeyboard, showAlert } from "../../ui/uikit.ts";
+import { alert, dismissKeyboard, makePlainTextInput, showAlert } from "../../ui/uikit.ts";
 import { ListMessage } from "../forge/ForgeUI.tsx";
 import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands.ts";
 
@@ -128,6 +128,7 @@ export function ThreadFileEditorScreen() {
         {/* Keyed by its starting contents: a refetch before the first edit shows the new copy. */}
         <TextInput
           key={original}
+          ref={makePlainTextInput}
           multiline
           defaultValue={draft?.text ?? document.text}
           onTextChanged={(change) => setDraft({ original, text: change.text })}
