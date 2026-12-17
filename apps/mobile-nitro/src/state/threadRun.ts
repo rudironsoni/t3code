@@ -300,14 +300,14 @@ export function composerDraftKey(ref: ThreadRef): string {
   return edit === null ? key : queuedEditDraftKey(key, edit.runId);
 }
 
-/** `text` without the chips of the queued message's attachments that `dropped` picks. */
-function withoutAttachmentChips(
+/** `text` without the chips of a message's attachments that `dropped` picks. */
+export function withoutAttachmentChips(
   text: string,
-  edit: QueuedRunEdit,
+  records: ReadonlyArray<ComposerContextRecord> | undefined,
   dropped: (attachmentId: string) => boolean = () => true,
 ): string {
   const chipIds = new Set(
-    edit.context?.records.flatMap((record) =>
+    records?.flatMap((record) =>
       "attachmentId" in record && dropped(record.attachmentId) ? [record.contextId] : [],
     ),
   );
@@ -368,7 +368,7 @@ function exitQueuedRunEdit(ref: ThreadRef, edit: QueuedRunEdit) {
   const attachments = readDraftAttachments(editKey);
   const threadDraft = readComposerDraft(key);
   // The started message keeps its own attachments, so their chips must not follow the edit back.
-  const recoveredText = withoutAttachmentChips(draft.text, edit);
+  const recoveredText = withoutAttachmentChips(draft.text, edit.context?.records);
   const exit = resolveQueuedEditExit({
     editChanged: draft.text !== edit.originalText || attachments.length > 0,
     // A cleared edit has nothing to put back, so it can only be discarded.
@@ -484,7 +484,7 @@ export function removeQueuedRunEditAttachment(ref: ThreadRef, attachmentId: stri
   const text = readComposerDraft(editKey).text;
   setComposerDraftText(
     editKey,
-    withoutAttachmentChips(text, edit, (id) => id === attachmentId),
+    withoutAttachmentChips(text, edit.context?.records, (id) => id === attachmentId),
   );
   queuedRunEdits.update(threadKey(ref), (edit) => ({
     ...edit,

@@ -9,6 +9,7 @@ import {
 } from "@t3tools/contracts/chatAttachment";
 import {
   type ComposerContextRecord,
+  type ImageContextRecord,
   COMPOSER_CONTEXT_MAX_RECORDS,
 } from "@t3tools/contracts/composerContext";
 import type { ComposerContextClipboardFragment } from "@t3tools/contracts/composerContextClipboard";
@@ -199,8 +200,18 @@ export async function importComposerContextClipboard(
   }
 }
 
-async function importAttachment(
-  record: Extract<ComposerContextRecord, { attachmentId: string }>,
+/** A sent attachment, as a context record or a message names it. */
+export interface ImportableAttachment {
+  readonly attachmentId: string;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly kind: "image" | "file";
+  readonly source?: ImageContextRecord["source"];
+}
+
+/** Copies a sent attachment into a new draft attachment, from this device's copy when it has one. */
+export async function importAttachment(
+  record: ImportableAttachment,
   environmentId: EnvironmentId,
   signal: AbortSignal,
 ): Promise<DraftComposerAttachment> {
@@ -267,7 +278,7 @@ async function importAttachment(
 }
 
 async function persistImportedAttachment(
-  record: Extract<ComposerContextRecord, { attachmentId: string }>,
+  record: ImportableAttachment,
   uri: string,
   signal: AbortSignal,
 ): Promise<DraftComposerAttachment> {
