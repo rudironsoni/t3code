@@ -19,6 +19,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import {
   addPastedImages,
+  addBrowserScreenshot,
   addPastedTextAttachment,
   clearDraftAttachments,
   draftImportsPending,
@@ -41,6 +42,7 @@ const {
   runAttachmentUploadCycle,
   uploadCacheFile,
   importAttachmentFiles,
+  writeCacheFileBytes,
 } = vi.hoisted(() => ({
   registry: { current: undefined as unknown },
   phaseAtoms: new Map<string, unknown>(),
@@ -48,6 +50,7 @@ const {
   runAttachmentUploadCycle: vi.fn(),
   uploadCacheFile: vi.fn(),
   importAttachmentFiles: vi.fn(),
+  writeCacheFileBytes: vi.fn(async () => {}),
 }));
 
 vi.mock("app-t3uikit", () => ({
@@ -64,9 +67,10 @@ vi.mock("../platform/native.ts", () => ({
   t3Platform: () => ({
     readCacheFile: async () => undefined,
     writeCacheFile: async () => {},
+    writeCacheFileBytes,
+    removeCacheFiles: async () => {},
     uploadCacheFile,
     cancelUpload: () => {},
-    removeCacheFiles: async () => {},
   }),
 }));
 vi.mock("../ui/uikit.ts", () => ({ showAlert: async () => {} }));
@@ -399,4 +403,55 @@ it("saves without the queued file after deleting its last inline chip", async ()
   expect(await saveQueuedRunEdit(ref, text, [], composerDraftContext(key, text))).toBeNull();
   expect(saved?.edit?.attachments).toEqual([]);
   expect(saved?.edit?.context?.records).toEqual([]);
+});
+
+it("adds a browser screenshot to the draft as a JPEG image, and refuses a frame it cannot read", async () => {
+  const { environmentId } = environment("screenshot", "reconnecting", {
+    environment: { capabilities: {} },
+  });
+
+  await expect(
+    addBrowserScreenshot({ key: "screenshot-draft", environmentId, dataUrl: null }),
+  ).resolves.toBe(false);
+  await expect(
+    addBrowserScreenshot({
+      key: "screenshot-draft",
+      environmentId,
+      dataUrl: "data:image/png;base64,/9j/4AA=",
+    }),
+  ).resolves.toBe(false);
+  expect(writeCacheFileBytes).not.toHaveBeenCalled();
+
+  await expect(
+    addBrowserScreenshot({
+      key: "screenshot-draft",
+      environmentId,
+      dataUrl: "data:image/jpeg;base64,/9j/4AA=",
+    }),
+  ).resolves.toBe(true);
+  expect(writeCacheFileBytes).toHaveBeenCalledWith(
+    "composer-attachments/id-browser-screenshot.jpg",
+    expect.any(ArrayBuffer),
+  );
+  expect(readDraftAttachments("screenshot-draft")).toEqual([
+    expect.objectContaining({
+      kind: "image",
+      name: "browser-screenshot.jpg",
+      mimeType: "image/jpeg",
+      sizeBytes: 5,
+    }),
+  ]);
+
+  // Clearing the draft while the frame is written cancels it.
+  writeCacheFileBytes.mockImplementationOnce(async () =>
+    clearDraftAttachments("screenshot-draft", environmentId),
+  );
+  await expect(
+    addBrowserScreenshot({
+      key: "screenshot-draft",
+      environmentId,
+      dataUrl: "data:image/jpeg;base64,/9j/4AA=",
+    }),
+  ).resolves.toBe(false);
+  expect(readDraftAttachments("screenshot-draft")).toEqual([]);
 });
