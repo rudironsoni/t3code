@@ -325,6 +325,8 @@ function AdaptiveWorkspaceLayoutContent(
   const leftInset = insetLandscapeEdges ? edgeInsets.left : 0;
   const rightInset = insetLandscapeEdges ? edgeInsets.right : 0;
   const viewportWidth = windowWidth - leftInset - rightInset;
+  // Android has no native metrics, so decide on the width its inset column row actually gets.
+  const layoutWidth = Platform.OS === "android" ? viewportWidth : windowWidth;
   const workspacePage =
     Platform.OS === "android" && (androidSettingsOpen || selectedTabUsesColumns === false);
   const navigation = useNavigation();
@@ -346,8 +348,8 @@ function AdaptiveWorkspaceLayoutContent(
   // re-renders on any layout state change, and the inspector registration then loops: each
   // re-register re-renders its screen, which hands over a new inspector renderer.
   const baseLayout = useMemo(
-    () => deriveLayout({ width: windowWidth, height, nativeMetrics, nativeWorkspace, isPad }),
-    [height, windowWidth, nativeMetrics, nativeWorkspace, isPad],
+    () => deriveLayout({ width: layoutWidth, height, nativeMetrics, nativeWorkspace, isPad }),
+    [height, layoutWidth, nativeMetrics, nativeWorkspace, isPad],
   );
   // The overlay sidebar closes when a page opens from it, and stays open on a list or on the
   // page a tab switch opened (`keepOpenFor`, set by that switch). UIKit opens or resizes the
