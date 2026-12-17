@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Platform } from "nitro-ui-core";
 import {
   createNavigatorFactory,
   type DefaultNavigatorOptions,
@@ -40,6 +41,12 @@ export interface SheetStackNavigationOptions extends Omit<StackNavigationOptions
   readonly presentation?: Presentation;
   /** A sheet's heights as fractions of the largest, smallest first; 1 is full height. */
   readonly sheetDetents?: readonly number[];
+  /**
+   * An iOS `fullScreenModal` root's handler for its native close button, in place of closing it:
+   * nothing else dismisses that presentation natively, so the screen can ask first. Android
+   * reports a dismissal only once the dialog is gone; Back reaches `onAndroidBackPress` first.
+   */
+  readonly onCloseRequest?: () => void;
 }
 
 type NavigatorProps = DefaultNavigatorOptions<
@@ -164,7 +171,16 @@ function SheetStackNavigator(props: NavigatorProps) {
             key={root.key}
             presentation={options.presentation ?? "formSheet"}
             detents={options.sheetDetents ?? []}
-            onDismiss={() => dismissGroup(root.key)}
+            onDismiss={() => {
+              const closeRequest =
+                Platform.OS === "ios" && options.presentation === "fullScreenModal"
+                  ? options.onCloseRequest
+                  : undefined;
+              // Unmounting dismisses the modal too; by then the route is gone and needs no asking.
+              const open = navigation.getState().routes.some((route) => route.key === root.key);
+              if (closeRequest !== undefined && open) closeRequest();
+              else dismissGroup(root.key);
+            }}
           >
             {stackOf(routes)}
           </PresentedGroup>
