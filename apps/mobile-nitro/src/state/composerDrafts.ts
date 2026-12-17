@@ -212,6 +212,7 @@ export function restoreComposerDraft(
   key: string,
   text: string,
   records: ReadonlyArray<ComposerContextRecord>,
+  placement: "before" | "after" = "before",
 ): void {
   update(key, (draft) => ({
     text:
@@ -219,7 +220,9 @@ export function restoreComposerDraft(
         ? draft.text
         : draft.text === ""
           ? text
-          : `${text}\n\n${draft.text}`,
+          : placement === "before"
+            ? `${text}\n\n${draft.text}`
+            : `${draft.text}\n\n${text}`,
     records: [
       ...records,
       ...draft.records.filter(

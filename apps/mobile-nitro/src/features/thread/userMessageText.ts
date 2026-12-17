@@ -1,3 +1,4 @@
+import type { ComposerContextRecord, ResponseContextRecord } from "@t3tools/contracts";
 import { assistantCitationsToPlainText } from "@t3tools/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 
@@ -41,4 +42,21 @@ export function userMessageMarkdown(source: string, shown: string): string | nul
     cache.set(source, markdown);
   }
   return markdown;
+}
+
+/** The responses a message replies to, out of its text, so the bubble shows each as a chip. */
+export function splitResponseReplies(
+  text: string,
+  records: ReadonlyArray<ComposerContextRecord> | undefined,
+): { readonly text: string; readonly replies: ReadonlyArray<ResponseContextRecord> } {
+  const replies: ResponseContextRecord[] = [];
+  const rest = replaceComposerContextReferences(text, (reference) => {
+    const record = records?.find((entry) => entry.contextId === reference.contextId);
+    if (reference.kind !== "response" || record?.kind !== "response" || !("citation" in record)) {
+      return reference.source;
+    }
+    if (!replies.includes(record)) replies.push(record);
+    return "";
+  });
+  return replies.length === 0 ? { text, replies } : { text: rest.trim(), replies };
 }
