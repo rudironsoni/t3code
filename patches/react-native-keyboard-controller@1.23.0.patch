@@ -76,10 +76,10 @@ index 545a5b20f6caac289afdfd11cd7596d57de14122..fbdc9840113ee8caaac685d6f14d7d9f
 +    DispatchQueue.main.async(execute: task)
 +  }
 +
-+  // iPadOS floating and minimized keyboards are narrower than the screen or end above the app's bottom, so
++  // iPadOS floating and minimized keyboards (iPhone has none; mid-rotation frames would look floating) are narrower than the screen or end above the app's bottom, so
 +  // they cover no app content; UIKit switches to them without willHide, so they must count as hidden.
 +  private func isFloatingKeyboard(_ notification: Notification) -> Bool {
-+    guard let frame = notification.keyboardMetaData().1?.cgRectValue, !frame.isEmpty else { return false }
++    guard UIDevice.current.userInterfaceIdiom == .pad, let frame = notification.keyboardMetaData().1?.cgRectValue, !frame.isEmpty else { return false }
 +    let screen = (notification.object as? UIScreen ?? UIScreen.main).bounds
 +    // in Slide Over a docked keyboard ends at the app window's bottom, above the screen's
 +    let windowBottom = UIApplication.shared.activeWindow.map {

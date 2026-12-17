@@ -13,8 +13,9 @@ final class T3LayoutMetricsView: ExpoView {
     didSet { updateWindowObserver() }
   }
 
+  /// Phone metrics come from the window, which UIKit resizes before React's views during rotation.
   private var usesWindowGeometry: Bool {
-    observesPhoneWindow && hasHinge == false && UIDevice.current.userInterfaceIdiom == .phone
+    observesPhoneWindow && UIDevice.current.userInterfaceIdiom == .phone
   }
 
   required init(appContext: AppContext? = nil) {
@@ -93,25 +94,26 @@ final class T3LayoutMetricsView: ExpoView {
 
   private func publishMetrics() {
     guard let window, let hasHinge else { return }
-    let frame = usesWindowGeometry ? window.bounds : bounds
-    let insets = usesWindowGeometry ? window.safeAreaInsets : safeAreaInsets
+    let source: UIView = usesWindowGeometry ? window : self
+    let frame = source.bounds
+    let insets = source.safeAreaInsets
     guard frame.width > 0, frame.height > 0 else { return }
     var verticalBarEdge = "none"
     var regions: [[String: Any]] = []
     var bottomBarInset: CGFloat?
     #if canImport(UIKit, _version: 9127.0.85)
     if #available(iOS 27.1, *) {
-      let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
-      switch traitCollection.verticalBarEdge {
+      let rtl = source.effectiveUserInterfaceLayoutDirection == .rightToLeft
+      switch source.traitCollection.verticalBarEdge {
       case .leading: verticalBarEdge = rtl ? "right" : "left"
       case .trailing: verticalBarEdge = rtl ? "left" : "right"
       default: break
       }
       // Where UIKit floats a bar as tall as the app's bottom controls, level with its tab bar.
-      bottomBarInset = edgeInsets(for: .bar(onEdge: UIRectEdge.bottom, extent: 48)).bottom
+      bottomBarInset = source.edgeInsets(for: .bar(onEdge: UIRectEdge.bottom, extent: 48)).bottom
       for kind in [UIView.ReservedRegion.Kind.division, .occlusion] {
-        for region in reservedRegions(kind: kind) where region.isActive {
-          let frame = region.frame.intersection(bounds)
+        for region in source.reservedRegions(kind: kind) where region.isActive {
+          let frame = region.frame.intersection(source.bounds)
           guard !frame.isNull, !frame.isEmpty else { continue }
           regions.append([
             "kind": kind == .division ? "division" : "occlusion",
@@ -125,7 +127,7 @@ final class T3LayoutMetricsView: ExpoView {
     var metrics: [String: Any] = [
       "width": frame.width, "height": frame.height,
       "hasHinge": hasHinge,
-      "horizontalSizeClass": traitCollection.horizontalSizeClass == .regular ? "regular" : "compact",
+      "horizontalSizeClass": source.traitCollection.horizontalSizeClass == .regular ? "regular" : "compact",
       "verticalBarEdge": verticalBarEdge,
       "safeArea": [
         "top": insets.top, "bottom": insets.bottom,
