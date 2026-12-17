@@ -55,6 +55,7 @@ import { connectionAtomRuntime } from "../connection/runtime.ts";
 import { clearWhenEnvironmentRemoved } from "../connection/environmentOwnedData.ts";
 import { type MessageResolver, m as mNow } from "../i18n/messages.ts";
 import { randomUUID, t3Platform } from "../platform/native.ts";
+import { decodeDataImageUri } from "../ui/dataImageUri.ts";
 import { showAlert, showCameraError } from "../ui/uikit.ts";
 import { discardAttachmentFiles } from "./attachmentCache.ts";
 import { assetEnvironment } from "./assets.ts";
@@ -864,6 +865,76 @@ async function importPastedImages(
     setDraft(target.key, target.environmentId, insertInAddedOrder(current, kept, addition));
   }
   if (problems.length > 0) fail(problems.join("\n\n"));
+}
+
+/**
+ * apps/mobile's attachScreenshot: the browser preview's streamed frame joins the draft as a JPEG.
+ * Resolves false after telling the user why it could not.
+ */
+export const addBrowserScreenshot = trackImport("other", importBrowserScreenshot);
+
+async function importBrowserScreenshot(
+  input: {
+    readonly key: string;
+    readonly environmentId: EnvironmentId;
+    readonly dataUrl: string | null;
+  },
+  readTarget: () => ImportTarget<typeof input> | null,
+  addition: AttachmentAddition,
+): Promise<boolean> {
+  const title = mNow(msg("Could not capture screenshot"));
+  const bytes = input.dataUrl?.startsWith("data:image/jpeg;base64,")
+    ? decodeDataImageUri(input.dataUrl)
+    : null;
+  if (
+    bytes === null ||
+    bytes.byteLength === 0 ||
+    bytes.byteLength > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES
+  ) {
+    void showAlert(title, "");
+    return false;
+  }
+  const isFull = (key: string) =>
+    readDraftAttachments(key).length >= PROVIDER_SEND_TURN_MAX_ATTACHMENTS;
+  if (isFull(input.key)) {
+    void showAlert(mNow(msg("Too many attachments")), mNow(ATTACHMENT_LIMIT_MESSAGE));
+    return false;
+  }
+  const id = randomUUID();
+  const name = "browser-screenshot.jpg";
+  const path = `composer-attachments/${id}-${name}`;
+  try {
+    await t3Platform().writeCacheFileBytes(path, bytes);
+  } catch {
+    if (readTarget()) void showAlert(title, mNow(msg("Try again.")));
+    return false;
+  }
+  // While the file is written, the draft can be cleared, or another pick can fill it.
+  const target = readTarget();
+  if (target === null || isFull(target.key)) {
+    void t3Platform()
+      .removeCacheFiles(path)
+      .catch(() => undefined);
+    if (target) void showAlert(mNow(msg("Too many attachments")), mNow(ATTACHMENT_LIMIT_MESSAGE));
+    return false;
+  }
+  const screenshot: DraftAttachment = {
+    id,
+    kind: "image",
+    path,
+    name,
+    mimeType: "image/jpeg",
+    sizeBytes: bytes.byteLength,
+    width: 0,
+    height: 0,
+    thumbnailPath: "",
+  };
+  setDraft(
+    target.key,
+    target.environmentId,
+    insertInAddedOrder(readDraftAttachments(target.key), [screenshot], addition),
+  );
+  return true;
 }
 
 /**
