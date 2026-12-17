@@ -25,6 +25,7 @@ import { GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
+import { WorkflowSkippedRunsRow } from "../workflows/WorkflowSkippedRunsRow.tsx";
 import { Note, SettingsPage, ToggleRow } from "./controls.tsx";
 
 interface LabsEnvironment {
@@ -38,7 +39,8 @@ type MachineBetaSetting =
   | "deleteOldToolCalls"
   | "threadGroupsEnabled"
   | "backgroundCompactionEnabled"
-  | "mcpGatewayEnabled";
+  | "mcpGatewayEnabled"
+  | "workflowsEnabled";
 
 const updateSettings = (environmentId: EnvironmentId, patch: ServerSettingsPatch) =>
   void runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
@@ -79,6 +81,7 @@ export function LabsScreen() {
   const oldToolCalls = environments.filter(
     (entry) => entry.config.environment.capabilities.deleteOldToolCalls === true,
   );
+  const runningWorkflows = environments.filter((entry) => entry.config.settings.workflowsEnabled);
   return (
     <SettingsPage>
       {preferencesLoaded && !noticeDismissed ? <LabsNotice key="labs-notice" /> : null}
@@ -174,6 +177,41 @@ export function LabsScreen() {
               key={entry.environmentId}
               environment={entry}
               setting="backgroundCompactionEnabled"
+            />
+          ))}
+        </GroupedSection>
+      )}
+      {environments.length === 0 ? null : (
+        <GroupedSection
+          key="workflows"
+          title={m(msg`Beta: ${{ feature: m(msg("Workflows")) }}`)}
+          footer={m(msg("While off, existing runs wait until you turn Workflows on again."))}
+        >
+          {environments.map((entry) => (
+            <MachineBetaRow
+              key={entry.environmentId}
+              environment={entry}
+              setting="workflowsEnabled"
+            />
+          ))}
+        </GroupedSection>
+      )}
+      {runningWorkflows.length === 0 ? null : (
+        <GroupedSection
+          key="workflow-retention"
+          title={m(msg("Skipped runs kept"))}
+          footer={m(
+            msg(
+              "The number of skipped runs to keep per workflow. Runs that did work are always kept.",
+            ),
+          )}
+        >
+          {runningWorkflows.map((entry) => (
+            <WorkflowSkippedRunsRow
+              key={entry.environmentId}
+              environmentId={entry.environmentId}
+              label={entry.label}
+              config={entry.config}
             />
           ))}
         </GroupedSection>

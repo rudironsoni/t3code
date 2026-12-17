@@ -797,13 +797,15 @@ function useMaintainerEdits(
   };
 }
 
-export function PullRequestScreen() {
+/** `params` draws it in another screen's inspector column, in place of its own route's. */
+export function PullRequestScreen(props?: { readonly params?: DetailRoutes["PullRequest"] }) {
   const theme = useTheme();
   const m = useMessages();
   const insets = useSafeArea("left", "right");
   const embedWidth = useTimelineEmbedWidth();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
-  const params = useRoute().params as DetailRoutes["PullRequest"];
+  const routeParams = useRoute().params as DetailRoutes["PullRequest"];
+  const params = props?.params ?? routeParams;
   const target = useMemo(() => pullRequestTarget(params), [params]);
   const detailResult = useAtomValue(pullRequests.detail(target));
   const activityResult = useAtomValue(pullRequests.activity(target));
