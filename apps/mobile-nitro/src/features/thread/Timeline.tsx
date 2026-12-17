@@ -188,6 +188,7 @@ export interface TimelineRow {
   readonly worktreeSetupFold?: WorktreeSetupCardProps | null;
   /** The cached entry can be out of date while the thread checks in. */
   readonly dimmed?: boolean;
+  readonly findMatch?: boolean;
 }
 
 // toLocaleString builds a new ICU formatter per call, which is slow on Hermes.
@@ -2101,9 +2102,21 @@ export const TimelineEntry = memo(function TimelineEntry(props: { readonly row: 
   return (
     <View style={props.row.dimmed ? SYNC_DIMMED_STYLE : UNDIMMED_STYLE}>
       <TimelineEntryContent row={props.row} />
+      {props.row.findMatch ? <FindMatchHighlight /> : null}
     </View>
   );
 });
+
+function FindMatchHighlight() {
+  const theme = useTheme();
+  return (
+    <View
+      isUserInteractionEnabled={false}
+      layout={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderWidth: 1 }}
+      style={{ background: theme.findHighlight, borderColor: theme.primary, cornerRadius: 12 }}
+    />
+  );
+}
 
 function TimelineEntryContent(props: { readonly row: TimelineRow }) {
   const { entry } = props.row;
