@@ -421,10 +421,17 @@ export function openAppLink(link: AppLink): void {
       }
       return;
     case "workflows":
+      if (!hasTab("PullRequests")) {
+        showDetailInTab(
+          "SettingsTab",
+          { name: "Workflows" },
+          [],
+          (route) => route.name === "Workflows",
+        );
+        return;
+      }
       selectForgeList("workflows");
-      container.navigate("Tabs", {
-        screen: hasTab("PullRequests") ? "PullRequests" : "SettingsTab",
-      });
+      container.navigate("Tabs", { screen: "PullRequests" });
       return;
     case "workflow-run": {
       const params = {
