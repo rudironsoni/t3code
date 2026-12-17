@@ -22,7 +22,7 @@ import {
   useIsSplitExpanded,
   useSplitRole,
 } from "../../navigation/splitView.ts";
-import type { SettingsRoutes } from "../../routes.ts";
+import type { DetailRoutes, SettingsRoutes } from "../../routes.ts";
 import { cloudAccountAtom, cloudAccountLoadedAtom } from "../../state/cloud.ts";
 import { environmentCatalog } from "../../state/environments.ts";
 import { preferencesAtom } from "../../state/preferences.ts";
@@ -39,7 +39,9 @@ import { NAVIGATION_TAB_ICONS } from "./NavigationTabsScreen.tsx";
 import { filterSettingsSections } from "./settingsSearch.ts";
 import { openAccount } from "./T3ConnectProfilePage.tsx";
 
-type Navigation = StackNavigationProp<SettingsRoutes>;
+/** The Settings stack holds the detail screens too; Workflows opens its standalone runs list. */
+type SettingsListRoutes = SettingsRoutes & Pick<DetailRoutes, "Workflows">;
+type Navigation = StackNavigationProp<SettingsListRoutes>;
 
 interface SettingsListRow {
   readonly id: string;
@@ -59,19 +61,19 @@ interface SettingsListSection {
 }
 
 const openPage =
-  <RouteName extends keyof SettingsRoutes & string>(
+  <RouteName extends keyof SettingsListRoutes & string>(
     screen: RouteName,
-    ...params: undefined extends SettingsRoutes[RouteName]
+    ...params: undefined extends SettingsListRoutes[RouteName]
       ? []
-      : [params: SettingsRoutes[RouteName]]
+      : [params: SettingsListRoutes[RouteName]]
   ) =>
   (navigation: Navigation, role: SplitRole | null) =>
-    selectSplitDetail<SettingsRoutes, RouteName>(
+    selectSplitDetail<SettingsListRoutes, RouteName>(
       navigation,
       role,
-      ...([screen, ...params] as unknown as undefined extends SettingsRoutes[RouteName]
-        ? [screen: RouteName, params?: SettingsRoutes[RouteName]]
-        : [screen: RouteName, params: SettingsRoutes[RouteName]]),
+      ...([screen, ...params] as unknown as undefined extends SettingsListRoutes[RouteName]
+        ? [screen: RouteName, params?: SettingsListRoutes[RouteName]]
+        : [screen: RouteName, params: SettingsListRoutes[RouteName]]),
     );
 
 const serverPage = (page: SettingsRoutes["ServerSettings"]["page"]) =>
@@ -142,6 +144,10 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
     case "McpServer":
     case "McpServerVariable":
       return "tools";
+    case "Workflows":
+    case "WorkflowDefinitions":
+    case "WorkflowDefinition":
+      return "workflows";
     case "HomeWidgets":
       return "home-widgets";
     case "Projects":
@@ -497,6 +503,13 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`connector`,
           ],
           open: openPage("Tools"),
+        },
+        {
+          id: "workflows",
+          icon: "point.3.connected.trianglepath.dotted",
+          title: m(msg("Workflows")),
+          terms: [msg("Workflow definitions"), msg("Skipped runs kept")],
+          open: openPage("Workflows"),
         },
         {
           id: "home-widgets",
