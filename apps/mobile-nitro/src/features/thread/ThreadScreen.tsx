@@ -124,7 +124,12 @@ import {
   useEnvironmentScope,
 } from "../../state/server.ts";
 import { shellEnvironment } from "../../state/shell.ts";
-import { resumeThreadRun, stopThread, useThreadRunControls } from "../../state/threadRun.ts";
+import {
+  resumeThreadRun,
+  stopThread,
+  useQueuedRunEdit,
+  useThreadRunControls,
+} from "../../state/threadRun.ts";
 import { type PendingThreadMessage, threadPendingMessageAtom } from "../../state/threadOutbox.ts";
 import {
   composerSettingsAtom,
@@ -169,7 +174,13 @@ import { settingsTargetsAtom } from "../settings/EnvironmentPicker.tsx";
 import { ThreadTerminalScreen } from "../terminal/ThreadTerminalScreen.tsx";
 import { useThreadTerminalMenu } from "../terminal/useThreadTerminalMenu.ts";
 import { ChildThreadApprovals } from "./ChildThreadApprovals.tsx";
-import { Composer, insertComposerCitation, useComposerQuoteLocked } from "./Composer.tsx";
+import {
+  Composer,
+  insertComposerCitation,
+  useComposerDictating,
+  useComposerQuoteLocked,
+} from "./Composer.tsx";
+import { replyToResponse, rewindThreadMessage, threadRewindBusyAtom } from "./threadRewind.ts";
 import { useThreadContentInsets, useTimelineEmbedWidth } from "./embedWidth.ts";
 import { GitOverviewScreen } from "./git/GitOverviewScreen.tsx";
 import { useThreadGitMenu } from "./git/useThreadGitMenu.ts";
@@ -218,6 +229,7 @@ import {
   PendingGuestMessageRow,
   type TimelineActions,
   TimelineContext,
+  TimelineRewindContext,
   TimelineEntry,
   type TimelineRow,
 } from "./Timeline.tsx";
@@ -758,6 +770,25 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const pendingSideChats = sideChats.filter(resolveThreadRequest);
   const backgroundTasks = shell?.pendingBackgroundTasks ?? [];
   const hasComposer = !isProviderSubagent && !handoffClosesComposer;
+  const rewinding = useAtomValue(threadRewindBusyAtom(threadRef));
+  const dictating = useComposerDictating(threadRef);
+  const queuedEdit = useQueuedRunEdit(threadRef);
+  // The provider the conversation runs on now, as desktop picks it for rollback support.
+  const conversationProvider =
+    shell === null
+      ? undefined
+      : providers?.find(
+          (provider) =>
+            provider.instanceId ===
+            (shell.runtime?.providerInstanceId ?? shell.modelSelection.instanceId),
+        );
+  const rewindAvailable =
+    !dictating &&
+    !runControls.busy &&
+    runControls.queuedCount === 0 &&
+    queuedEdit === null &&
+    conversationProvider !== undefined &&
+    conversationProvider.supportsConversationRollback !== false;
   // Work waiting on the user always shows its own line; the toggle is for the rest.
   const canShowBackground =
     hasComposer && backgroundTasks.some((task) => task.needsUserAction !== true);
@@ -1451,7 +1482,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           activeWorkStartedAt={activeWorkStartedAt}
           hasSubagents={hasSubagents}
           cwd={cwd}
-          canQuoteBase={hasComposer && canOperate}
+          canQuoteBase={hasComposer && canOperate && !rewinding}
+          rewindAvailable={rewindAvailable}
           openAgents={openAgents}
           contentSidesLeft={contentSides.left}
           contentSidesRight={contentSides.right}
@@ -1527,6 +1559,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             threadRef={threadRef}
             bottomInset={bottomInset}
             workspaceMissing={missingWorkspace !== null}
+            rewinding={rewinding}
             run={composerRun}
             accessory={composerAccessory}
           />
@@ -1548,6 +1581,8 @@ interface ThreadTimelinePaneProps {
   readonly hasSubagents: boolean;
   readonly cwd: string | null;
   readonly canQuoteBase: boolean;
+  /** Rewind is possible now apart from quoting and the pending send, which the pane knows. */
+  readonly rewindAvailable: boolean;
   readonly openAgents: () => void;
   readonly contentSidesLeft: number;
   readonly contentSidesRight: number;
@@ -1572,6 +1607,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     hasSubagents,
     cwd,
     canQuoteBase,
+    rewindAvailable,
     openAgents,
     contentSidesLeft,
     contentSidesRight,
@@ -2151,6 +2187,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
 
   const quoteLocked = useComposerQuoteLocked(threadRef);
   const canQuote = canQuoteBase && !quoteLocked;
+  const canRewind = canQuote && rewindAvailable && pendingEntry === null;
 
   const actions = useMemo<TimelineActions>(
     () => ({
@@ -2159,6 +2196,8 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       canQuote,
       canQuoteBase,
       onQuote: (citation) => insertComposerCitation(threadRef, citation),
+      onReply: (message) => replyToResponse(threadRef, message),
+      onRewind: (message) => void rewindThreadMessage(threadRef, message),
       copyWorkRow: (request, onCopied) => {
         let coordinator = workRowCopyRef.current;
         if (coordinator === null) {
@@ -2237,25 +2276,29 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
 
   return (
     <TimelineContext.Provider value={actions}>
-      {timeline}
-      {loadError !== null && pendingEntry === null ? (
-        <ThreadPlaceholder
-          title={m(msg("Could not load conversation"))}
-          detail={loadError}
-          left={contentSidesLeft}
-          right={contentSidesRight}
-        />
-      ) : null}
-      {showEmptyPlaceholder ? (
-        <ThreadPlaceholder
-          title={m(msg("No conversation yet"))}
-          detail={m(
-            msg("Ask the agent to inspect the repo, run a command, or continue the active thread."),
-          )}
-          left={contentSidesLeft}
-          right={contentSidesRight}
-        />
-      ) : null}
+      <TimelineRewindContext.Provider value={canRewind}>
+        {timeline}
+        {loadError !== null && pendingEntry === null ? (
+          <ThreadPlaceholder
+            title={m(msg("Could not load conversation"))}
+            detail={loadError}
+            left={contentSidesLeft}
+            right={contentSidesRight}
+          />
+        ) : null}
+        {showEmptyPlaceholder ? (
+          <ThreadPlaceholder
+            title={m(msg("No conversation yet"))}
+            detail={m(
+              msg(
+                "Ask the agent to inspect the repo, run a command, or continue the active thread.",
+              ),
+            )}
+            left={contentSidesLeft}
+            right={contentSidesRight}
+          />
+        ) : null}
+      </TimelineRewindContext.Provider>
     </TimelineContext.Provider>
   );
 });
