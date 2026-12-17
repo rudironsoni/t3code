@@ -117,6 +117,14 @@ it("keeps the follow-up typed while a failed send was pending", () => {
   expect(readComposerDraft("pending").text).toBe("Check the build\n\nAlso check the logs");
 });
 
+it("puts a rewound message after the draft already typed", () => {
+  setComposerDraftText("rewound", "Draft in progress");
+
+  restoreComposerDraft("rewound", "Edit me", [], "after");
+
+  expect(readComposerDraft("rewound").text).toBe("Draft in progress\n\nEdit me");
+});
+
 it("returns an edit left open at quit to its thread's composer only when that is empty", async () => {
   await waitForComposerDraftsLoaded();
 
