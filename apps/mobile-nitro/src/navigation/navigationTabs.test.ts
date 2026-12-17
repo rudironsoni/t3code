@@ -32,7 +32,7 @@ describe("navigationTabs", () => {
     ]);
   });
 
-  it("toggles visibility without hiding Issues", () => {
+  it("hides and restores a tab without touching the others", () => {
     const hidden = toggleNavigationTabVisibility([], "usage");
     expect(resolveHiddenNavigationTabs(hidden)).toEqual(["usage"]);
     expect(enabledNavigationTabs(NAVIGATION_TAB_ORDER, hidden)).toEqual([
