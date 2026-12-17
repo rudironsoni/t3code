@@ -4,25 +4,17 @@ import {
   AuthOrchestrationOperateScope,
   CommandId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
-  deriveAvailableRevertTurnCounts,
-  deriveRevertTurnCountByUserMessageId,
-  deriveThreadCheckpointSummaries,
+  deriveThreadRewindTargets,
   findRevertCheckpoint,
-  hasThreadStartCheckpoint,
+  rewindStillCurrent,
   waitForRevertedMessage,
 } from "@t3tools/client-runtime/state/thread-checkpoints";
-import { deriveThreadRuntime } from "@t3tools/client-runtime/state/thread-execution";
-import { threadRuntimeIsActive, type ThreadStructure } from "@t3tools/client-runtime/state/models";
-import {
-  repositoryCheckpointScopeIds,
-  rewindFileRestore,
-} from "@t3tools/client-runtime/state/thread-repositories";
+import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
+import { rewindFileRestore } from "@t3tools/client-runtime/state/thread-repositories";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   remapComposerContextAttachments,
@@ -33,20 +25,16 @@ import { Atom } from "effect/reactivity";
 import { getMessages, msg, useGT } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
-import { downloadAttachmentForPreview } from "../../lib/attachmentDownload";
+import { importAttachment } from "../../lib/composerContextClipboard";
 import {
-  createComposerFileAttachment,
-  ownedComposerImageAttachment,
-  persistComposerAttachmentFile,
   removePersistedComposerAttachmentFile,
   type DraftComposerAttachment,
 } from "../../lib/composerImages";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { uuidv4 } from "../../lib/uuid";
 import type { ThreadFeedMessage } from "@t3tools/client-runtime/work-log/thread-feed";
-import { refreshAssetUrl } from "../../state/assets";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { hasPendingComposerDraftOperations } from "../../state/composerDraftOperations";
+import { hasComposerDraftOperations } from "../../state/composerDraftOperations";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { readEnvironmentScope } from "../../state/session";
 import {
@@ -69,54 +57,9 @@ function rewindTargets(
   projection: ThreadStructure,
   history: ThreadFeedHistoryControls | undefined,
 ) {
-  type Entry = Parameters<
-    typeof deriveRevertTurnCountByUserMessageId
-  >[0]["timelineEntries"][number];
-  const entries = projection.visibleTurnItems.flatMap<Entry>((row) => {
-    const item = row.item;
-    switch (item.type) {
-      case "user_message":
-      case "assistant_message":
-        return [
-          {
-            kind: "message",
-            projectedItem: row,
-            message: {
-              id: item.messageId,
-              role: item.type === "user_message" ? "user" : "assistant",
-              runId: item.runId,
-              inputIntent: item.type === "user_message" ? item.inputIntent : undefined,
-            },
-          },
-        ];
-      case "notification":
-        return [
-          {
-            kind: "work",
-            entry: { itemType: "notification", projectedItem: row, runId: item.runId },
-          },
-        ];
-      default:
-        return [];
-    }
-  });
-  const availableRevertTurnCounts = deriveAvailableRevertTurnCounts(projection);
-  const repositoryScopes = repositoryCheckpointScopeIds(projection.checkpointScopes);
-  const checkpoints = deriveThreadCheckpointSummaries({
-    checkpoints: projection.checkpoints.filter(
-      (checkpoint) => !repositoryScopes.has(checkpoint.scopeId),
-    ),
-    messages: projection.messages,
-  });
-  return deriveRevertTurnCountByUserMessageId({
-    timelineEntries: entries,
-    checkpoints,
-    availableRevertTurnCounts,
-    historyGaps: history?.gaps,
-    threadStartCheckpointAvailable: hasThreadStartCheckpoint(
-      projection,
-      history?.hasMoreHistory ?? false,
-    ),
+  return deriveThreadRewindTargets(projection, {
+    hasMoreHistory: history?.hasMoreHistory ?? false,
+    gaps: history?.gaps,
   });
 }
 
@@ -147,7 +90,7 @@ async function restoreRewoundMessage({
   try {
     const m = await getMessages();
     await waitForComposerDraftsLoaded();
-    if (hasPendingComposerDraftOperations(draftKey)) {
+    if (hasComposerDraftOperations(draftKey)) {
       throw new Error(m(msg`Wait for attachments to finish preparing before rewinding.`));
     }
     if (
@@ -162,43 +105,20 @@ async function restoreRewoundMessage({
       if (attachment.type !== "image" && attachment.type !== "file") {
         throw new Error(m(msg`This message has an attachment that cannot be restored.`));
       }
-      const url = await refreshAssetUrl(
-        environmentId,
+      const restored = await importAttachment(
         {
-          _tag: "attachment",
           attachmentId: attachment.id,
-          fileName: attachment.name,
+          name: attachment.name,
           mimeType: attachment.mimeType,
+          kind: attachment.type,
         },
+        environmentId,
         scope,
-      );
-      const preview =
-        url && (await downloadAttachmentForPreview({ url, attachment, signal: scope }));
-      if (!preview)
+      ).catch((cause: unknown) => {
+        if (scope.aborted) throw cause;
         throw new Error(m(msg`Could not restore attachment: ${{ name: attachment.name }}`));
-      try {
-        attachments.push(
-          attachment.type === "image"
-            ? await ownedComposerImageAttachment({
-                fileUri: await persistComposerAttachmentFile(
-                  preview.uri,
-                  attachment.name,
-                  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-                ),
-                name: attachment.name,
-                mimeType: attachment.mimeType,
-              })
-            : await createComposerFileAttachment({
-                uri: preview.uri,
-                name: attachment.name,
-                mimeType: attachment.mimeType,
-                sizeBytes: attachment.sizeBytes,
-                maxBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-              }),
-        );
-      } finally {
-        preview.dispose();
-      }
+      });
+      attachments.push(restored);
     }
     if (!isCurrent()) {
       throw new Error(m(msg`The thread has changed. Select a message to rewind again.`));
@@ -279,15 +199,16 @@ export function useThreadRewind(input: {
     const state = environmentThreadDetails.stateAtom(threadRef);
     const readProjection = () => Option.getOrNull(appAtomRegistry.get(state).data);
     const isCurrent = () => {
-      const current = readProjection();
       return (
         !scope.aborted &&
-        current !== null &&
-        !threadRuntimeIsActive(deriveThreadRuntime(current)) &&
-        current.thread.activeProviderThreadId === projection.thread.activeProviderThreadId &&
-        current.runs.at(-1)?.id === projection.runs.at(-1)?.id &&
-        rewindTargets(current, input.history).get(message.id) === turnCount &&
-        findRevertCheckpoint(current, turnCount)?.id === checkpoint.id &&
+        rewindStillCurrent({
+          confirmed: projection,
+          current: readProjection(),
+          currentTargets: (current) => rewindTargets(current, input.history),
+          messageId: message.id,
+          turnCount,
+          checkpointId: checkpoint.id,
+        }) &&
         readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
       );
     };
