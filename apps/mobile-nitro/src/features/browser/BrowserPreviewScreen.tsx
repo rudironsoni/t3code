@@ -1,5 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { PreviewStreamControl } from "@t3tools/client-runtime/preview/server-browser-stream";
+import {
+  ComposerContextId,
+  type ComposerContextRecord,
+  type ElementContextDetails,
+  type EnvironmentId,
+  type ThreadId,
+} from "@t3tools/contracts";
+import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import { normalizePreviewUrl, previewPdfAssetUrl } from "@t3tools/shared/preview";
 import { msg } from "gt-i18n";
 import { useEffect, useRef, useState } from "react";
@@ -7,13 +15,17 @@ import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navi
 import { View } from "nitro-ui-renderer";
 
 import { m as resolveNow, useMessages } from "../../i18n/messages.ts";
+import { randomUUID } from "../../platform/native.ts";
 import type { DetailRoutes } from "../../routes.ts";
+import { addBrowserScreenshot } from "../../state/composerAttachments.ts";
+import { addComposerDraftRecord, readComposerDraft } from "../../state/composerDrafts.ts";
 import { useThreadServerBrowserTabs } from "../../state/preview.ts";
 import { environmentSession } from "../../state/server.ts";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { alert } from "../../ui/uikit.ts";
+import { queueComposerDraft } from "../thread/Composer.tsx";
 import { BrowserChrome, browserInk, RoundButton } from "./BrowserChrome.tsx";
 import { BrowserTabMenu } from "./BrowserTabMenu.tsx";
 import { browserTabTitle, browserTabUrl, latestBrowserTab } from "./browserTabs.ts";
@@ -55,7 +67,7 @@ export function BrowserPreviewScreen(props?: {
   const [selectedTabId, setSelectedTabId] = useState(initialTabId ?? null);
   const [pictureInPicture, setPictureInPicture] = useState(NO_PICTURE_IN_PICTURE);
   const [streaming, setStreaming] = useState(false);
-  const [canControl, setCanControl] = useState(false);
+  const [control, setControl] = useState<PreviewStreamControl | null>(null);
   const streamRef = useRef<PreviewStreamRef>(null);
   const { tabs, loaded } = useThreadServerBrowserTabs({ environmentId, threadId, enabled: true });
   const tab = tabs.find((entry) => entry.tabId === selectedTabId) ?? latestBrowserTab(tabs);
@@ -83,7 +95,38 @@ export function BrowserPreviewScreen(props?: {
     if (inspector === undefined) navigation.setParams({ tabId: next });
   };
   const live = (focused && foreground) || pictureInPicture.active;
-  const ready = streaming && canControl;
+  const ready = streaming && control?.controller === "you";
+  const canCapture = ready && pdfUri === null && !pictureInPicture.active && !control?.dialog;
+  const threadRef = { environmentId, threadId };
+  const draftKey = `${environmentId}:${threadId}`;
+  const attachElement = (element: ElementContextDetails) => {
+    const record: ComposerContextRecord = {
+      ...element,
+      version: 1,
+      kind: "element",
+      contextId: ComposerContextId.make(randomUUID()),
+      label: element.tagName.slice(0, 200),
+    };
+    if (!addComposerDraftRecord(draftKey, record)) {
+      alert(
+        m(msg("Too many context items")),
+        m(msg("Remove some context from the draft and try again.")),
+      );
+      return;
+    }
+    const draft = readComposerDraft(draftKey).text;
+    const separator = draft === "" || /\s$/.test(draft) ? "" : " ";
+    queueComposerDraft(
+      threadRef,
+      `${draft}${separator}${formatComposerContextReference(record)} `,
+      "append",
+    );
+    onClose();
+  };
+  const attachScreenshot = (dataUrl: string | null) =>
+    void addBrowserScreenshot({ key: draftKey, environmentId, dataUrl }).then((added) => {
+      if (added) onClose();
+    });
   const command: PreviewStreamRef["command"] = (input) => streamRef.current?.command(input);
   const showPictureInPicture =
     pictureInPicture.supported && (pictureInPicture.active || pdfUri === null);
@@ -151,6 +194,14 @@ export function BrowserPreviewScreen(props?: {
                 onOpenOnDevice={(url) =>
                   openLocalPreview(navigation, { environmentId, threadId }, url)
                 }
+                {...(canCapture
+                  ? {
+                      ...(control?.supportsInspection
+                        ? { onInspect: () => streamRef.current?.inspect() }
+                        : {}),
+                      onCapture: () => streamRef.current?.capture(),
+                    }
+                  : {})}
                 {...(ready
                   ? {
                       onPaste: () => streamRef.current?.paste(),
@@ -176,7 +227,9 @@ export function BrowserPreviewScreen(props?: {
             background={theme.sheet}
             onPictureInPicture={onPictureInPicture}
             onStreamingChange={setStreaming}
-            onControl={(control) => setCanControl(control?.controller === "you")}
+            onControl={setControl}
+            onAttachElement={attachElement}
+            onCapture={attachScreenshot}
           />
         ) : (
           <View layout={{ flex: 1 }} />
