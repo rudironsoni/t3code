@@ -198,6 +198,12 @@ export type DetailRoutes = AddProjectRoutes & {
     /** A 1-based line the source opens at, selected, as a markdown file link names it. */
     readonly line?: number;
   };
+  /** apps/mobile's FileEditor: a workspace file, relative to `cwd`, open for editing. */
+  ThreadFileEditor: {
+    readonly environmentId: EnvironmentId;
+    readonly cwd: string;
+    readonly path: string;
+  };
   /** A file attached to one of the thread's messages. */
   ThreadAttachment: {
     readonly environmentId: EnvironmentId;

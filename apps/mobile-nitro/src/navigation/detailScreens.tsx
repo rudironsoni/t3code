@@ -8,6 +8,7 @@ import { ThreadGroupEditSheet } from "../features/home/ThreadGroupEditSheet.tsx"
 import { ThreadArrangementSheet } from "../features/home/ThreadArrangementSheet.tsx";
 import { ThreadAttachmentScreen } from "../features/files/AttachmentScreen.tsx";
 import { ImagePreviewScreen } from "../features/files/FilePreviews.tsx";
+import { ThreadFileEditorScreen } from "../features/files/FileEditorScreen.tsx";
 import { ThreadFileScreen } from "../features/files/FileScreen.tsx";
 import { ThreadFilesScreen } from "../features/files/FilesScreen.tsx";
 import { VideoPreviewScreen } from "../features/files/VideoFilePreview.tsx";
@@ -229,6 +230,11 @@ export function detailScreens(m: MessageResolver) {
         options={({ route }) => ({
           title: route.params.path.split("/").at(-1) ?? m(msg({ context: "noun" })`File`),
         })}
+      />
+      <DetailStack.Screen
+        name="ThreadFileEditor"
+        component={ThreadFileEditorScreen}
+        options={{ title: m(msg("Edit file")) }}
       />
       <DetailStack.Screen
         name="ThreadAttachment"
