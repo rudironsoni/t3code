@@ -51,6 +51,7 @@ import {
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
   type WorkRowCopyCoordinator,
+  threadFeedEntryMatchesSource,
   threadFeedRunIsUnsettled,
 } from "@t3tools/client-runtime/work-log/thread-feed";
 import {
@@ -77,6 +78,7 @@ import {
   type ListItem,
   type ListRenderers,
   Text,
+  type TextInputRef,
   View,
 } from "nitro-ui-renderer";
 
@@ -129,6 +131,7 @@ import { type Theme, useTheme } from "../../ui/theme.ts";
 import {
   confirm,
   copyText,
+  dismissKeyboard,
   isListScrolling,
   showAlert,
   waitForScrollIdle,
@@ -183,6 +186,8 @@ import {
   INITIAL_RUN_FOLD_EXPANSION_STATE,
   isRunFoldLoadFailed,
 } from "./runFoldExpansion.ts";
+import { resolveThreadFindTarget } from "./threadFind.logic.ts";
+import { ThreadFindBar, useThreadFind } from "./ThreadFindBar.tsx";
 import { threadStreamHaptics } from "./threadStreamHaptics.ts";
 import {
   automationRowId,
@@ -265,6 +270,7 @@ const sameEntryRow = (
   left.data.worktreeSetupFold?.snapshot === right.data.worktreeSetupFold?.snapshot &&
   left.data.worktreeSetupFold?.turnStarted === right.data.worktreeSetupFold?.turnStarted &&
   left.data.dimmed === right.data.dimmed &&
+  left.data.findMatch === right.data.findMatch &&
   sameIds(left.data.expandedRowIds, right.data.expandedRowIds);
 
 const sameHistoryRow = (
@@ -504,6 +510,22 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     );
   };
 
+  const canFindInThread =
+    useAtomValue(
+      serverEnvironment.configValueAtom(environmentId),
+      (config) => config?.threadFind === true,
+    ) && inspectorPreview === undefined;
+  const [findOpen, setFindOpen] = useState(false);
+  const findVisible = canFindInThread && findOpen;
+  const find = useThreadFind(findVisible ? threadRef : null);
+  const [findField, setFindField] = useState<TextInputRef | null>(null);
+  const [findBarHeight, setFindBarHeight] = useState(0);
+  // The one way to close find. Whatever hides the chat calls it, as find shows only over the chat.
+  const closeFind = () => {
+    if (!findOpen) return;
+    dismissKeyboard();
+    setFindOpen(false);
+  };
   const projectId = shell?.projectId ?? thread?.projection.thread.projectId ?? null;
   const project = useAtomValue(projectAtomOrNone(environmentId, projectId));
   const projectGroupingMode = useAtomValue(preferencesAtom, (p) => p.projectGroupingMode);
@@ -1122,6 +1144,9 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           },
         ]
       : []),
+    ...(canFindInThread
+      ? [{ id: "find", title: m(msg("Find in thread")), systemImage: "magnifyingglass" }]
+      : []),
     ...(cwd === null || inspectorPreview !== undefined
       ? []
       : [
@@ -1365,6 +1390,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                       openDevicePreview();
                     } else if (id === "browser") {
                       openBrowserPreview();
+                    } else if (id === "find") {
+                      setFindOpen(true);
                     } else if (id === "git") {
                       if (canUseInspector) toggleInspectorMode("git");
                       else navigation.push("GitOverview", { environmentId, threadId });
@@ -1396,6 +1423,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           openAgents={openAgents}
           contentSidesLeft={contentSides.left}
           contentSidesRight={contentSides.right}
+          findResult={find.result}
+          findBarHeight={findVisible ? findBarHeight : 0}
         />
         {inspectorPreview === undefined && serverBrowserEnabled ? (
           <ThreadBrowserFloat
@@ -1403,6 +1432,18 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             threadId={threadId}
             enabled={serverBrowserEnabled}
             onOpen={openBrowserPreview}
+          />
+        ) : null}
+        {/* After the other overlays, so they never take the bar's taps. */}
+        {findVisible ? (
+          <ThreadFindBar
+            find={find}
+            left={contentSides.left}
+            right={contentSides.right}
+            field={findField}
+            fieldRef={setFindField}
+            onHeightChange={setFindBarHeight}
+            onClose={closeFind}
           />
         ) : null}
         {isProviderSubagent && shell ? (
@@ -1491,6 +1532,9 @@ interface ThreadTimelinePaneProps {
   readonly openAgents: () => void;
   readonly contentSidesLeft: number;
   readonly contentSidesRight: number;
+  readonly findResult: ReturnType<typeof useThreadFind>["result"];
+  /** The open find bar's height, or 0, which pads the list so a match lands below the bar. */
+  readonly findBarHeight: number;
 }
 
 /**
@@ -1515,6 +1559,8 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     openAgents,
     contentSidesLeft,
     contentSidesRight,
+    findResult,
+    findBarHeight,
   } = props;
   const projection =
     useAtomValue(environmentThreadDetails.quietThreadAtom(threadRef))?.projection ?? null;
@@ -1581,6 +1627,22 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   const [openAnchorKey, setOpenAnchorKey] = useState<string | null | undefined>(() =>
     openAtLastUserMessage ? undefined : null,
   );
+  const findMatch = findResult?.match ?? null;
+  const findEntryId = findMatch?.entryId ?? null;
+  const [findAnchor, setFindAnchor] = useState<{
+    readonly type: EntryCellType;
+    readonly key: string;
+    readonly alignment: number;
+  } | null>(null);
+  // An explicit jump owns the position. The anchor outlives its match: without one, a list the user
+  // has not scrolled returns to its end, so typing on or closing find would lose the place.
+  if (findAnchor !== null && typeof openAnchorKey === "string") setOpenAnchorKey(null);
+  // The match, not its result: a reconnect refetches the result and must not scroll back to it.
+  const landedFindMatch = useRef<typeof findMatch>(null);
+  // Like apps/mobile, a message find revealed stays revealed until the next match.
+  const [findRevealedId, setFindRevealedId] = useState<string | null>(null);
+  if (findEntryId !== null && findEntryId !== findRevealedId) setFindRevealedId(findEntryId);
+  const lastUserMessageKey = useRef<string | undefined>(undefined);
   const [rows] = useState(
     () =>
       new ListDataSource<Rows>({
@@ -1684,6 +1746,10 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       resolve: m,
       locale,
     });
+    const findMessage =
+      findRevealedId === null
+        ? undefined
+        : feed.find((entry) => entry.type === "message" && entry.id === findRevealedId);
     const presented = deriveThreadFeedPresentation(
       feed,
       latestRun,
@@ -1694,7 +1760,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       feedCache,
       {
         toolCallVisibility,
-        revealedMessageId: null,
+        revealedMessageId: findMessage?.type === "message" ? findMessage.message.id : null,
         windowsHost,
         hasSubagents,
         environmentId,
@@ -1704,6 +1770,43 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       locale,
     );
     foldExpansion.syncPresentedFolds(presented);
+    // Until the match lands; after that a fold the user closes stays closed.
+    if (findEntryId !== null && landedFindMatch.current !== findMatch) {
+      const findTarget = resolveThreadFindTarget(
+        feed,
+        presented,
+        findEntryId,
+        latestRun,
+        foldExpansion.getState().expandedRuns,
+      );
+      if (findTarget.kind === "fold") {
+        foldExpansion.toggle(findTarget.runId, findTarget.deferredWorkItemIds);
+      } else if (
+        findTarget.kind === "history" &&
+        (hasMoreHistory || items.some((row) => row.item.deferredWork?.deferredTurn === true)) &&
+        !historyLoading &&
+        historyError === null
+      ) {
+        // Each load reruns this until the match is in the feed or nothing is left to load.
+        // The feed draws no gaps, so history loads contiguously down to the match.
+        void runAtomCommand(appAtomRegistry, threadEnvironment.loadEarlierHistory, {
+          environmentId,
+          input: { threadId, throughEntryId: findEntryId },
+        });
+      } else if (findTarget.kind === "row") {
+        landedFindMatch.current = findMatch;
+        const type = entryCellType(findTarget.entry);
+        const key = findTarget.entry.id;
+        // The list ignores a repeated anchor, the opening one's 0 included, so each step nudges the
+        // alignment to land again.
+        // oxlint-disable-next-line react/set-state-in-effect -- The feed is built here for the native List; its rows decide the opening and find anchors.
+        setFindAnchor((previous) => ({
+          type,
+          key,
+          alignment: previous?.alignment === 0.0001 ? 0 : 0.0001,
+        }));
+      }
+    }
     const unsettledRunId = threadFeedRunIsUnsettled(latestRun) ? latestRun.runId : null;
     const failedRunIds = failedFeedRunIds(feed, latestRun, feedCache);
     const lastAnswerByRun = new Map<RunId, string>();
@@ -1756,6 +1859,9 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
           compactionActive,
           foldLoadFailed: isRunFoldLoadFailed(entry, failedAnchorsByRun),
           dimmed: syncingMessages,
+          ...(findEntryId !== null && threadFeedEntryMatchesSource(entry, findEntryId)
+            ? { findMatch: true }
+            : {}),
           ...(entry.id === setupFoldRowId ? { worktreeSetupFold: worktreeSetupProps } : {}),
         },
       };
@@ -1820,18 +1926,19 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     // Setup and pending rows can arrive before the feed; only its own rows decide the anchor.
     if (openAnchorKey === undefined && presented.length > 0) {
       const anchor = openAtLastUserMessage ? lastUserMessage : undefined;
-      // oxlint-disable-next-line react/set-state-in-effect -- The feed is built here for the native List; its first rows decide the opening anchor once.
       setOpenAnchorKey(anchor?.key ?? null);
       // The anchor reaches the list before its first rows, so it never paints the end first.
       if (anchor) return;
     } else if (
-      typeof openAnchorKey === "string" &&
       lastUserMessage !== undefined &&
-      lastUserMessage.key !== openAnchorKey
+      lastUserMessageKey.current !== undefined &&
+      lastUserMessage.key !== lastUserMessageKey.current
     ) {
-      // A message sent after opening takes the anchor, so its turn comes into view.
-      setOpenAnchorKey(lastUserMessage.key);
+      // A message sent after opening, or after a find jump, takes the anchor so its turn shows.
+      if (findAnchor !== null) setFindAnchor(null);
+      if (openAtLastUserMessage) setOpenAnchorKey(lastUserMessage.key);
     }
+    lastUserMessageKey.current = lastUserMessage?.key;
     // Retaining row versions alone still queues a UIKit snapshot.
     let cancelled = false;
     let prewarmTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1946,6 +2053,10 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     expandedRuns,
     failedAnchorsByRun,
     feedCache,
+    findAnchor,
+    findEntryId,
+    findMatch,
+    findRevealedId,
     foldExpansion,
     guestShare?.guestName,
     hasMoreHistory,
@@ -2040,18 +2151,22 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         dataSource={rows}
         renderers={renderers}
         estimatedItemSize={140}
-        {...(openAnchorKey ? { anchorItem: { type: "user-message", key: openAnchorKey } } : {})}
+        {...(findAnchor
+          ? { anchorItem: findAnchor }
+          : openAnchorKey
+            ? { anchorItem: { type: "user-message", key: openAnchorKey } }
+            : {})}
         // UIKit insets top/bottom safe area; KeyboardInset covers the composer up to its top edge.
         contentPadding={{
           left: contentSidesLeft,
           right: contentSidesRight,
-          top: 8,
+          top: 8 + findBarHeight,
           bottom: 12,
         }}
         layout={{ flex: 1 }}
       />
     ),
-    [rows, openAnchorKey, contentSidesLeft, contentSidesRight],
+    [rows, findAnchor, openAnchorKey, findBarHeight, contentSidesLeft, contentSidesRight],
   );
 
   const showEmptyPlaceholder =
