@@ -12,16 +12,15 @@ import {
 } from "./navigationTabs.ts";
 
 describe("navigationTabs", () => {
-  it("defaults to Chats, PRs, Usage in the bar and Issues in Settings overflow", () => {
+  it("defaults to Chats, PRs, Issues and Usage in the bar", () => {
     expect(resolveNavigationTabOrder(undefined)).toEqual(NAVIGATION_TAB_ORDER);
     expect(visibleNavigationTabs(undefined, undefined, DEFAULT_NAVIGATION_TAB_CAPACITY)).toEqual([
       "threads",
       "pullRequests",
+      "issues",
       "usage",
     ]);
-    expect(overflowNavigationTabs(undefined, undefined, DEFAULT_NAVIGATION_TAB_CAPACITY)).toEqual([
-      "issues",
-    ]);
+    expect(overflowNavigationTabs()).toEqual([]);
   });
 
   it("completes partial or unknown saved orders without duplicates", () => {
@@ -33,7 +32,7 @@ describe("navigationTabs", () => {
     ]);
   });
 
-  it("toggles visibility and promotes overflow tabs into the bar", () => {
+  it("toggles visibility without hiding Issues", () => {
     const hidden = toggleNavigationTabVisibility([], "usage");
     expect(resolveHiddenNavigationTabs(hidden)).toEqual(["usage"]);
     expect(enabledNavigationTabs(NAVIGATION_TAB_ORDER, hidden)).toEqual([
