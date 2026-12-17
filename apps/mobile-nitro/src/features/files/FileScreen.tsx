@@ -2,6 +2,10 @@ import type { VideoPlayerView as NativeVideoPlayerView } from "app-t3uikit";
 import { projectEntryPath, projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import { workspaceAssetResource } from "@t3tools/client-runtime/workspace-asset-resource";
 import { useAtomValue } from "@effect/atom-react";
+import {
+  canEditWorkspaceFile,
+  canEditWorkspacePath,
+} from "@t3tools/client-runtime/mobile-file-editor";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { ProjectReadFileError } from "@t3tools/contracts/project";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@t3tools/shared/delimitedPreview";
@@ -388,6 +392,9 @@ function TextFile(props: FileProps & { readonly kind: TextView; readonly line?: 
     previewsHtml ? IDLE_FILE_ATOM : fileAtom,
   );
   const file = AsyncResult.getOrElse(fileResult, () => null);
+  const canWriteFile = useAtomValue(
+    projectEnvironment.writeFile.permissionAtom(threadRef.environmentId),
+  );
   const delimiter = filePreviewDelimiter({ name: path });
   const table =
     file && delimiter
@@ -500,6 +507,21 @@ function TextFile(props: FileProps & { readonly kind: TextView; readonly line?: 
       : null;
 
   const menu: MenuItem[] = [
+    ...(canWriteFile && canEditWorkspacePath(path) && canEditWorkspaceFile(file)
+      ? [
+          {
+            id: "edit",
+            title: m(msg("Edit file")),
+            icon: "pencil",
+            onPress: () =>
+              navigation.push("ThreadFileEditor", {
+                environmentId: threadRef.environmentId,
+                cwd,
+                path,
+              }),
+          },
+        ]
+      : []),
     ...(hasRenderedView
       ? [
           {
