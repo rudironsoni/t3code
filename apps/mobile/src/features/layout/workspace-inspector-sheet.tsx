@@ -88,7 +88,7 @@ function InspectorTabs(props: {
             <SafeAreaInsetsContext
               value={footer ? { ...insets, bottom: footerUnder ? footer.height : 0 } : insets}
             >
-              <FloatingFooterContext value={footerUnder}>
+              <FloatingFooterContext value={footerUnder ? footer.height : 0}>
                 <PaneContext value="inspector">
                   <InspectorTabPanes content={props.content} onClose={() => close()} />
                 </PaneContext>

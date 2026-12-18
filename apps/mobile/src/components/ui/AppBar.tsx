@@ -128,7 +128,7 @@ export function AppBar(props: AppBarProps) {
     search?.onChangeText(text);
   };
   // A floating footer (the thread dock) owns the bottom edge, so search stays a button in the bar.
-  const overFloatingFooter = use(FloatingFooterContext);
+  const overFloatingFooter = use(FloatingFooterContext) > 0;
   const compactSearch =
     search !== undefined &&
     !overFloatingFooter &&
