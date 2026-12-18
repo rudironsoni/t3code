@@ -11,7 +11,13 @@ final class T3SurfaceTabBarView: ExpoView, UITabBarDelegate {
 
   /// `[{ id, symbol?, asset?, label, badge?, disabled? }]`
   var items: [[String: Any]] = [] { didSet { updateItems() } }
-  var selectedTab = "" { didSet { updateSelection() } }
+  var selectedTab = "" {
+    didSet {
+      reconcileToken += 1
+      updateSelection()
+    }
+  }
+  private var reconcileToken = 0
   /// Tabs that open somewhere else, so the bar never stays on them.
   var momentaryTabs: Set<String> = []
   var selectedColor: UIColor = .systemBlue { didSet { tabBar.tintColor = selectedColor } }
@@ -101,10 +107,14 @@ final class T3SurfaceTabBarView: ExpoView, UITabBarDelegate {
   }
 
   // A tap only asks JS to switch. A bar whose `selectedTab` never follows (one left mounted under
-  // another tab) would keep showing the tap, so it falls back to the prop once JS had time to answer.
+  // another tab, so hidden meanwhile) would keep showing the tap, so it falls back to the prop.
+  // A new prop or a newer tap cancels the fallback, so a bar that does follow never flips back.
   private func reconcileSoon() {
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-      self?.updateSelection()
+    reconcileToken += 1
+    let token = reconcileToken
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+      guard let self, self.reconcileToken == token else { return }
+      self.updateSelection()
     }
   }
 }
