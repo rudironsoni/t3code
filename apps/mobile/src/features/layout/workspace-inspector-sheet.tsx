@@ -1,10 +1,10 @@
-import { createContext, useRef, useState } from "react";
+import { createContext, useEffect, useEffectEvent, useRef, useState } from "react";
+import { BackHandler, Platform, StyleSheet, View } from "react-native";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PaneContext } from "../../components/ui/Pane";
 import { PaneSheet } from "../../components/ui/PaneSheet";
 import { RoutedFormSheetContext } from "../../components/ui/RoutedFormSheetContext";
-import { formSheetDetents } from "../../native/sheet-surface";
 import { InspectorPanes } from "./inspector-host";
 import type { InspectorContent } from "./inspector-panes";
 
@@ -14,8 +14,88 @@ import type { InspectorContent } from "./inspector-panes";
  */
 export const InspectorSheetContext = createContext<((then?: () => void) => void) | null>(null);
 
-/** The inspector where the window has no column for it. Its panes draw their own bars. */
+/**
+ * The inspector where the window has no column for it. Its panes draw their own bars. With a
+ * footer (a phone thread's dock) they are tabs filling the screen in place; otherwise a sheet.
+ */
 export function WorkspaceInspectorSheet(props: {
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly content: InspectorContent | undefined;
+  /** The route the content belongs to: the tabs keep their panes until it changes. */
+  readonly routeKey: string | undefined;
+}) {
+  if (props.content?.footer) {
+    return (
+      <InspectorTabs
+        open={props.open}
+        onClose={props.onClose}
+        content={props.content}
+        routeKey={props.routeKey}
+      />
+    );
+  }
+  return <InspectorFormSheet open={props.open} onClose={props.onClose} content={props.content} />;
+}
+
+/**
+ * The panes as tabs over the whole window, with the footer floating at the bottom. Closing hides
+ * them rather than unmounting, so returning to a tab finds it as it was.
+ */
+function InspectorTabs(props: {
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly content: InspectorContent;
+  readonly routeKey: string | undefined;
+}) {
+  const insets = useSafeAreaInsets();
+  const [mountedRoute, setMountedRoute] = useState<string | undefined | null>(
+    props.open ? props.routeKey : null,
+  );
+  if (props.open && mountedRoute !== props.routeKey) setMountedRoute(props.routeKey);
+  const closeOnBack = useEffectEvent(() => props.onClose());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Android's back button returns to the conversation while a tab is open
+  useEffect(() => {
+    if (!props.open) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      closeOnBack();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [props.open]);
+  if (mountedRoute === null || mountedRoute !== props.routeKey) return null;
+  // Nothing slides away, so a route opened from a tab can follow at once.
+  const close = (then?: () => void) => {
+    props.onClose();
+    then?.();
+  };
+  const footer = props.content.footer;
+  return (
+    <View
+      className="bg-screen"
+      accessibilityElementsHidden={!props.open}
+      accessibilityViewIsModal={props.open}
+      importantForAccessibility={props.open ? "auto" : "no-hide-descendants"}
+      style={[StyleSheet.absoluteFill, { zIndex: 10, display: props.open ? "flex" : "none" }]}
+    >
+      <InspectorSheetContext value={close}>
+        <RoutedFormSheetContext value={false}>
+          {/* The panes end above the footer, so their native toolbars sit clear of it too. */}
+          <View style={{ flex: 1, marginBottom: footer?.height ?? 0 }}>
+            <SafeAreaInsetsContext value={footer ? { ...insets, bottom: 0 } : insets}>
+              <PaneContext value="inspector">
+                <InspectorPanes content={props.content} onClose={() => close()} />
+              </PaneContext>
+            </SafeAreaInsetsContext>
+          </View>
+          {footer?.render(close)}
+        </RoutedFormSheetContext>
+      </InspectorSheetContext>
+    </View>
+  );
+}
+
+function InspectorFormSheet(props: {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly content: InspectorContent | undefined;
@@ -51,7 +131,8 @@ export function WorkspaceInspectorSheet(props: {
     <PaneSheet
       key={presented.session}
       isOpen={props.open}
-      detents={formSheetDetents(0.6, 0.95)}
+      // Opens tall: its panes are working surfaces, and the grabber and close still return.
+      detents={[Platform.OS === "ios" ? 1 : 0.95]}
       // The inspector's bar holds its actions, so the Duo needs no rail inside this sheet.
       prefersHorizontalBars
       onDismiss={closed}

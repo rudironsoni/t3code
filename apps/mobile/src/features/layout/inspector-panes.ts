@@ -13,6 +13,11 @@ export interface InspectorContent {
   readonly active: string;
   /** A failed pane renders again when one of these changes. */
   readonly resetKeys?: ReadonlyArray<unknown>;
+  /** Floats at the bottom where the panes fill the screen; they end `height` above the bottom. */
+  readonly footer?: {
+    readonly height: number;
+    readonly render: (close: (then?: () => void) => void) => ReactNode;
+  };
 }
 
 const PREWARM_DELAY_MS = 350;

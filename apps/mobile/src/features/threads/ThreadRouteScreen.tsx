@@ -107,7 +107,11 @@ import { ThreadScreenBinding, ThreadScreenFallback, ThreadScreenHost } from "./T
 import { draftRouteIdentity } from "./thread-route-state";
 import { NewTaskDraftRouteScreen, type NewTaskDraftRouteParams } from "./NewTaskDraftRouteScreen";
 import { GitOverviewSheet } from "./git/GitOverviewSheet";
-import { ThreadAgentsSheet, useThreadHasSubagents } from "./ThreadAgentsSheet";
+import {
+  ThreadAgentsSheet,
+  useThreadHasSubagents,
+  useThreadTurnSubagents,
+} from "./ThreadAgentsSheet";
 import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useSelectedThreadGitActions } from "../../state/use-selected-thread-git-actions";
@@ -158,6 +162,16 @@ import {
 } from "../layout/workspace/useAndroidWorkspaceNavigation";
 import { ThreadInspectorHeader, type ThreadInspectorPresentation } from "./thread-inspector-header";
 import { InspectorContentScope, ThreadInspectorPreview } from "./thread-inspector-preview";
+import {
+  THREAD_SURFACE_DOCK_FOOTER_HEIGHT,
+  ThreadSurfaceDock,
+  dockTabForInspectorMode,
+  tabViewDockEntries,
+  type ThreadSurfaceDockEntries,
+} from "./ThreadSurfaceDock";
+import { useThreadDevicePreviewCount } from "../../state/device";
+import { useThreadServerBrowserTabCount } from "../../state/preview";
+import { useComposerBottomInset } from "../../components/ComposerSurface";
 import { useStartSideChat } from "./useStartSideChat";
 import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
 import type { ThreadInspectorMode, ThreadInspectorTarget } from "./thread-inspector-navigation";
@@ -1279,6 +1293,101 @@ function ThreadRouteContent(
     onPull: gitActions.onPullSelectedThreadBranch,
     onRunAction: gitActions.onRunSelectedThreadGitAction,
   };
+  const dockServerConfig = routeEnvironmentRuntime?.serverConfig;
+  const dockBrowserEnabled = dockServerConfig?.environment.capabilities.serverBrowser === true;
+  const dockDevicesEnabled = dockServerConfig?.settings.enableDeviceSupport === true;
+  const dockThreadKey = {
+    environmentId: selectedThread?.environmentId ?? EnvironmentId.make(""),
+    threadId: selectedThread?.id ?? ThreadId.make(""),
+  };
+  const dockBrowserTabCount = useThreadServerBrowserTabCount({
+    ...dockThreadKey,
+    enabled: dockBrowserEnabled && selectedThread !== null,
+  });
+  const dockDevicePreviewCount = useThreadDevicePreviewCount({
+    ...dockThreadKey,
+    enabled: dockDevicesEnabled && selectedThread !== null,
+  });
+  const dockTurnSubagents = useThreadTurnSubagents(selectedThreadDetailRef);
+  const dockBottomInset = useComposerBottomInset();
+  // Phones get the dock as the thread's tabs; wider layouts keep the header and inspector column.
+  const surfaceDock: ThreadSurfaceDockEntries | undefined = (() => {
+    if (props.inspectorPresentation || layout.variant !== "compact" || selectedThread === null) {
+      return undefined;
+    }
+    const routeParams = {
+      environmentId: String(selectedThread.environmentId),
+      threadId: String(selectedThread.id),
+    };
+    const linkedPullRequestCount = selectedThread.pullRequests?.length ?? 0;
+    const firstIssue = selectedThread.issues?.[0];
+    const linkCount = linkedPullRequestCount + (selectedThread.issues?.length ?? 0);
+    const workingTree = gitStatus.data?.workingTree;
+    return {
+      // The tab view swaps this for its own close.
+      chat: { onPress: () => {} },
+      agents: { badge: dockTurnSubagents?.liveCount ?? 0, onPress: handleOpenAgentsInspector },
+      ...(linkCount > 0
+        ? {
+            links: {
+              badge: linkCount,
+              onPress: () => {
+                if (linkedPullRequestCount > 0 || !firstIssue) {
+                  navigation.navigate("ThreadPullRequests", routeParams);
+                  return;
+                }
+                navigation.dispatch(
+                  StackActions.push("Issue", {
+                    environmentId: String(selectedThread.environmentId),
+                    projectId: String(firstIssue.projectId),
+                    tracker: firstIssue.tracker,
+                    host: firstIssue.host,
+                    scope: firstIssue.scope,
+                    issueKey: firstIssue.key,
+                  }),
+                );
+              },
+            },
+          }
+        : {}),
+      ...(selectedThreadCwd !== null
+        ? {
+            diffs: {
+              badge: workingTree ? (workingTree.fileCount ?? workingTree.files.length) : 0,
+              onPress: handleOpenGitInspector,
+            },
+            files: {
+              disabled: !selectedThreadProject?.workspaceRoot,
+              onPress: handleOpenFilesInspector,
+            },
+          }
+        : {}),
+      ...(dockBrowserEnabled
+        ? {
+            browser: {
+              badge: dockBrowserTabCount,
+              onPress: () => navigation.navigate("ThreadBrowserPreview", routeParams),
+            },
+          }
+        : {}),
+      ...(dockDevicesEnabled
+        ? {
+            devices: {
+              badge: dockDevicePreviewCount,
+              onPress: () => navigation.navigate("ThreadDevicePreview", routeParams),
+            },
+          }
+        : {}),
+      ...(selectedThreadProject?.workspaceRoot && (canReadTerminal || canOperateTerminal)
+        ? {
+            terminal: {
+              badge: terminalMenuSessions.filter((session) => session.status === "running").length,
+              onPress: () => handleOpenTerminal(),
+            },
+          }
+        : {}),
+    };
+  })();
   const handleEditFailedCreation = async () => {
     const creation = selectedThreadCreation?.message;
     if (!creation?.creation || routeThreadIdentity === null) {
@@ -1616,7 +1725,23 @@ function ThreadRouteContent(
               ? (routeThreadIdentity ?? undefined)
               : undefined
           }
-          content={inspectorContent}
+          content={
+            surfaceDock
+              ? {
+                  ...inspectorContent,
+                  footer: {
+                    height: dockBottomInset + THREAD_SURFACE_DOCK_FOOTER_HEIGHT,
+                    render: (close) => (
+                      <ThreadSurfaceDock
+                        active={dockTabForInspectorMode(inspectorContent.active, previewTarget)}
+                        bottom={dockBottomInset}
+                        entries={tabViewDockEntries(surfaceDock, close)}
+                      />
+                    ),
+                  },
+                }
+              : inspectorContent
+          }
         />
       ) : null}
       <GitActionProgressOverlay
@@ -1644,6 +1769,7 @@ function ThreadRouteContent(
               onFindInThread={
                 canFindInThread ? () => setFindThreadIdentity(routeThreadIdentity) : undefined
               }
+              filesInDock={surfaceDock?.files !== undefined}
               onReturnToThread={props.onReturnToThread}
             />
           )
@@ -1657,6 +1783,7 @@ function ThreadRouteContent(
         onOpenAgentsInspector={props.inspectorPresentation ? undefined : handleOpenAgentsInspector}
         findOpen={canFindInThread && findThreadIdentity !== null}
         onCloseFind={() => setFindThreadIdentity(null)}
+        surfaceDock={surfaceDock}
         contentPresentation={contentPresentation}
         syncing={syncingMessages}
         screenTone={connectionTone(

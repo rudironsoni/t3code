@@ -251,6 +251,11 @@ import {
   ThreadComposer,
   type ThreadComposerProps,
 } from "./ThreadComposer";
+import {
+  THREAD_SURFACE_DOCK_RESERVE,
+  ThreadSurfaceDock,
+  type ThreadSurfaceDockEntries,
+} from "./ThreadSurfaceDock";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
 import { ThreadFindBar, useThreadFind } from "./ThreadFindBar";
@@ -292,6 +297,8 @@ export interface ThreadDetailScreenProps {
   readonly onCloseSideChats?: (() => void) | undefined;
   readonly onCloseBackground?: (() => void) | undefined;
   readonly onOpenAgentsInspector?: () => void;
+  /** The route's surfaces for the dock under the composer; absent where the layout shows none. */
+  readonly surfaceDock?: ThreadSurfaceDockEntries;
   readonly contentPresentation: ThreadContentPresentation;
   /** The thread's cached messages are checking in; see `ThreadFeedProps.syncing`. */
   readonly syncing?: boolean;
@@ -707,7 +714,17 @@ function ThreadDetailBody(
   const [sendingWithKeyboard, setSendingWithKeyboard] = useState(false);
   if (sendingWithKeyboard && !isKeyboardVisible) setSendingWithKeyboard(false);
   const hasSidebarTabBar = useSidebarWorkspaceTabs() === "picker";
-  const composerBottomInset = useComposerBottomInset();
+  const surfaceDockShown =
+    props.surfaceDock !== undefined &&
+    !props.draftMode &&
+    !isProviderSubagent &&
+    props.activePendingUserInput === null &&
+    props.creationState?.kind !== "failed" &&
+    !threadHandoffClosesComposer(props.selectedThread.handoff);
+  const screenBottomInset = useComposerBottomInset();
+  // The dock sits inside the composer's bottom inset, so the keyboard covers it when it opens.
+  const composerBottomInset =
+    screenBottomInset + (surfaceDockShown ? THREAD_SURFACE_DOCK_RESERVE : 0);
   const composerKeyboardOffset = composerBottomInset;
   const contentPresentationKind = props.contentPresentation.kind;
   const interruptThreadTurn = useAtomCommand(threadEnvironment.interruptTurn, {
@@ -1091,8 +1108,7 @@ function ThreadDetailBody(
     showWorkingControl ||
     queuedCount > 0 ||
     agentsSegment !== null ||
-    devicePreviewCount > 0 ||
-    browserTabCount > 0;
+    (!surfaceDockShown && (devicePreviewCount > 0 || browserTabCount > 0));
   const selectedThreadFeed = props.selectedThreadFeed;
   const quietVisibleTurnItems = useQuietVisibleTurnItems(
     selectedThreadFeed === undefined ? props.selectedThreadDetailRef : null,
@@ -2059,12 +2075,12 @@ function ThreadDetailBody(
                     }
                     lift={floatingControlLift}
                     devicePreview={
-                      devicePreviewCount > 0
+                      devicePreviewCount > 0 && !surfaceDockShown
                         ? { count: devicePreviewCount, onPress: openDevicePreview }
                         : null
                     }
                     browserPreview={
-                      browserTabCount > 0
+                      browserTabCount > 0 && !surfaceDockShown
                         ? { count: browserTabCount, onPress: () => openBrowserPreview() }
                         : null
                     }
@@ -2424,6 +2440,13 @@ function ThreadDetailBody(
                         onHeightChange={handleComposerHeightChange}
                         onEditorFocusChange={handleOwnedInputFocusChange}
                       />
+                      {surfaceDockShown && props.surfaceDock ? (
+                        <ThreadSurfaceDock
+                          active="chat"
+                          bottom={screenBottomInset}
+                          entries={props.surfaceDock}
+                        />
+                      ) : null}
                     </>
                   )}
                 </View>
