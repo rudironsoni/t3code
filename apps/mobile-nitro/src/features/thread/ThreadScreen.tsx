@@ -1389,6 +1389,13 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     ],
   );
 
+  // Browser and Devices panes hide their header, so the thread's bar stays for them.
+  const dockPaneDrawsBar =
+    usesDockTabs &&
+    dockTab !== "chat" &&
+    (dockTab === "links" ||
+      inspectorPanes.find((pane) => pane.key === DOCK_TAB_PANES[dockTab])?.headerShown !== false);
+
   return (
     <ThreadInspectorPreviewContext.Provider
       value={canUseInspectorColumn ? openInspectorPreview : null}
@@ -1397,7 +1404,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       {/* Native keyboard avoidance: the composer (last child) rides the keyboard, the list gains inset. */}
       <KeyboardInset anchorsToEnd layout={{ flex: 1 }} style={{ background: theme.screen }}>
         {/* A tab's pane draws the bar while it is on screen; two bars would both claim it. */}
-        {usesDockTabs && dockTab !== "chat" ? null : (
+        {dockPaneDrawsBar ? null : (
           <NavigationBar
             minimization="automatic"
             title={{
