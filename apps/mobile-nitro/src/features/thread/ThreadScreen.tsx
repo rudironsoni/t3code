@@ -130,6 +130,7 @@ import { useIOSChromePosture } from "../../ui/chromePosture.ts";
 import { appearanceTypographyAtom } from "../../ui/fonts.ts";
 import { KeyboardInset } from "../../ui/KeyboardInset.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
+import { FloatingBarInsetContext } from "../../ui/floatingBarInset.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { type Theme, useTheme } from "../../ui/theme.ts";
 import {
@@ -211,6 +212,7 @@ import {
 import { resolveWorktreeSetupAnchorIndex } from "./worktreeSetupState.ts";
 import {
   THREAD_SURFACE_DOCK_SPACE,
+  threadSurfaceDockBottom,
   ThreadSurfaceDock,
   type ThreadSurfaceDockEntries,
   type ThreadSurfaceId,
@@ -448,6 +450,14 @@ function useSyncingMessages(threadRef: ScopedThreadRef, hasDetail: boolean) {
   }, [checkingIn]);
   return checkingIn && shown;
 }
+
+// iOS scrolls these lists under the floating dock, like the home tabs. The others stop above it.
+const DOCK_SCROLL_TABS: ReadonlySet<ThreadSurfaceId> = new Set([
+  "agents",
+  "links",
+  "diffs",
+  "files",
+]);
 
 /** The inspector pane each in-place tab shows. */
 const DOCK_TAB_PANES: Partial<Record<ThreadSurfaceId, string>> = {
@@ -1401,6 +1411,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     ],
   );
 
+  const dockReserve = threadSurfaceDockBottom(insets.bottom) + THREAD_SURFACE_DOCK_SPACE;
   // Browser and Devices panes hide their header, so the thread's bar stays for them.
   const dockPaneDrawsBar =
     usesDockTabs &&
@@ -1516,7 +1527,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                 top: 0,
                 left: 0,
                 right: 0,
-                bottom: insets.bottom + THREAD_SURFACE_DOCK_SPACE,
+                bottom: Platform.OS === "ios" ? 0 : dockReserve,
               }}
               style={{ background: theme.screen }}
             >
@@ -1533,6 +1544,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                       value={{
                         active,
                         presentedInSheet: false,
+                        overBottomBar: true,
                         close: hideInspectorSurface,
                         closeAndRun: (then) => {
                           selectDockTab("chat");
@@ -1540,7 +1552,17 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                         },
                       }}
                     >
-                      <View layout={{ flex: 1 }}>{pane.render()}</View>
+                      {Platform.OS !== "ios" ? (
+                        <View layout={{ flex: 1 }}>{pane.render()}</View>
+                      ) : DOCK_SCROLL_TABS.has(tab) ? (
+                        <FloatingBarInsetContext.Provider value={dockReserve - insets.bottom}>
+                          <View layout={{ flex: 1 }}>{pane.render()}</View>
+                        </FloatingBarInsetContext.Provider>
+                      ) : (
+                        <View layout={{ flex: 1, paddingBottom: dockReserve }}>
+                          {pane.render()}
+                        </View>
+                      )}
                     </InspectorPaneContext.Provider>
                   </Activity>
                 );
@@ -1611,6 +1633,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
               <Composer
                 threadRef={threadRef}
                 bottomInset={insets.bottom}
+                footerBottom={threadSurfaceDockBottom(insets.bottom)}
                 workspaceMissing={missingWorkspace !== null}
                 run={composerRun}
                 accessory={composerAccessory}
@@ -1622,7 +1645,14 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
               />
             </Activity>
             {surfaceDock !== null && dockTab !== "chat" ? (
-              <View layout={{ position: "absolute", left: 0, right: 0, bottom: insets.bottom + 8 }}>
+              <View
+                layout={{
+                  position: "absolute",
+                  left: 0,
+                  right: 0,
+                  bottom: threadSurfaceDockBottom(insets.bottom),
+                }}
+              >
                 <ThreadSurfaceDock active={dockTab} entries={surfaceDock} />
               </View>
             ) : null}

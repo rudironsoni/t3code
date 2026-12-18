@@ -588,6 +588,8 @@ export const Composer = memo(function Composer(props: {
   readonly accessory?: React.ReactNode;
   /** Under the composer while its editor is not focused: the keyboard would otherwise lift it. */
   readonly footer?: React.ReactNode;
+  /** Where the composer ends above the screen edge while it shows `footer`. */
+  readonly footerBottom?: number;
   readonly onFocusChange?: (focused: boolean) => void;
   /** An existing thread's run: Stop, Resume, the send-mode menu and approvals a send declines. */
   readonly run?: {
@@ -1572,15 +1574,19 @@ export const Composer = memo(function Composer(props: {
       )}
     </>
   );
+  const footerBottom =
+    props.footer !== undefined && !editorFocused && props.footerBottom !== undefined
+      ? props.footerBottom
+      : composerBottom;
   const outerLayout = useMemo(
     () => ({
       position: "absolute" as const,
       left: sides.left + 12,
       right: sides.right + 12,
-      bottom: composerBottom,
+      bottom: footerBottom,
       gap: 6,
     }),
-    [sides.left, sides.right, composerBottom],
+    [sides.left, sides.right, footerBottom],
   );
   const pillContainerLayout = useMemo(
     () => ({

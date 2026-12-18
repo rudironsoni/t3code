@@ -253,6 +253,7 @@ import {
   ThreadSurfaceDock,
   type ThreadSurfaceDockEntries,
 } from "./ThreadSurfaceDock";
+import { threadSurfaceDockBottom } from "./thread-surface-dock-metrics";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
@@ -715,8 +716,10 @@ function ThreadDetailBody(
     !threadHandoffClosesComposer(props.selectedThread.handoff);
   const screenBottomInset = useComposerBottomInset();
   // The dock sits inside the composer's bottom inset, so the keyboard covers it when it opens.
-  const composerBottomInset =
-    screenBottomInset + (surfaceDockShown ? THREAD_SURFACE_DOCK_RESERVE : 0);
+  const dockBottom = threadSurfaceDockBottom(screenBottomInset);
+  const composerBottomInset = surfaceDockShown
+    ? dockBottom + THREAD_SURFACE_DOCK_RESERVE
+    : screenBottomInset;
   const composerKeyboardOffset = composerBottomInset;
   const contentPresentationKind = props.contentPresentation.kind;
   const interruptThreadTurn = useAtomCommand(threadEnvironment.interruptTurn, {
@@ -2377,7 +2380,7 @@ function ThreadDetailBody(
                       {surfaceDockShown && props.surfaceDock ? (
                         <ThreadSurfaceDock
                           active="chat"
-                          bottom={screenBottomInset}
+                          bottom={dockBottom}
                           entries={props.surfaceDock}
                         />
                       ) : null}

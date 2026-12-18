@@ -70,6 +70,7 @@ function InspectorTabs(props: {
     then?.();
   };
   const footer = props.content.footer;
+  const footerUnder = footer !== undefined && Platform.OS === "ios";
   return (
     <View
       className="bg-screen"
@@ -80,9 +81,12 @@ function InspectorTabs(props: {
     >
       <InspectorSheetContext value={close}>
         <RoutedFormSheetContext value={false}>
-          {/* The panes end above the footer, so their native toolbars sit clear of it too. */}
-          <View style={{ flex: 1, marginBottom: footer?.height ?? 0 }}>
-            <SafeAreaInsetsContext value={footer ? { ...insets, bottom: 0 } : insets}>
+          {/* iOS scrolls the panes under the floating footer, like the home tabs, with the footer
+              as their bottom inset; elsewhere they end above it. */}
+          <View style={{ flex: 1, marginBottom: footerUnder ? 0 : (footer?.height ?? 0) }}>
+            <SafeAreaInsetsContext
+              value={footer ? { ...insets, bottom: footerUnder ? footer.height : 0 } : insets}
+            >
               <PaneContext value="inspector">
                 <InspectorTabPanes content={props.content} onClose={() => close()} />
               </PaneContext>
