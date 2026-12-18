@@ -1167,6 +1167,10 @@ function ChatsContent() {
         : undefined,
     [preferences.boringSidebarMultilineRows, threadRowLayout],
   );
+  const folderOutlineRowLayout = useMemo(
+    () => folderMultilineRowLayout(threadRowLayout, { outline: true }),
+    [threadRowLayout],
+  );
   const syncingEnvironmentIds = useAtomValueWhileVisible(staleThreadRowEnvironmentIdsAtom, focused);
   const contextFor = useCallback(
     (item: ThreadListThreadRow): ThreadRowContext => {
@@ -1205,7 +1209,12 @@ function ChatsContent() {
         threadSwipes: preferences.threadSwipes,
         titleQuery: searchQuery,
         rowLayout: threadRowLayout,
-        folderRowLayout: item.item.variant === "folder" ? folderRowLayout : undefined,
+        folderRowLayout:
+          item.item.variant !== "folder"
+            ? undefined
+            : item.item.outline
+              ? folderOutlineRowLayout
+              : folderRowLayout,
         selected: selectedThreadKey === `${environmentId}:${thread.id}`,
         selectionMode,
         multiSelected: selectedThreadKeys?.has(`${environmentId}:${thread.id}`) ?? false,
@@ -1234,6 +1243,7 @@ function ChatsContent() {
       searchQuery,
       threadRowLayout,
       folderRowLayout,
+      folderOutlineRowLayout,
       preferences.threadSwipes,
       selectedThreadKey,
       selectionMode,

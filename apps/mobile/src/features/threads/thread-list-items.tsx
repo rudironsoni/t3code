@@ -1310,6 +1310,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly rowLayout: SidebarRowLayout;
   /** Set when folder rows take two lines; see folderMultilineRowLayout. */
   readonly folderRowLayout?: SidebarRowLayout | undefined;
+  /** Grouped rows in a folder: always two lines, from the configured layout. */
+  readonly folderOutlineRowLayout?: SidebarRowLayout | undefined;
   readonly threadSwipes?: ThreadSwipePreferences;
   readonly pane?: "screen" | "sidebar";
   readonly showTrailingDivider?: boolean;
@@ -1397,7 +1399,11 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const selectionMode = props.selectionMode === true;
   const multiSelected = selectionMode && props.multiSelected === true;
   const inFolder = variant === "folder";
-  const folderLayout = inFolder ? props.folderRowLayout : undefined;
+  const folderLayout = inFolder
+    ? props.outline
+      ? props.folderOutlineRowLayout
+      : props.folderRowLayout
+    : undefined;
   const dormant = useSwipeRowDormant(props.activationKey);
 
   const { providerStack, providerIconUrl } = useMemo(() => {
@@ -2284,7 +2290,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const cardContent = (
     <ThreadRowLines
       content={rowItemContent}
-      layout={props.outline?.differences.layout ?? folderLayout ?? rowLayout}
+      layout={folderLayout ?? props.outline?.differences.layout ?? rowLayout}
       projectIconReplacement={replacesProjectIcon ? selectionCheckbox : undefined}
       error={
         showsError
