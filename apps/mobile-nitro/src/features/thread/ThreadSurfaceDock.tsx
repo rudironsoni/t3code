@@ -13,6 +13,7 @@ import { useCallback, useLayoutEffect, useRef } from "react";
 
 import { useMessages } from "../../i18n/messages.ts";
 
+import { useScreenSize } from "./embedWidth.ts";
 import { GlassSurface } from "../../ui/GlassSurface.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
@@ -21,6 +22,8 @@ import { useTheme } from "../../ui/theme.ts";
 export type ThreadSurfaceId =
   | "chat"
   | "agents"
+  | "side-chats"
+  | "background"
   | "links"
   | "diffs"
   | "files"
@@ -51,9 +54,18 @@ export function threadSurfaceDockBottom(safeAreaBottom: number) {
   return Platform.OS === "ios" ? Math.max(safeAreaBottom - 26, 8) : safeAreaBottom + 8;
 }
 
+/** Tabs shrink below 44 pt when a full dock would overflow the screen. */
+function useTabWidth(count: number) {
+  const { width } = useScreenSize();
+  if (width <= 0) return BUTTON_SIZE;
+  return Math.min(BUTTON_SIZE, (width - 16 - DOCK_PADDING * 2) / Math.max(count, 1));
+}
+
 const SURFACES: ReadonlyArray<readonly [ThreadSurfaceId, string, string]> = [
   ["chat", "bubble.left", msg("Chat")],
   ["agents", "person.2", msg("Agents")],
+  ["side-chats", "bubble.left.and.bubble.right", msg("Side chats")],
+  ["background", "bolt.horizontal.circle", msg("Background work")],
   ["links", "arrow.triangle.pull", msg("Links")],
   ["diffs", "plus.forwardslash.minus", msg("Diffs")],
   ["files", "folder", msg("Files")],
@@ -111,6 +123,7 @@ function NativeDock(props: {
   const theme = useTheme();
   const m = useMessages();
   const surfaces = SURFACES.filter(([id]) => props.entries[id] !== undefined);
+  const tabWidth = useTabWidth(surfaces.length);
   const latest = useRef(props.entries);
   useLayoutEffect(() => {
     latest.current = props.entries;
@@ -134,7 +147,7 @@ function NativeDock(props: {
         selectedId={props.active}
         selectedColor={theme.primary}
         appearance={theme.appearance}
-        layout={{ width: surfaces.length * BUTTON_SIZE + DOCK_PADDING * 2, height: DOCK_HEIGHT }}
+        layout={{ width: surfaces.length * tabWidth + DOCK_PADDING * 2, height: DOCK_HEIGHT }}
         ref={ref}
       />
     </View>
@@ -155,6 +168,7 @@ function ButtonDock(props: {
   readonly active: ThreadSurfaceId;
 }) {
   const theme = useTheme();
+  const tabWidth = useTabWidth(SURFACES.filter(([id]) => props.entries[id] !== undefined).length);
   return (
     <View layout={{ alignItems: "center" }}>
       <GlassSurface
@@ -171,7 +185,7 @@ function ButtonDock(props: {
               key={id}
               onPress={entry.onPress}
               layout={{
-                width: BUTTON_SIZE,
+                width: tabWidth,
                 height: BUTTON_SIZE,
                 alignItems: "center",
                 justifyContent: "center",

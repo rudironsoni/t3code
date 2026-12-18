@@ -112,7 +112,10 @@ import {
   useThreadHasSubagents,
   useThreadTurnSubagents,
 } from "./ThreadAgentsSheet";
+import { ThreadBackgroundWorkSheet } from "./ThreadBackgroundWorkSheet";
 import { ThreadPullRequestsSheet } from "./ThreadPullRequestsSheet";
+import { ThreadSideChatsPane } from "./ThreadSideChatsPane";
+import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useSelectedThreadGitActions } from "../../state/use-selected-thread-git-actions";
@@ -993,6 +996,10 @@ function ThreadRouteContent(
       : { environmentId: selectedThread.environmentId, threadId: selectedThread.id };
   const gitActionProgress = useGitActionProgress(gitActionProgressTarget, gitActionThreadRef);
 
+  const sideChats = useSideChats(selectedThreadDetailRef);
+  const pendingSideChats = sideChats.filter(resolveThreadRequest);
+  const tasks = selectedThread?.pendingBackgroundTasks ?? [];
+  const openLinkedThread = useOpenLinkedThread();
   const handleOpenGitInspector = () => {
     navigation.setParams({ inspector: undefined });
     setChosenInspectorMode("git");
@@ -1012,6 +1019,18 @@ function ThreadRouteContent(
     }
     navigation.setParams({ inspector: undefined });
     setChosenInspectorMode("agents");
+    showInspector();
+  };
+  const handleOpenSideChatsInspector = () => {
+    if (selectedThread === null) return;
+    navigation.setParams({ inspector: undefined });
+    setChosenInspectorMode("side-chats");
+    showInspector();
+  };
+  const handleOpenBackgroundInspector = () => {
+    if (selectedThread === null) return;
+    navigation.setParams({ inspector: undefined });
+    setChosenInspectorMode("background");
     showInspector();
   };
   const handleOpenLinksInspector = () => {
@@ -1063,6 +1082,28 @@ function ThreadRouteContent(
         route={{ params: { environmentId, threadId } }}
       />
     ) : null;
+  const renderBackgroundInspector = () =>
+    environmentId !== null && threadId !== null ? (
+      <ThreadBackgroundWorkSheet
+        presentation="inspector"
+        route={{ params: { environmentId, threadId: ThreadId.make(threadId) } }}
+      />
+    ) : null;
+  const renderSideChatsInspector = () => (
+    <InspectorSheetContext.Consumer>
+      {(closeInspectorSheet) => (
+        <ThreadSideChatsPane
+          sideChats={sideChats}
+          onOpen={(sideChat) => {
+            const open = () =>
+              openLinkedThread({ environmentId: sideChat.environmentId, threadId: sideChat.id });
+            if (closeInspectorSheet) closeInspectorSheet(open);
+            else open();
+          }}
+        />
+      )}
+    </InspectorSheetContext.Consumer>
+  );
   const renderFilesInspector = () =>
     selectedThread !== null && selectedThreadCwd !== null ? (
       <InspectorSheetContext.Consumer>
@@ -1125,6 +1166,12 @@ function ThreadRouteContent(
             { key: "git", render: renderGitInspector, prewarm: true },
             { key: "agents", render: renderAgentsInspector },
             ...(inspectorMode === "links" ? [{ key: "links", render: renderLinksInspector }] : []),
+            ...(inspectorMode === "side-chats"
+              ? [{ key: "side-chats", render: renderSideChatsInspector }]
+              : []),
+            ...(inspectorMode === "background"
+              ? [{ key: "background", render: renderBackgroundInspector }]
+              : []),
             ...(props.renderInspector ? [{ key: "route", render: props.renderInspector }] : []),
           ],
         };
@@ -1344,6 +1391,17 @@ function ThreadRouteContent(
       // The tab view swaps this for its own close.
       chat: { onPress: () => {} },
       agents: { badge: dockTurnSubagents?.liveCount ?? 0, onPress: handleOpenAgentsInspector },
+      ...(sideChats.length > 0
+        ? {
+            "side-chats": {
+              badge: pendingSideChats.length,
+              onPress: handleOpenSideChatsInspector,
+            },
+          }
+        : {}),
+      ...(tasks.length > 0
+        ? { background: { badge: tasks.length, onPress: handleOpenBackgroundInspector } }
+        : {}),
       ...(linkCount > 0
         ? {
             links: {
@@ -1636,9 +1694,6 @@ function ThreadRouteContent(
     delayedSyncLabel !== null &&
     contentPresentation.kind === "ready" &&
     !syncError;
-  const sideChats = useSideChats(selectedThreadDetailRef);
-  const pendingSideChats = sideChats.filter(resolveThreadRequest);
-  const tasks = selectedThread?.pendingBackgroundTasks ?? [];
   const canShowActivity =
     contentPresentation.kind === "ready" && !threadHandoffClosesComposer(selectedThread?.handoff);
   // Work waiting on the user always shows its own line; the toggle is for the rest.
@@ -1664,7 +1719,8 @@ function ThreadRouteContent(
     props.inspectorPresentation ? null : selectedThreadDetailRef,
   );
   const activityItems: AppBarMenuItem[] = [];
-  if (hasSubagents && !props.inspectorPresentation) {
+  // Phones reach these as dock tabs instead.
+  if (hasSubagents && !props.inspectorPresentation && !surfaceDock) {
     activityItems.push({
       id: "thread-agents",
       title: gt`Agents`,
@@ -1672,7 +1728,7 @@ function ThreadRouteContent(
       onPress: handleOpenAgentsInspector,
     });
   }
-  if (canShowSideChats) {
+  if (canShowSideChats && !surfaceDock) {
     activityItems.push({
       id: "thread-side-chats",
       title: m(msg("Side chats")),
@@ -1681,7 +1737,7 @@ function ThreadRouteContent(
       onPress: () => toggleActivity("side-chats"),
     });
   }
-  if (canShowBackground) {
+  if (canShowBackground && !surfaceDock) {
     activityItems.push({
       id: "thread-background-work",
       title: gt`Background work`,
