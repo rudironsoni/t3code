@@ -164,10 +164,22 @@ export function ThreadHeader(props: {
     });
   }
   const headerGitMenu = props.gitInDock ? null : gitMenu;
+  // Merge back lives only in the Git menu, so it stays in the header when the dock replaces that menu.
+  const mergeBack = props.gitInDock
+    ? gitMenu?.items.filter((item) => item.id === "git-merge-back")
+    : undefined;
+  const activityMenu = mergeBack?.length
+    ? {
+        title: gt`More actions`,
+        icon: "ellipsis",
+        ...props.activityMenu,
+        items: [...(props.activityMenu?.items ?? []), ...mergeBack],
+      }
+    : props.activityMenu;
   const threadMenu =
-    headerGitMenu && props.activityMenu
-      ? { ...headerGitMenu, items: [...props.activityMenu.items, ...headerGitMenu.items] }
-      : (headerGitMenu ?? props.activityMenu);
+    headerGitMenu && activityMenu
+      ? { ...headerGitMenu, items: [...activityMenu.items, ...headerGitMenu.items] }
+      : (headerGitMenu ?? activityMenu);
   const menus = [threadMenu, props.terminalInDock ? null : terminalMenu].filter(
     (menu): menu is AppBarMenu => menu != null,
   );
