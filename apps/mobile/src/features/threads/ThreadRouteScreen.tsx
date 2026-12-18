@@ -1359,7 +1359,8 @@ function ThreadRouteContent(
             },
           }
         : {}),
-      ...(dockBrowserEnabled
+      // The browser closes itself with no tabs, so the dock offers it only once an agent opened one.
+      ...(dockBrowserEnabled && dockBrowserTabCount > 0
         ? {
             browser: {
               badge: dockBrowserTabCount,
