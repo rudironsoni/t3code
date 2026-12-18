@@ -20,6 +20,7 @@ import { isDuoDevice } from "../../lib/device-type";
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/AdaptiveWorkspaceLayout";
 import { useSidebarToggle } from "../../features/layout/useSidebarToggle";
 import { InspectorCloseContext } from "../../features/layout/inspector-bar-store";
+import { FloatingFooterContext } from "../../features/layout/floating-footer-context";
 import {
   createNativeMailSearchToolbarItem,
   NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED,
@@ -126,8 +127,11 @@ export function AppBar(props: AppBarProps) {
     nativeSearchText.current = text;
     search?.onChangeText(text);
   };
+  // A floating footer (the thread dock) owns the bottom edge, so search stays a button in the bar.
+  const overFloatingFooter = use(FloatingFooterContext);
   const compactSearch =
     search !== undefined &&
+    !overFloatingFooter &&
     (search.compactToolbar ?? !layout.usesSplitView) &&
     usesNativeMailSearchToolbar;
   const trailingMenus = compactSearch ? (menus?.slice(1) ?? []) : (menus ?? []);
@@ -171,6 +175,7 @@ export function AppBar(props: AppBarProps) {
   const duoBottomSearch =
     search !== undefined &&
     !compactSearch &&
+    !overFloatingFooter &&
     NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED &&
     isDuoDevice(deviceType);
   if (props.embedded || props.sheet) return null;
@@ -234,15 +239,16 @@ export function AppBar(props: AppBarProps) {
                 headerSearchBarOptions: compactSearch
                   ? undefined
                   : {
-                      allowToolbarIntegration: true,
+                      allowToolbarIntegration: !overFloatingFooter,
                       ...(duoBottomSearch
                         ? { placement: "integrated" as const }
-                        : NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED && search.mode === "inline"
+                        : NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED &&
+                            (search.mode === "inline" || overFloatingFooter)
                           ? { placement: "integratedButton" as const }
                           : undefined),
                       autoCapitalize: "none",
                       hideNavigationBar: false,
-                      ...(search.mode === "inline" || duoBottomSearch
+                      ...(search.mode === "inline" || duoBottomSearch || overFloatingFooter
                         ? { obscureBackground: false }
                         : undefined),
                       placeholder: search.placeholder,
