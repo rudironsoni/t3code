@@ -1183,7 +1183,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                   },
                   files: { onPress: () => selectDockTab("files") },
                 }),
-            ...(serverBrowserEnabled
+            // The browser closes itself with no tabs, so the dock offers it only once one is open.
+            ...(serverBrowserEnabled && browserTabCount > 0
               ? { browser: { badge: browserTabCount, onPress: () => selectDockTab("browser") } }
               : {}),
             ...(deviceSupportEnabled
