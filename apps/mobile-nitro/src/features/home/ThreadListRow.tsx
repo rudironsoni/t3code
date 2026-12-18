@@ -212,19 +212,6 @@ const SIDEBAR_FOLDER_ROW_LAYOUT = {
   paddingLeft: 38.5,
   paddingRight: 10.5,
 } as const;
-const FOLDER_CARD_CONTAINER_LAYOUT = {
-  minHeight: FOLDER_ROW_LAYOUT.minHeight,
-  justifyContent: "center" as const,
-  paddingTop: FOLDER_ROW_LAYOUT.paddingTop,
-  paddingBottom: FOLDER_ROW_LAYOUT.paddingBottom,
-  paddingLeft: FOLDER_ROW_LAYOUT.paddingLeft,
-  paddingRight: FOLDER_ROW_LAYOUT.paddingRight,
-};
-const SIDEBAR_FOLDER_CARD_CONTAINER_LAYOUT = {
-  ...FOLDER_CARD_CONTAINER_LAYOUT,
-  paddingLeft: SIDEBAR_FOLDER_ROW_LAYOUT.paddingLeft,
-  paddingRight: SIDEBAR_FOLDER_ROW_LAYOUT.paddingRight,
-};
 const TOP_ROW_LAYOUT = { flexDirection: "row" as const, alignItems: "flex-start" as const, gap: 8 };
 const PROJECT_ICON_WRAP_LAYOUT = { height: TITLE_LINE_HEIGHT, justifyContent: "center" as const };
 const FLEX_ONE_LAYOUT = { flex: 1 } as const;
@@ -400,8 +387,8 @@ export interface ThreadRowContext {
   /** The typed search, which titles bold at once; searchQuery lags it until messages answer. */
   readonly titleQuery: string;
   readonly rowLayout: SidebarRowLayout;
-  /** Set on folder rows when they take two lines, and always on grouped folder rows. */
-  readonly folderRowLayout: SidebarRowLayout | undefined;
+  /** Folder rows render as full cards with the configured row layout. */
+  readonly folderRowsAsCards: boolean;
   readonly threadSwipes: ThreadSwipePreferences;
   readonly selected: boolean;
   readonly selectionMode: boolean;
@@ -1653,7 +1640,7 @@ function ThreadListRowView(props: ThreadRowData) {
       : rowStyles.sidebarTone;
   preloadRowIcons(theme, tone);
   const inFolder = variant === "folder";
-  const folderLayout = inFolder ? context.folderRowLayout : undefined;
+  const folderAsCard = inFolder && context.folderRowsAsCards;
   const folderCard = inFolder ? threadCardStatus(thread, item.item.wokeAt, context) : null;
   const syncDimmed =
     context.syncing === true &&
@@ -1664,7 +1651,7 @@ function ThreadListRowView(props: ThreadRowData) {
     !isDefaultSidebarRowLayout(context.rowLayout, MOBILE_DEFAULT_STORED_LAYOUT);
   const showsSlimIssues =
     variant !== "card" &&
-    folderLayout === undefined &&
+    !folderAsCard &&
     firstIssue !== undefined &&
     !context.rowLayout.hidden.some((token) => token.id === "issues");
   const grouped = outline !== undefined;
@@ -1683,22 +1670,18 @@ function ThreadListRowView(props: ThreadRowData) {
     ? sidebarPane
       ? SIDEBAR_GROUP_CARD_CONTAINER_LAYOUT
       : GROUP_CARD_CONTAINER_LAYOUT
-    : folderLayout
+    : variant === "card" || folderAsCard
       ? sidebarPane
-        ? SIDEBAR_FOLDER_CARD_CONTAINER_LAYOUT
-        : FOLDER_CARD_CONTAINER_LAYOUT
-      : variant === "card"
-        ? sidebarPane
-          ? SIDEBAR_CARD_CONTAINER_LAYOUT
-          : CARD_CONTAINER_LAYOUT
-        : null;
+        ? SIDEBAR_CARD_CONTAINER_LAYOUT
+        : CARD_CONTAINER_LAYOUT
+      : null;
   const body =
     cardLayout !== null ? (
       grouped ? (
         <View layout={GROUP_CONTENT_LAYOUT}>
           {threadCardLines(
             {
-              layout: folderLayout,
+              layout: context.rowLayout,
               thread,
               wokeAt: item.item.wokeAt,
               pinned: item.item.pinned,
@@ -1719,9 +1702,9 @@ function ThreadListRowView(props: ThreadRowData) {
           ) : null}
         </View>
       ) : (
-        (usesCustomLayout || folderLayout ? threadCardLines : defaultThreadCard)(
+        (usesCustomLayout || folderAsCard ? threadCardLines : defaultThreadCard)(
           {
-            layout: folderLayout,
+            layout: context.rowLayout,
             thread,
             wokeAt: item.item.wokeAt,
             pinned: item.item.pinned,

@@ -682,7 +682,7 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
   );
 });
 
-const GROUPED_ROW_MIN_HEIGHT = Platform.OS === "android" ? 48 : 44;
+const GROUPED_CARD_TOP_PADDING = 10;
 const GROUP_RAIL_ELBOW_WIDTH = 8;
 const GROUP_RAIL_RADIUS = 4;
 
@@ -1469,10 +1469,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly environmentLabel: string | null;
   readonly environmentMachine?: EnvironmentMachineKind;
   readonly rowLayout: SidebarRowLayout;
-  /** Set when folder rows take two lines; see folderMultilineRowLayout. */
-  readonly folderRowLayout?: SidebarRowLayout | undefined;
-  /** Grouped rows in a folder: always two lines, from the configured layout. */
-  readonly folderOutlineRowLayout?: SidebarRowLayout | undefined;
+  /** Folder rows show the configured card layout instead of one line. */
+  readonly folderRowsAsCards?: boolean;
   readonly threadSwipes?: ThreadSwipePreferences;
   readonly pane?: "screen" | "sidebar";
   readonly showTrailingDivider?: boolean;
@@ -1560,11 +1558,11 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const selectionMode = props.selectionMode === true;
   const multiSelected = selectionMode && props.multiSelected === true;
   const inFolder = variant === "folder";
-  const folderLayout = inFolder
-    ? props.outline
-      ? props.folderOutlineRowLayout
-      : props.folderRowLayout
-    : undefined;
+  // Grouped rows, and folder rows when they take two lines, show the configured card layout.
+  const asCard =
+    variant === "card" ||
+    props.outline !== undefined ||
+    (inFolder && props.folderRowsAsCards === true);
   const dormant = useSwipeRowDormant(props.activationKey);
 
   const { providerStack, providerIconUrl } = useMemo(() => {
@@ -2404,7 +2402,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const replacesProjectIcon =
     selectionMode &&
     !grouped &&
-    !folderLayout &&
     Boolean(props.project) &&
     VISIBLE_ROW_LINES.some((line) => rowLayout[line].some((token) => token.id === "projectIcon"));
   const checkboxSize =
@@ -2417,11 +2414,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       pointerEvents="none"
       importantForAccessibility="no-hide-descendants"
       className="justify-center"
-      style={
-        (variant === "card" || folderLayout) && !replacesProjectIcon
-          ? { height: metrics.titleLineHeight }
-          : undefined
-      }
+      style={asCard && !replacesProjectIcon ? { height: metrics.titleLineHeight } : undefined}
     >
       <View
         className={cn(
@@ -2451,7 +2444,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const cardContent = (
     <ThreadRowLines
       content={rowItemContent}
-      layout={folderLayout ?? props.outline?.differences.layout ?? rowLayout}
+      layout={rowLayout}
       projectIconReplacement={replacesProjectIcon ? selectionCheckbox : undefined}
       error={
         showsError
@@ -2515,11 +2508,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
 
   const fadedCardContent = props.outline ? (
     <View>
-      {/* A folder's padding already lines its rows up past the group's connector. */}
-      <View
-        className={inFolder ? undefined : "pl-2"}
-        style={inFolder ? undefined : { marginLeft: metrics.projectIconSize }}
-      >
+      <View className="pl-2" style={{ marginLeft: metrics.projectIconSize }}>
         {dimmedCardContent}
         {snoozedRow && snoozeWakeLabelText ? (
           <Text className={cn("text-xs", rowItemContent.tone.text)}>{snoozeWakeLabelText}</Text>
@@ -2597,15 +2586,14 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     },
   });
   const rowContent = (close: () => void) =>
-    variant === "card" || (props.outline && !inFolder) || folderLayout ? (
+    asCard ? (
       <RowPressable
         key={`${thread.environmentId}:${thread.id}`}
         interactionClassName={rowAppearance.interactionClassName}
         interactionOpacity={rowAppearance.interactionOpacity}
         className={cn(
           rowBackgroundClassName,
-          grouped && "min-h-[44px] android:min-h-[48px]",
-          grouped && !folderLayout && "justify-center",
+          grouped && "min-h-[44px] justify-center android:min-h-[48px]",
         )}
         accessibilityHint={
           selectionMode ? selectionHint : props.preview ? undefined : swipeAccessibilityHint
@@ -2634,27 +2622,11 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             end={props.groupEnd === true}
             active={props.groupActive === true}
             sidebarPane={sidebarPane}
-            elbowY={folderLayout ? GROUPED_ROW_MIN_HEIGHT / 2 : undefined}
+            // Cards pad their content 10 pt from the top, so the title line's middle is fixed.
+            elbowY={GROUPED_CARD_TOP_PADDING + metrics.titleLineHeight / 2}
           />
         ) : null}
-        {folderLayout ? (
-          <View
-            className={cn(
-              grouped ? "pb-1.5" : "min-h-[38px] justify-center py-1.5",
-              sidebarPane
-                ? THREAD_LIST_SIDEBAR_FOLDER_ROW_CONTENT_CLASS_NAME
-                : THREAD_LIST_FOLDER_ROW_CONTENT_CLASS_NAME,
-            )}
-            // Two-line rows grow downward, so the title stays where the rail's elbow meets it.
-            style={
-              grouped
-                ? { paddingTop: (GROUPED_ROW_MIN_HEIGHT - metrics.titleLineHeight) / 2 }
-                : undefined
-            }
-          >
-            {selectableCardContent}
-          </View>
-        ) : sidebarPane ? (
+        {sidebarPane ? (
           selectableCardContent
         ) : (
           <View>

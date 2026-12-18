@@ -1,4 +1,3 @@
-import { folderMultilineRowLayout } from "@t3tools/client-runtime/thread-row-layout";
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { useGT, useMessages } from "gt-react-native";
 
@@ -507,14 +506,6 @@ export function HomeScreen(props: HomeScreenProps) {
     collapsedKeys: collapsedProjectFolderKeys,
     selectedThreadKey,
   });
-  const folderRowLayout = useMemo(
-    () => (multiline ? folderMultilineRowLayout(rowLayout) : undefined),
-    [multiline, rowLayout],
-  );
-  const folderOutlineRowLayout = useMemo(
-    () => folderMultilineRowLayout(rowLayout, { outline: true }),
-    [rowLayout],
-  );
   const now = useThreadListNow(props.threads);
   const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
   const {
@@ -797,8 +788,7 @@ export function HomeScreen(props: HomeScreenProps) {
       <ThreadListRow
         threadSwipes={threadSwipes}
         rowLayout={rowLayout}
-        folderRowLayout={folderRowLayout}
-        folderOutlineRowLayout={folderOutlineRowLayout}
+        folderRowsAsCards={multiline}
         pane={sidebarSurface ? "sidebar" : "screen"}
         selected={threadKey === selectedThreadKey}
         selectionMode={selectionMode}
@@ -912,8 +902,7 @@ export function HomeScreen(props: HomeScreenProps) {
     folderScopeByKey,
     threadSearchMatchByKey,
     rowLayout,
-    folderRowLayout,
-    folderOutlineRowLayout,
+    multiline,
     threadSwipes,
   };
 

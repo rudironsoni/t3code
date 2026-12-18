@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  folderMultilineRowLayout,
   insertSidebarRowSpacer,
   MOBILE_DEFAULT_STORED_LAYOUT,
   moveSidebarRowToken,
@@ -106,40 +105,4 @@ it("takes the newest agent set across servers, and none older than a local edit"
   });
   expect(newestAgentSidebarRowLayout(configs, "2026-11-29")).toBeNull();
   expect(newestAgentSidebarRowLayout([config("")], "")).toBeNull();
-});
-
-it("lays a two-line folder row out as desktop does, without the project the folder names", () => {
-  const folder = folderMultilineRowLayout(
-    resolveSidebarRowLayout({}, MOBILE_DEFAULT_STORED_LAYOUT),
-  );
-  expect(ids(folder.top)).toEqual(["title", "time"]);
-  expect(ids(folder.middle)).toEqual([]);
-  expect(ids(folder.bottom)).toEqual(["environment", "spacer", "pullRequest", "agents"]);
-  expect(ids(folder.hidden)).toContain("projectIcon");
-  expect(folder.keepLines).toEqual(["bottom"]);
-});
-
-it("lays a grouped folder row out from the configured layout, as desktop's outline rows do", () => {
-  const outline = folderMultilineRowLayout(
-    resolveSidebarRowLayout({
-      top: ["title", "spacer", "time", "projectIcon"],
-      middle: ["environment", "spacer", "subagents", "agents"],
-      bottom: ["projectName", "branch", "spacer", "issues", "pullRequest"],
-    }),
-    { outline: true },
-  );
-  expect(ids(outline.top)).toEqual(["title"]);
-  expect(ids(outline.bottom)).toEqual([
-    "environment",
-    "spacer",
-    "subagents",
-    "branch",
-    "spacer",
-    "issues",
-    "terminals",
-    "pullRequest",
-    "agents",
-  ]);
-  expect(ids(outline.hidden)).toEqual(expect.arrayContaining(["time", "projectIcon"]));
-  expect(outline.keepLines).toEqual(["bottom"]);
 });

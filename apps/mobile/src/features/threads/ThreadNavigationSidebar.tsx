@@ -1,4 +1,3 @@
-import { folderMultilineRowLayout } from "@t3tools/client-runtime/thread-row-layout";
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { useGT, useMessages } from "gt-react-native";
 import { useActiveNewTask } from "../../state/active-new-task";
@@ -355,14 +354,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     collapsedKeys: collapsedProjectFolderKeys,
     selectedThreadKey,
   });
-  const folderRowLayout = useMemo(
-    () => (multiline ? folderMultilineRowLayout(rowLayout) : undefined),
-    [multiline, rowLayout],
-  );
-  const folderOutlineRowLayout = useMemo(
-    () => folderMultilineRowLayout(rowLayout, { outline: true }),
-    [rowLayout],
-  );
   const now = useThreadListNow(threads);
   const {
     providersByEnvironmentId,
@@ -545,8 +536,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     rowPermissionsByEnvironmentId,
     threadSearchMatchByKey,
     rowLayout,
-    folderRowLayout,
-    folderOutlineRowLayout,
+    multiline,
     threadSwipes,
     listedThreadGroups,
   };
@@ -613,8 +603,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           <ThreadListRow
             threadSwipes={threadSwipes}
             rowLayout={rowLayout}
-            folderRowLayout={folderRowLayout}
-            folderOutlineRowLayout={folderOutlineRowLayout}
+            folderRowsAsCards={multiline}
             selectionMode={selectionMode}
             multiSelected={selectedThreadKeys.has(threadKey)}
             onStartMultiSelect={startSelection}
