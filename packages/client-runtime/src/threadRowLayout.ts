@@ -353,9 +353,9 @@ const FOLDER_ROW_OMITTED = new Set<SidebarRowItemId>([
 ]);
 
 /**
- * A two-line row in a boring sidebar project folder, as desktop draws it: the title line keeps its
- * items and the time, every other line joins one line under it, and the folder already names the
- * project.
+ * A two-line row in a boring sidebar project folder, as desktop draws it: a one-line title keeps its
+ * line's items and the time, every other line joins one line under it, and the folder already names
+ * the project.
  */
 export function folderMultilineRowLayout(layout: SidebarRowLayout): SidebarRowLayout {
   const titleLine =
@@ -369,7 +369,7 @@ export function folderMultilineRowLayout(layout: SidebarRowLayout): SidebarRowLa
   const time = visible.find((token) => token.id === "time");
   return {
     top: [
-      ...(title ? [title] : []),
+      ...(title ? [{ ...title, form: "truncate" as const }] : []),
       ...withoutStraySpacers(kept(layout[titleLine])),
       ...(time ? [time] : []),
     ],

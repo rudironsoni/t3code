@@ -139,15 +139,17 @@ const SIDEBAR_CARD_CONTAINER_LAYOUT = {
   paddingRight: 12,
 };
 const GROUP_ROW_MIN_HEIGHT = Platform.OS === "android" ? 48 : 44;
+// The title sits where the rail's elbow meets it; a second line grows the row downward.
+const GROUP_ELBOW_Y = GROUP_ROW_MIN_HEIGHT / 2;
 const GROUP_CARD_CONTAINER_LAYOUT = {
   ...CARD_CONTAINER_LAYOUT,
   minHeight: GROUP_ROW_MIN_HEIGHT,
-  justifyContent: "center" as const,
+  paddingTop: GROUP_ELBOW_Y - TITLE_LINE_HEIGHT / 2,
 };
 const SIDEBAR_GROUP_CARD_CONTAINER_LAYOUT = {
   ...SIDEBAR_CARD_CONTAINER_LAYOUT,
   minHeight: GROUP_ROW_MIN_HEIGHT,
-  justifyContent: "center" as const,
+  paddingTop: GROUP_ELBOW_Y - TITLE_LINE_HEIGHT / 2,
 };
 const GROUP_CONTENT_LAYOUT = { paddingLeft: TITLE_INSET } as const;
 const GROUP_RAIL_ELBOW_WIDTH = 8;
@@ -170,7 +172,7 @@ const GROUP_RAIL_SIDEBAR_LAYOUT = {
 const GROUP_RAIL_CONTINUATION_LAYOUT = {
   position: "absolute" as const,
   left: 0,
-  top: "50%" as const,
+  top: GROUP_ELBOW_Y,
   marginTop: -GROUP_RAIL_RADIUS,
   bottom: 0,
   width: GROUP_RAIL_STROKE,
@@ -180,7 +182,7 @@ const GROUP_RAIL_ELBOW_CLIP_LAYOUT = {
   left: 0,
   top: 0,
   width: GROUP_RAIL_ELBOW_WIDTH,
-  height: "50%" as const,
+  height: GROUP_ELBOW_Y,
   overflow: "hidden" as const,
 };
 // Only the left edge, bottom edge and the corner between them show through the clipping parent.
