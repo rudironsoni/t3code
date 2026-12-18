@@ -509,8 +509,6 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const canUseInspectorColumn = useCanUseSplitInspector() && inspectorPreview === undefined;
   const canUseInspector = useCanUseInspectorSheet() && inspectorPreview === undefined;
   const split = useOptionalSplitView();
-  // Phones show the inspector's panes as the thread's tabs, in place over the conversation.
-  const usesDockTabs = !canUseInspectorColumn && inspectorPreview === undefined;
   const [findOpen, setFindOpen] = useState(false);
   const [dockTab, setDockTab] = useState<ThreadSurfaceId>("chat");
   const [openedDockTabs, setOpenedDockTabs] = useState<ReadonlySet<ThreadSurfaceId>>(
@@ -631,6 +629,13 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const promptSuggestion = usePromptSuggestion(environmentId, shell, projection?.runs ?? []);
   const isProviderSubagent = shell !== null && isProviderNativeSubagentThread(shell.source);
   const handoffClosesComposer = shell !== null && threadHandoffClosesComposer(shell.handoff);
+  // Phones show the inspector's panes as the thread's tabs, in place over the conversation. The
+  // dock rides the composer, so threads without one (provider subagents, closing handoffs) don't.
+  const usesDockTabs =
+    !canUseInspectorColumn &&
+    inspectorPreview === undefined &&
+    !isProviderSubagent &&
+    !handoffClosesComposer;
   const canMoveThreads = useCanMoveThreads(environmentId);
   const canMoveWorkspace =
     useCanMoveThreadWorkspace(environmentId) &&
@@ -1235,6 +1240,10 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
               : {}),
           };
         })();
+  // A tab whose surface went away (its last side chat or task ended) returns to the chat.
+  if (surfaceDock !== null && dockTab !== "chat" && surfaceDock[dockTab] === undefined) {
+    setDockTab("chat");
+  }
   const dockedActionIds: ReadonlySet<string> =
     surfaceDock === null ? new Set() : new Set(["devices", "browser", "files", "git", "terminal"]);
   // apps/mobile shows these beside its floating working control; here they are header buttons.

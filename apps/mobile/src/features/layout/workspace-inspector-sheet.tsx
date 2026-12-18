@@ -80,7 +80,8 @@ function InspectorTabs(props: {
       importantForAccessibility={props.open ? "auto" : "no-hide-descendants"}
       style={[StyleSheet.absoluteFill, { zIndex: 10, display: props.open ? "flex" : "none" }]}
     >
-      <InspectorSheetContext value={close}>
+      {/* Null while hidden, so panes that stream (Agents, Background work) can unmount. */}
+      <InspectorSheetContext value={props.open ? close : null}>
         <RoutedFormSheetContext value={false}>
           {/* iOS scrolls the panes under the floating footer, like the home tabs, with the footer
               as their bottom inset; elsewhere they end above it. */}

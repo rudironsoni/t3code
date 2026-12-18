@@ -1068,12 +1068,15 @@ function ThreadRouteContent(
   );
   const renderAgentsInspector = () =>
     environmentId !== null && threadId !== null ? (
-      <ThreadAgentsInspectorWhileVisible
+      <InspectorWhileVisible
         key={`${environmentId}:${threadId}`}
         active={inspectorMode === "agents"}
-        environmentId={environmentId}
-        threadId={ThreadId.make(threadId)}
-      />
+      >
+        <ThreadAgentsSheet
+          presentation="inspector"
+          route={{ params: { environmentId, threadId: ThreadId.make(threadId) } }}
+        />
+      </InspectorWhileVisible>
     ) : null;
   const renderLinksInspector = () =>
     environmentId !== null && threadId !== null ? (
@@ -1084,10 +1087,12 @@ function ThreadRouteContent(
     ) : null;
   const renderBackgroundInspector = () =>
     environmentId !== null && threadId !== null ? (
-      <ThreadBackgroundWorkSheet
-        presentation="inspector"
-        route={{ params: { environmentId, threadId: ThreadId.make(threadId) } }}
-      />
+      <InspectorWhileVisible active={inspectorMode === "background"}>
+        <ThreadBackgroundWorkSheet
+          presentation="inspector"
+          route={{ params: { environmentId, threadId: ThreadId.make(threadId) } }}
+        />
+      </InspectorWhileVisible>
     ) : null;
   const renderSideChatsInspector = () => (
     <InspectorSheetContext.Consumer>
@@ -1147,6 +1152,16 @@ function ThreadRouteContent(
         }}
       />
     ) : null;
+  // A tab whose surface went away (its last side chat, task or link) closes back to the chat.
+  if (
+    selectedThread !== null &&
+    ((chosenInspectorMode === "side-chats" && sideChats.length === 0) ||
+      (chosenInspectorMode === "background" && tasks.length === 0) ||
+      (chosenInspectorMode === "links" &&
+        (selectedThread.pullRequests?.length ?? 0) + (selectedThread.issues?.length ?? 0) === 0))
+  ) {
+    setChosenInspectorMode(null);
+  }
   const inspectorContent: InspectorContent | null =
     inspectorMode === null
       ? null
@@ -1376,8 +1391,18 @@ function ThreadRouteContent(
   const dockTurnSubagents = useThreadTurnSubagents(selectedThreadDetailRef);
   const dockBottomInset = threadSurfaceDockBottom(useComposerBottomInset());
   // Phones get the dock as the thread's tabs; wider layouts keep the header and inspector column.
+  // The dock gives way to a provider subagent's bar, a pending question, a failed creation and a
+  // closing handoff; the More actions menu keeps these surfaces reachable then.
   const surfaceDock: ThreadSurfaceDockEntries | undefined = (() => {
-    if (props.inspectorPresentation || layout.variant !== "compact" || selectedThread === null) {
+    if (
+      props.inspectorPresentation ||
+      layout.variant !== "compact" ||
+      selectedThread === null ||
+      isProviderNativeSubagentThread(selectedThread.source) ||
+      requests.activePendingUserInput !== null ||
+      selectedThreadCreation?.outcome?.kind === "failed" ||
+      threadHandoffClosesComposer(selectedThread.handoff)
+    ) {
       return undefined;
     }
     const routeParams = {
@@ -1962,19 +1987,10 @@ function ThreadInspectorPreviewWhileVisible(props: Parameters<typeof ThreadInspe
   return panes.auxiliaryPaneVisible ? <ThreadInspectorPreview {...props} /> : null;
 }
 
-/** Avoids keeping overview derivations and live timers active while the Agents pane is detached or hidden. */
-function ThreadAgentsInspectorWhileVisible(props: {
-  readonly active: boolean;
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
-}) {
+/** Avoids keeping live subscriptions and timers (Agents, Background work) running while their pane is hidden. */
+function InspectorWhileVisible(props: { readonly active: boolean; readonly children: ReactNode }) {
   const { panes } = useWorkspacePaneState();
   const closeInspectorSheet = use(InspectorSheetContext);
   if (!props.active || (!panes.auxiliaryPaneVisible && closeInspectorSheet === null)) return null;
-  return (
-    <ThreadAgentsSheet
-      presentation="inspector"
-      route={{ params: { environmentId: props.environmentId, threadId: props.threadId } }}
-    />
-  );
+  return props.children;
 }
