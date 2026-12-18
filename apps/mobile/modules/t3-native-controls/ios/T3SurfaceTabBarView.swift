@@ -94,7 +94,17 @@ final class T3SurfaceTabBarView: ExpoView, UITabBarDelegate {
     let id = ids[item.tag]
     if momentaryTabs.contains(id), let current = itemsById[selectedTab] {
       tabBar.selectedItem = current
+    } else {
+      reconcileSoon()
     }
     onSelectTab(["id": id])
+  }
+
+  // A tap only asks JS to switch. A bar whose `selectedTab` never follows (one left mounted under
+  // another tab) would keep showing the tap, so it falls back to the prop once JS had time to answer.
+  private func reconcileSoon() {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+      self?.updateSelection()
+    }
   }
 }

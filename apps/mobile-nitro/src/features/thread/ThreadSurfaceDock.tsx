@@ -53,15 +53,12 @@ const SURFACES: ReadonlyArray<readonly [ThreadSurfaceId, string, string]> = [
   ["terminal", "terminal", msg("Terminal")],
 ];
 
-const MOMENTARY_TABS: ThreadSurfaceId[] = ["browser", "devices", "terminal"];
-
 interface NativeSurfaceTabBarProps extends SharedViewProps {
   ids?: ReadonlyArray<string>;
   symbols?: ReadonlyArray<string>;
   labels?: ReadonlyArray<string>;
   badges?: ReadonlyArray<number>;
   selectedId?: string;
-  momentaryIds?: ReadonlyArray<string>;
   selectedColor?: string;
   appearance?: string;
 }
@@ -88,9 +85,6 @@ const NativeSurfaceTabBar = registerView("SurfaceTabBarView", () => new SurfaceT
   },
   selectedId: (view, value) => {
     view.selectedId = value ?? "";
-  },
-  momentaryIds: (view, value) => {
-    view.momentaryIds = value ? [...value] : [];
   },
   selectedColor: (view, value) => {
     view.selectedColor = value ?? "";
@@ -129,7 +123,6 @@ function NativeDock(props: {
         labels={surfaces.map(([, , label]) => m(label))}
         badges={surfaces.map(([id]) => props.entries[id]?.badge ?? 0)}
         selectedId={props.active}
-        momentaryIds={MOMENTARY_TABS}
         selectedColor={theme.primary}
         appearance={theme.appearance}
         layout={{ width: surfaces.length * BUTTON_SIZE + DOCK_PADDING * 2, height: DOCK_HEIGHT }}
