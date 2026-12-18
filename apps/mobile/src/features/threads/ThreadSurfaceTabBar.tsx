@@ -1,15 +1,22 @@
-import { Pressable, View } from "react-native";
+import { Pressable, View, useWindowDimensions } from "react-native";
 
 import { AppText } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import type { ThreadSurfaceDockEntries, ThreadSurfaceId } from "./ThreadSurfaceDock";
-import { DOCK_BUTTON_SIZE, DOCK_HEIGHT, DOCK_PADDING } from "./thread-surface-dock-metrics";
+import {
+  DOCK_BUTTON_SIZE,
+  DOCK_HEIGHT,
+  DOCK_PADDING,
+  dockTabWidth,
+} from "./thread-surface-dock-metrics";
 
 const ICONS: Record<ThreadSurfaceId, AppSymbolName> = {
   chat: "bubble.left",
   agents: "person.2",
+  "side-chats": "bubble.left.and.bubble.right",
+  background: "bolt.horizontal.circle",
   links: PullRequestGlyph.pullRequest,
   diffs: "file.diff",
   files: "folder",
@@ -26,6 +33,7 @@ export interface ThreadSurfaceTabBarProps {
 }
 
 export function ThreadSurfaceTabBar(props: ThreadSurfaceTabBarProps) {
+  const tabWidth = dockTabWidth(props.ids.length, useWindowDimensions().width);
   return (
     <GlassSurface style={{ borderRadius: DOCK_HEIGHT / 2 }}>
       <View
@@ -51,7 +59,7 @@ export function ThreadSurfaceTabBar(props: ThreadSurfaceTabBarProps) {
                   : "items-center justify-center rounded-full active:bg-subtle"
               }
               style={{
-                width: DOCK_BUTTON_SIZE,
+                width: tabWidth,
                 height: DOCK_BUTTON_SIZE,
                 opacity: entry.disabled ? 0.4 : 1,
               }}

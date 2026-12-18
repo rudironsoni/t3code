@@ -173,7 +173,8 @@ import {
   ThreadInspectorPreviewContext,
   type ThreadInspectorPreviewTarget,
 } from "./threadInspectorContext.ts";
-import { BackgroundWorkLines } from "./ThreadBackgroundWorkScreen.tsx";
+import { BackgroundWorkLines, ThreadBackgroundWorkScreen } from "./ThreadBackgroundWorkScreen.tsx";
+import { ThreadSideChatsPane } from "./ThreadSideChatsPane.tsx";
 import { ThreadGuestShareBar, useThreadGuestShare } from "./ThreadGuestShareBar.tsx";
 import { useCanShareWithGuest } from "./ThreadGuestShareScreen.tsx";
 import { ThreadHandoffCard } from "./ThreadHandoffCard.tsx";
@@ -454,9 +455,18 @@ function useSyncingMessages(threadRef: ScopedThreadRef, hasDetail: boolean) {
 // iOS scrolls these lists under the floating dock, like the home tabs. The others stop above it.
 const DOCK_SCROLL_TABS: ReadonlySet<ThreadSurfaceId> = new Set([
   "agents",
+  "side-chats",
+  "background",
   "links",
   "diffs",
   "files",
+]);
+
+// Phones reach these as dock tabs instead.
+const DOCK_TAB_MENU_IDS: ReadonlySet<string> = new Set([
+  "thread-agents",
+  "thread-side-chats",
+  "thread-background-work",
 ]);
 
 /** The inspector pane each in-place tab shows. */
@@ -1131,6 +1141,22 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           return {
             chat: { onPress: () => selectDockTab("chat") },
             agents: { onPress: () => selectDockTab("agents") },
+            ...(sideChats.length > 0
+              ? {
+                  "side-chats": {
+                    badge: pendingSideChats.length,
+                    onPress: () => selectDockTab("side-chats"),
+                  },
+                }
+              : {}),
+            ...(backgroundTasks.length > 0
+              ? {
+                  background: {
+                    badge: backgroundTasks.length,
+                    onPress: () => selectDockTab("background"),
+                  },
+                }
+              : {}),
             ...(linkCount > 0
               ? {
                   links: { badge: linkCount, onPress: () => selectDockTab("links") },
@@ -1283,7 +1309,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
         : projectTitle);
   // Merge back lives only in the Git menu, so it stays in the header when the dock replaces that menu.
   const dockMenuItems = [
-    ...threadMenuItems,
+    ...threadMenuItems.filter((item) => !DOCK_TAB_MENU_IDS.has(item.id)),
     ...gitMenu.items.filter((item) => item.id === "git-merge-back"),
   ];
   const headerMenuCount =
@@ -1417,6 +1443,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     usesDockTabs &&
     dockTab !== "chat" &&
     (dockTab === "links" ||
+      dockTab === "side-chats" ||
+      dockTab === "background" ||
       inspectorPanes.find((pane) => pane.key === DOCK_TAB_PANES[dockTab])?.headerShown !== false);
 
   return (
@@ -1535,7 +1563,11 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                 const pane =
                   tab === "links"
                     ? { render: () => <ThreadPullRequestsScreen inspector={threadRef} /> }
-                    : inspectorPanes.find((candidate) => candidate.key === DOCK_TAB_PANES[tab]);
+                    : tab === "side-chats"
+                      ? { render: () => <ThreadSideChatsPane sideChats={sideChats} /> }
+                      : tab === "background"
+                        ? { render: () => <ThreadBackgroundWorkScreen inspector={threadRef} /> }
+                        : inspectorPanes.find((candidate) => candidate.key === DOCK_TAB_PANES[tab]);
                 if (pane === undefined) return null;
                 const active = tab === dockTab;
                 return (

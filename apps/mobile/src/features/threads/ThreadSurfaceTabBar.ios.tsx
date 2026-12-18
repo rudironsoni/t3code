@@ -1,10 +1,10 @@
 import { requireNativeView } from "expo";
-import type { NativeSyntheticEvent, ViewProps } from "react-native";
+import { useWindowDimensions, type NativeSyntheticEvent, type ViewProps } from "react-native";
 
 import { useControlTheme } from "../../components/ui/useControlTheme";
 import type { ThreadSurfaceId } from "./ThreadSurfaceDock";
 import type { ThreadSurfaceTabBarProps } from "./ThreadSurfaceTabBar";
-import { DOCK_BUTTON_SIZE, DOCK_HEIGHT, DOCK_PADDING } from "./thread-surface-dock-metrics";
+import { DOCK_HEIGHT, DOCK_PADDING, dockTabWidth } from "./thread-surface-dock-metrics";
 
 interface NativeSurfaceTab {
   readonly id: ThreadSurfaceId;
@@ -29,6 +29,8 @@ const NativeSurfaceTabBar = requireNativeView<
 const ICONS: Record<ThreadSurfaceId, Pick<NativeSurfaceTab, "symbol" | "asset">> = {
   chat: { symbol: "bubble.left" },
   agents: { symbol: "person.2" },
+  "side-chats": { symbol: "bubble.left.and.bubble.right" },
+  background: { symbol: "bolt.horizontal.circle" },
   links: { asset: "pull-request" },
   diffs: { symbol: "plus.forwardslash.minus" },
   files: { symbol: "folder" },
@@ -42,6 +44,7 @@ const MOMENTARY_TABS: ReadonlyArray<ThreadSurfaceId> = ["browser", "devices", "t
 /** The system tab bar, so the dock slides and refracts like the workspace tabs. */
 export function ThreadSurfaceTabBar(props: ThreadSurfaceTabBarProps) {
   const { colors, colorScheme } = useControlTheme();
+  const tabWidth = dockTabWidth(props.ids.length, useWindowDimensions().width);
   return (
     <NativeSurfaceTabBar
       // UIKit loses accessible names when updating nil-titled items in place.
@@ -61,7 +64,7 @@ export function ThreadSurfaceTabBar(props: ThreadSurfaceTabBarProps) {
         const entry = props.entries[nativeEvent.id as ThreadSurfaceId];
         if (entry && !entry.disabled) entry.onPress();
       }}
-      style={{ width: props.ids.length * DOCK_BUTTON_SIZE + DOCK_PADDING * 2, height: DOCK_HEIGHT }}
+      style={{ width: props.ids.length * tabWidth + DOCK_PADDING * 2, height: DOCK_HEIGHT }}
     />
   );
 }
