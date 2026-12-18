@@ -1310,24 +1310,22 @@ function ThreadDetailBody(
   // A send keeps the JS thread busy, so the composer's layout events arrive late, and the feed
   // caught up on its collapse in one jump after the keyboard had closed. Follow the editor row's
   // animated height on the UI thread instead; it leads the measured layout by a frame.
-  const measureComposerOverlay = (laidOutHeight?: number) => {
+  const measureComposerOverlay = () => {
     "worklet";
     const overlay = measure(composerOverlayRef);
-    // measure() is null while the screen is detached (mid-push, hidden pane); keeping the
-    // initial estimate then left the feed's last rows under the composer until the next layout.
-    if (overlay === null) {
-      if (laidOutHeight !== undefined) contentInsetEndAdjustment.set(laidOutHeight);
-      return;
-    }
+    if (overlay === null) return;
     const row = measure(composerRowRef);
+    const rowHeight = composerRowHeight.get();
+    // The row's height arrives from the composer a moment after its first layout; correcting by
+    // a 0 height then took a whole row off the inset, and nothing measured again until it changed.
     contentInsetEndAdjustment.set(
-      overlay.height + (row === null ? 0 : composerRowHeight.get() - row.height),
+      overlay.height + (row === null || rowHeight === 0 ? 0 : rowHeight - row.height),
     );
   };
   useAnimatedReaction(
     () => composerRowHeight.get(),
     (height, previous) => {
-      if (!questionInFlow && previous !== null && height !== previous) measureComposerOverlay();
+      if (!questionInFlow && height > 0 && height !== previous) measureComposerOverlay();
     },
     [questionInFlow],
   );
@@ -1367,9 +1365,9 @@ function ThreadDetailBody(
   const usageLimitsOpen = usageLimitsReport !== null && activeUserInputRequestId === null;
   const [usageLimitsLayout, setUsageLimitsLayout] = useState({ overlay: 0, panel: 0 });
   const handleComposerOverlayLayout = (event: LayoutChangeEvent) => {
-    const overlay = event.nativeEvent.layout.height;
-    if (!questionInFlow) scheduleOnUI(measureComposerOverlay, overlay);
+    if (!questionInFlow) scheduleOnUI(measureComposerOverlay);
     if (!usageLimitsOpen) return;
+    const overlay = event.nativeEvent.layout.height;
     setUsageLimitsLayout((current) =>
       current.overlay === overlay ? current : { ...current, overlay },
     );
@@ -1428,12 +1426,15 @@ function ThreadDetailBody(
   );
   const userInputCoverageApplies = Platform.OS === "ios" && activeUserInputRequestId !== null;
   const questionStatusSpace = useAnimatedStyle(() => ({ height: floatingControlCoverage.value }));
+  const floatingBottomInset = controlInsets.bottom;
   const combinedContentInsetEndAdjustment = useSharedValue(estimatedOverlayHeight);
   useAnimatedReaction(
     () =>
       questionInFlow
         ? 0
         : contentInsetEndAdjustment.value +
+          // The floating overlay sits this far above the screen edge (reserved system regions).
+          floatingBottomInset +
           // The feed's last row keeps a gap above the composer; the status row grows from it.
           Math.max(FEED_END_GAP, floatingControlCoverage.value) +
           (userInputCoverageApplies
@@ -1442,7 +1443,7 @@ function ThreadDetailBody(
     (value) => {
       combinedContentInsetEndAdjustment.set(value);
     },
-    [questionInFlow, userInputCoverageApplies],
+    [questionInFlow, userInputCoverageApplies, floatingBottomInset],
   );
   const composerPopoverLift = useDerivedValue(() =>
     withTiming(
@@ -1853,6 +1854,7 @@ function ThreadDetailBody(
     contentBottomInset: questionInFlow
       ? 0
       : estimatedOverlayHeight +
+        floatingBottomInset +
         (showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : FEED_END_GAP),
     contentMaxWidth,
     historyControls: props.historyControls,
