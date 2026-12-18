@@ -1771,6 +1771,8 @@ function ThreadRouteContent(
                 canFindInThread ? () => setFindThreadIdentity(routeThreadIdentity) : undefined
               }
               filesInDock={surfaceDock?.files !== undefined}
+              gitInDock={surfaceDock?.diffs !== undefined}
+              terminalInDock={surfaceDock?.terminal !== undefined}
               onReturnToThread={props.onReturnToThread}
             />
           )
