@@ -340,7 +340,7 @@ export function ThreadPullRequestsScreen(props?: {
             }
           : {})}
       />
-      <ScrollPage paddingHorizontal={8} paddingBottom={24}>
+      <ScrollPage paddingHorizontal={8} paddingBottom={24} lazy={props?.inspector !== undefined}>
         {lines.length === 0 && issues.length === 0 ? (
           <Text
             key="empty"
