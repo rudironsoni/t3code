@@ -112,6 +112,7 @@ import {
   useThreadHasSubagents,
   useThreadTurnSubagents,
 } from "./ThreadAgentsSheet";
+import { ThreadPullRequestsSheet } from "./ThreadPullRequestsSheet";
 import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useSelectedThreadGitActions } from "../../state/use-selected-thread-git-actions";
@@ -1008,6 +1009,14 @@ function ThreadRouteContent(
     setChosenInspectorMode("agents");
     showInspector();
   };
+  const handleOpenLinksInspector = () => {
+    if (selectedThread === null) {
+      return;
+    }
+    navigation.setParams({ inspector: undefined });
+    setChosenInspectorMode("links");
+    showInspector();
+  };
   useHardwareKeyboardCommand(
     props.inspectorPresentation ? EMPTY_THREAD_KEYBOARD_COMMANDS : AGENTS_THREAD_KEYBOARD_COMMANDS,
     () => {
@@ -1040,6 +1049,13 @@ function ThreadRouteContent(
         active={inspectorMode === "agents"}
         environmentId={environmentId}
         threadId={ThreadId.make(threadId)}
+      />
+    ) : null;
+  const renderLinksInspector = () =>
+    environmentId !== null && threadId !== null ? (
+      <ThreadPullRequestsSheet
+        presentation="inspector"
+        route={{ params: { environmentId, threadId } }}
       />
     ) : null;
   const renderFilesInspector = () =>
@@ -1103,6 +1119,7 @@ function ThreadRouteContent(
             { key: "files", render: renderFilesInspector, prewarm: true },
             { key: "git", render: renderGitInspector, prewarm: true },
             { key: "agents", render: renderAgentsInspector },
+            ...(inspectorMode === "links" ? [{ key: "links", render: renderLinksInspector }] : []),
             ...(props.renderInspector ? [{ key: "route", render: props.renderInspector }] : []),
           ],
         };
@@ -1315,9 +1332,8 @@ function ThreadRouteContent(
       environmentId: String(selectedThread.environmentId),
       threadId: String(selectedThread.id),
     };
-    const linkedPullRequestCount = selectedThread.pullRequests?.length ?? 0;
-    const firstIssue = selectedThread.issues?.[0];
-    const linkCount = linkedPullRequestCount + (selectedThread.issues?.length ?? 0);
+    const linkCount =
+      (selectedThread.pullRequests?.length ?? 0) + (selectedThread.issues?.length ?? 0);
     const workingTree = gitStatus.data?.workingTree;
     return {
       // The tab view swaps this for its own close.
@@ -1327,22 +1343,7 @@ function ThreadRouteContent(
         ? {
             links: {
               badge: linkCount,
-              onPress: () => {
-                if (linkedPullRequestCount > 0 || !firstIssue) {
-                  navigation.navigate("ThreadPullRequests", routeParams);
-                  return;
-                }
-                navigation.dispatch(
-                  StackActions.push("Issue", {
-                    environmentId: String(selectedThread.environmentId),
-                    projectId: String(firstIssue.projectId),
-                    tracker: firstIssue.tracker,
-                    host: firstIssue.host,
-                    scope: firstIssue.scope,
-                    issueKey: firstIssue.key,
-                  }),
-                );
-              },
+              onPress: handleOpenLinksInspector,
             },
           }
         : {}),

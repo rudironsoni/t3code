@@ -12993,6 +12993,8 @@
   "5576fbfe6ee82d77": "Chargement des fils…",
   "234faf7d865dd9e7": "Impossible de rechercher dans les messages des fils",
   "de4527462589ccca": ["Aucun fil dans ", ["project"]],
+  "bd1b7dcaebc94718": "Liens",
+  "77c0f975e83753fb": "Tickets",
   "660cc8dae49b790d": "Impossible d’envoyer le message en file d’attente",
   "5d10a3131a8d5949": "Automatisation",
   "4fb2612d7b539d95": "Impossible de reprendre la file d’attente",

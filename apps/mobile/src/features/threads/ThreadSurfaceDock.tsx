@@ -36,7 +36,7 @@ export const THREAD_SURFACE_DOCK_RESERVE = DOCK_HEIGHT + DOCK_GAP - 6;
 /** Room a tab keeps clear above the dock's bottom inset so the dock covers none of it. */
 export const THREAD_SURFACE_DOCK_FOOTER_HEIGHT = DOCK_HEIGHT + DOCK_GAP;
 
-const IN_PLACE_TABS: ReadonlySet<ThreadSurfaceId> = new Set(["agents", "diffs", "files"]);
+const IN_PLACE_TABS: ReadonlySet<ThreadSurfaceId> = new Set(["agents", "links", "diffs", "files"]);
 
 /**
  * The entries as the tab view offers them: Chat closes it, and surfaces that are routes of their
@@ -66,6 +66,7 @@ export function dockTabForInspectorMode(
   previewTarget: ThreadInspectorTarget | undefined,
 ): ThreadSurfaceId {
   if (mode === "git") return "diffs";
+  if (mode === "links") return "links";
   if (mode === "files" || mode === "route") return "files";
   if (mode === "preview" && previewTarget?.type === "device") return "devices";
   return "agents";

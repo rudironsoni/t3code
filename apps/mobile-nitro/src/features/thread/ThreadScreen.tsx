@@ -215,6 +215,7 @@ import {
   type ThreadSurfaceDockEntries,
   type ThreadSurfaceId,
 } from "./ThreadSurfaceDock.tsx";
+import { ThreadPullRequestsScreen } from "./ThreadPullRequestsScreen.tsx";
 
 // UIKit reuses a cell only for items of its type. One type per entry kind hands a scrolled-in
 // message a cell that already holds a message tree, so React updates it instead of rebuilding
@@ -1116,32 +1117,13 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     !usesDockTabs || shell === null
       ? null
       : (() => {
-          const firstIssue = shell.issues?.[0];
           const linkCount = (shell.pullRequests?.length ?? 0) + (shell.issues?.length ?? 0);
           return {
             chat: { onPress: () => selectDockTab("chat") },
             agents: { onPress: () => selectDockTab("agents") },
             ...(linkCount > 0
               ? {
-                  links: {
-                    badge: linkCount,
-                    onPress: () => {
-                      if ((shell.pullRequests?.length ?? 0) > 0 || firstIssue === undefined) {
-                        navigation.push("ThreadPullRequests", threadRef);
-                        return;
-                      }
-                      navigation.push("Issue", {
-                        environmentId,
-                        projectId: firstIssue.projectId,
-                        tracker: firstIssue.tracker,
-                        host: firstIssue.host,
-                        scope: firstIssue.scope,
-                        issueKey: firstIssue.key,
-                        title: firstIssue.title,
-                        url: firstIssue.url,
-                      });
-                    },
-                  },
+                  links: { badge: linkCount, onPress: () => selectDockTab("links") },
                 }
               : {}),
             ...(cwd === null
@@ -1513,9 +1495,10 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
               style={{ background: theme.screen }}
             >
               {[...openedDockTabs].map((tab) => {
-                const pane = inspectorPanes.find(
-                  (candidate) => candidate.key === DOCK_TAB_PANES[tab],
-                );
+                const pane =
+                  tab === "links"
+                    ? { render: () => <ThreadPullRequestsScreen inspector={threadRef} /> }
+                    : inspectorPanes.find((candidate) => candidate.key === DOCK_TAB_PANES[tab]);
                 if (pane === undefined) return null;
                 const active = tab === dockTab;
                 return (
