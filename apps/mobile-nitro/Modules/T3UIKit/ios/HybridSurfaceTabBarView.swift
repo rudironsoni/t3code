@@ -98,7 +98,10 @@ final class SurfaceTabBarHostView: UIView, UITabBarDelegate {
     if tabBar.items?.elementsEqual(barItems, by: ===) != true {
       tabBar.items = barItems
     }
-    applySelection(selectedId)
+    // A badge update between a tap and JS's answer must not undo the tap.
+    if selectedId != self.selectedId || tabBar.selectedItem.map({ item in barItems.contains { $0 === item } }) != true {
+      applySelection(selectedId)
+    }
     setNeedsLayout()
   }
 

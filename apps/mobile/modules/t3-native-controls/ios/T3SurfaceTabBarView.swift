@@ -75,7 +75,10 @@ final class T3SurfaceTabBarView: ExpoView, UITabBarDelegate {
     if tabBar.items?.elementsEqual(barItems, by: ===) != true {
       tabBar.items = barItems
     }
-    updateSelection()
+    // A badge update between a tap and JS's answer must not undo the tap; `selectedTab` does that.
+    if tabBar.selectedItem.map({ item in barItems.contains { $0 === item } }) != true {
+      updateSelection()
+    }
     setNeedsLayout()
   }
 
