@@ -68,11 +68,14 @@ export function NativeColumnContent(props: {
   );
 }
 
+// Panes that pad by `insets.bottom` scroll with UIKit's automatic inset, which already adds the
+// home indicator, so they get only the rest of the footer. `useContentBottomInset` gets all of it.
 function FloatingFooterInsets(props: { readonly footer: number; readonly children: ReactNode }) {
   const insets = useSafeAreaInsets();
-  if (props.footer <= insets.bottom) return props.children;
+  const bottom = props.footer - insets.bottom;
+  if (bottom <= insets.bottom) return props.children;
   return (
-    <SafeAreaInsetsContext value={{ ...insets, bottom: props.footer }}>
+    <SafeAreaInsetsContext value={{ ...insets, bottom }}>
       {props.children}
     </SafeAreaInsetsContext>
   );
