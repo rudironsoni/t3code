@@ -707,13 +707,7 @@ function ThreadDetailBody(
   const [sendingWithKeyboard, setSendingWithKeyboard] = useState(false);
   if (sendingWithKeyboard && !isKeyboardVisible) setSendingWithKeyboard(false);
   const hasSidebarTabBar = useSidebarWorkspaceTabs() === "picker";
-  const surfaceDockShown =
-    props.surfaceDock !== undefined &&
-    !props.draftMode &&
-    !isProviderSubagent &&
-    props.activePendingUserInput === null &&
-    props.creationState?.kind !== "failed" &&
-    !threadHandoffClosesComposer(props.selectedThread.handoff);
+  const surfaceDockShown = props.surfaceDock !== undefined && !props.draftMode;
   const screenBottomInset = useComposerBottomInset();
   // The dock sits inside the composer's bottom inset, so the keyboard covers it when it opens.
   const dockBottom = threadSurfaceDockBottom(screenBottomInset);
