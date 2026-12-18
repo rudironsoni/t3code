@@ -1387,18 +1387,8 @@ function ThreadRouteContent(
   const dockTurnSubagents = useThreadTurnSubagents(selectedThreadDetailRef);
   const dockBottomInset = threadSurfaceDockBottom(useComposerBottomInset());
   // Phones get the dock as the thread's tabs; wider layouts keep the header and inspector column.
-  // The dock gives way to a provider subagent's bar, a pending question, a failed creation and a
-  // closing handoff; the More actions menu keeps these surfaces reachable then.
-  const surfaceDock: ThreadSurfaceDockEntries | undefined = (() => {
-    if (
-      props.inspectorPresentation ||
-      layout.variant !== "compact" ||
-      selectedThread === null ||
-      isProviderNativeSubagentThread(selectedThread.source) ||
-      requests.activePendingUserInput !== null ||
-      selectedThreadCreation?.outcome?.kind === "failed" ||
-      threadHandoffClosesComposer(selectedThread.handoff)
-    ) {
+  const dockEntries: ThreadSurfaceDockEntries | undefined = (() => {
+    if (props.inspectorPresentation || layout.variant !== "compact" || selectedThread === null) {
       return undefined;
     }
     const routeParams = {
@@ -1736,6 +1726,17 @@ function ThreadRouteContent(
     setActivity((current) =>
       current?.kind === kind ? null : { thread: routeThreadIdentity, kind },
     );
+  // Under the composer the dock gives way to a provider subagent's bar, a pending question, a failed
+  // creation and a closing handoff; the More actions menu keeps its surfaces reachable then. An open
+  // tab keeps its own dock, so it stays a tab instead of turning into a sheet.
+  const surfaceDock =
+    selectedThread === null ||
+    isProviderNativeSubagentThread(selectedThread.source) ||
+    requests.activePendingUserInput !== null ||
+    selectedThreadCreation?.outcome?.kind === "failed" ||
+    threadHandoffClosesComposer(selectedThread.handoff)
+      ? undefined
+      : dockEntries;
   const hasSubagents = useThreadHasSubagents(
     props.inspectorPresentation ? null : selectedThreadDetailRef,
   );
@@ -1805,7 +1806,7 @@ function ThreadRouteContent(
               : undefined
           }
           content={
-            surfaceDock
+            dockEntries
               ? {
                   ...inspectorContent,
                   footer: {
@@ -1814,7 +1815,7 @@ function ThreadRouteContent(
                       <ThreadSurfaceDock
                         active={dockTabForInspectorMode(inspectorContent.active, previewTarget)}
                         bottom={dockBottomInset}
-                        entries={tabViewDockEntries(surfaceDock, close)}
+                        entries={tabViewDockEntries(dockEntries, close)}
                       />
                     ),
                   },
