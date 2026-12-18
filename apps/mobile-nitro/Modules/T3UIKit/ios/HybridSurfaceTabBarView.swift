@@ -50,6 +50,7 @@ final class SurfaceTabBarHostView: UIView, UITabBarDelegate {
   private var ids: [String] = []
   private var itemsById: [String: UITabBarItem] = [:]
   private var selectedId = ""
+  private var reconcileToken = 0
 
   override init(frame: CGRect) {
     super.init(frame: frame)
@@ -103,6 +104,7 @@ final class SurfaceTabBarHostView: UIView, UITabBarDelegate {
 
   func applySelection(_ id: String) {
     selectedId = id
+    reconcileToken += 1
     guard let item = itemsById[id], tabBar.selectedItem !== item else { return }
     tabBar.selectedItem = item
   }
@@ -126,10 +128,13 @@ final class SurfaceTabBarHostView: UIView, UITabBarDelegate {
   }
 
   // A tap only asks JS to switch. A bar whose `selectedId` never follows (one left mounted under
-  // another tab) would keep showing the tap, so it falls back to the prop once JS had time to answer.
+  // another tab, so hidden meanwhile) would keep showing the tap, so it falls back to the prop.
+  // A new prop or a newer tap cancels the fallback, so a bar that does follow never flips back.
   private func reconcileSoon() {
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-      guard let self, let item = self.itemsById[self.selectedId], self.tabBar.selectedItem !== item else { return }
+    reconcileToken += 1
+    let token = reconcileToken
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+      guard let self, self.reconcileToken == token, let item = self.itemsById[self.selectedId], self.tabBar.selectedItem !== item else { return }
       self.tabBar.selectedItem = item
     }
   }
