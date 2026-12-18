@@ -1240,8 +1240,12 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
               : {}),
           };
         })();
-  // A tab whose surface went away (its last side chat or task ended) returns to the chat.
-  if (surfaceDock !== null && dockTab !== "chat" && surfaceDock[dockTab] === undefined) {
+  // A tab whose surface went away (its last side chat or task ended), or whose dock did (a widened
+  // window), returns to the chat.
+  if (
+    dockTab !== "chat" &&
+    (!usesDockTabs || (surfaceDock !== null && surfaceDock[dockTab] === undefined))
+  ) {
     setDockTab("chat");
   }
   const dockedActionIds: ReadonlySet<string> =
