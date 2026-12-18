@@ -400,7 +400,7 @@ export interface ThreadRowContext {
   /** The typed search, which titles bold at once; searchQuery lags it until messages answer. */
   readonly titleQuery: string;
   readonly rowLayout: SidebarRowLayout;
-  /** Set on folder rows when they take two lines; see folderMultilineRowLayout. */
+  /** Set on folder rows when they take two lines, and always on grouped folder rows. */
   readonly folderRowLayout: SidebarRowLayout | undefined;
   readonly threadSwipes: ThreadSwipePreferences;
   readonly selected: boolean;
@@ -1698,6 +1698,7 @@ function ThreadListRowView(props: ThreadRowData) {
         <View layout={GROUP_CONTENT_LAYOUT}>
           {threadCardLines(
             {
+              layout: folderLayout,
               thread,
               wokeAt: item.item.wokeAt,
               pinned: item.item.pinned,

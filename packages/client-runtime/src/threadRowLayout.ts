@@ -355,15 +355,22 @@ const FOLDER_ROW_OMITTED = new Set<SidebarRowItemId>([
 /**
  * A two-line row in a boring sidebar project folder, as desktop draws it: a one-line title keeps its
  * line's items and the time, every other line joins one line under it, and the folder already names
- * the project.
+ * the project. A grouped (outline) row ends that line with its pull request and provider icon, always
+ * keeps it, and shows its status in place of the time.
  */
-export function folderMultilineRowLayout(layout: SidebarRowLayout): SidebarRowLayout {
+export function folderMultilineRowLayout(
+  layout: SidebarRowLayout,
+  options: { readonly outline?: boolean } = {},
+): SidebarRowLayout {
+  const outline = options.outline === true;
   const titleLine =
     (["top", "middle", "bottom"] as const).find((line) =>
       layout[line].some((token) => token.id === "title"),
     ) ?? "middle";
+  const endsOutline = (token: SidebarRowToken) =>
+    outline && (token.id === "pullRequest" || token.id === "agents");
   const kept = (tokens: ReadonlyArray<SidebarRowToken>) =>
-    tokens.filter((token) => !FOLDER_ROW_OMITTED.has(token.id));
+    tokens.filter((token) => !FOLDER_ROW_OMITTED.has(token.id) && !endsOutline(token));
   const visible = [...layout.top, ...layout.middle, ...layout.bottom];
   const title = visible.find((token) => token.id === "title");
   const time = visible.find((token) => token.id === "time");
@@ -371,18 +378,28 @@ export function folderMultilineRowLayout(layout: SidebarRowLayout): SidebarRowLa
     top: [
       ...(title ? [{ ...title, form: "truncate" as const }] : []),
       ...withoutStraySpacers(kept(layout[titleLine])),
-      ...(time ? [time] : []),
+      ...(time && !outline ? [time] : []),
     ],
     middle: [],
     bottom: withoutStraySpacers(
       (["top", "middle", "bottom"] as const)
         .filter((line) => line !== titleLine)
-        .flatMap((line) => kept(layout[line])),
+        .flatMap((line) => kept(layout[line]))
+        .concat(
+          (["pullRequest", "agents"] as const).flatMap((id) =>
+            visible.filter((token) => endsOutline(token) && token.id === id),
+          ),
+        ),
     ),
     hidden: [
       ...layout.hidden,
-      ...visible.filter((token) => token.id === "projectIcon" || token.id === "projectName"),
+      ...visible.filter(
+        (token) =>
+          token.id === "projectIcon" ||
+          token.id === "projectName" ||
+          (outline && token.id === "time"),
+      ),
     ],
-    keepLines: layout.keepLines.length > 0 ? ["bottom"] : [],
+    keepLines: layout.keepLines.length > 0 || outline ? ["bottom"] : [],
   };
 }

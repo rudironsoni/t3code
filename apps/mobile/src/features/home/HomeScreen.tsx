@@ -511,6 +511,10 @@ export function HomeScreen(props: HomeScreenProps) {
     () => (multiline ? folderMultilineRowLayout(rowLayout) : undefined),
     [multiline, rowLayout],
   );
+  const folderOutlineRowLayout = useMemo(
+    () => folderMultilineRowLayout(rowLayout, { outline: true }),
+    [rowLayout],
+  );
   const now = useThreadListNow(props.threads);
   const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
   const {
@@ -794,6 +798,7 @@ export function HomeScreen(props: HomeScreenProps) {
         threadSwipes={threadSwipes}
         rowLayout={rowLayout}
         folderRowLayout={folderRowLayout}
+        folderOutlineRowLayout={folderOutlineRowLayout}
         pane={sidebarSurface ? "sidebar" : "screen"}
         selected={threadKey === selectedThreadKey}
         selectionMode={selectionMode}
@@ -908,6 +913,7 @@ export function HomeScreen(props: HomeScreenProps) {
     threadSearchMatchByKey,
     rowLayout,
     folderRowLayout,
+    folderOutlineRowLayout,
     threadSwipes,
   };
 

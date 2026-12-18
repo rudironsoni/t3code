@@ -359,6 +359,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     () => (multiline ? folderMultilineRowLayout(rowLayout) : undefined),
     [multiline, rowLayout],
   );
+  const folderOutlineRowLayout = useMemo(
+    () => folderMultilineRowLayout(rowLayout, { outline: true }),
+    [rowLayout],
+  );
   const now = useThreadListNow(threads);
   const {
     providersByEnvironmentId,
@@ -542,6 +546,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     threadSearchMatchByKey,
     rowLayout,
     folderRowLayout,
+    folderOutlineRowLayout,
     threadSwipes,
     listedThreadGroups,
   };
@@ -609,6 +614,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             threadSwipes={threadSwipes}
             rowLayout={rowLayout}
             folderRowLayout={folderRowLayout}
+            folderOutlineRowLayout={folderOutlineRowLayout}
             selectionMode={selectionMode}
             multiSelected={selectedThreadKeys.has(threadKey)}
             onStartMultiSelect={startSelection}
