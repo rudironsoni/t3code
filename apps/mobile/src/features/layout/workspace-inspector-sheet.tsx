@@ -1,6 +1,7 @@
 import { createContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { BackHandler, Platform, StyleSheet, View } from "react-native";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
+import { FloatingFooterContext } from "./floating-footer-context";
 
 import { PaneContext } from "../../components/ui/Pane";
 import { PaneSheet } from "../../components/ui/PaneSheet";
@@ -87,9 +88,11 @@ function InspectorTabs(props: {
             <SafeAreaInsetsContext
               value={footer ? { ...insets, bottom: footerUnder ? footer.height : 0 } : insets}
             >
-              <PaneContext value="inspector">
-                <InspectorTabPanes content={props.content} onClose={() => close()} />
-              </PaneContext>
+              <FloatingFooterContext value={footerUnder}>
+                <PaneContext value="inspector">
+                  <InspectorTabPanes content={props.content} onClose={() => close()} />
+                </PaneContext>
+              </FloatingFooterContext>
             </SafeAreaInsetsContext>
           </View>
           {footer?.render(close)}
