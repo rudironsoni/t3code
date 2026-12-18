@@ -60,7 +60,7 @@ export function useContentBottomInset(): number {
 export function useSearchToolbarInset(search: AppBarSearch | undefined): number {
   const { layout } = useAdaptiveWorkspaceLayout();
   const usesNativeMailSearchToolbar = useNativeMailSearchToolbar();
-  const overFloatingFooter = use(FloatingFooterContext);
+  const overFloatingFooter = use(FloatingFooterContext) > 0;
   return search !== undefined &&
     !overFloatingFooter &&
     (search.compactToolbar ?? !layout.usesSplitView) &&

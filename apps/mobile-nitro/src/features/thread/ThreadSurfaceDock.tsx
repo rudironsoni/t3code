@@ -44,10 +44,11 @@ export const THREAD_SURFACE_DOCK_SPACE = DOCK_HEIGHT + 8;
 
 /**
  * Where the dock's frame ends above the screen edge. On iOS its glass lines up with the home
- * screen's system tab bar, which sits inside the bottom safe area (measured on device).
+ * screen's system tab bar, which sits inside the bottom safe area (measured on device), and never
+ * closer than 8 pt to the edge (Home-button iPhones).
  */
 export function threadSurfaceDockBottom(safeAreaBottom: number) {
-  return Platform.OS === "ios" ? Math.max(safeAreaBottom - 26, 0) : safeAreaBottom + 8;
+  return Platform.OS === "ios" ? Math.max(safeAreaBottom - 26, 8) : safeAreaBottom + 8;
 }
 
 const SURFACES: ReadonlyArray<readonly [ThreadSurfaceId, string, string]> = [
