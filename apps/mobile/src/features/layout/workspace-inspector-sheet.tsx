@@ -5,7 +5,7 @@ import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area
 import { PaneContext } from "../../components/ui/Pane";
 import { PaneSheet } from "../../components/ui/PaneSheet";
 import { RoutedFormSheetContext } from "../../components/ui/RoutedFormSheetContext";
-import { InspectorPanes } from "./inspector-host";
+import { InspectorPanes, InspectorTabPanes } from "./inspector-host";
 import type { InspectorContent } from "./inspector-panes";
 
 /**
@@ -84,7 +84,7 @@ function InspectorTabs(props: {
           <View style={{ flex: 1, marginBottom: footer?.height ?? 0 }}>
             <SafeAreaInsetsContext value={footer ? { ...insets, bottom: 0 } : insets}>
               <PaneContext value="inspector">
-                <InspectorPanes content={props.content} onClose={() => close()} />
+                <InspectorTabPanes content={props.content} onClose={() => close()} />
               </PaneContext>
             </SafeAreaInsetsContext>
           </View>

@@ -68,3 +68,6 @@ export function InspectorPanes(props: {
     </InspectorCloseContext>
   );
 }
+
+/** Android already swaps panes in place. */
+export const InspectorTabPanes = InspectorPanes;
