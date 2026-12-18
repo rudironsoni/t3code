@@ -1438,6 +1438,12 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     ],
   );
 
+  const dockPaneDrawsBar =
+    usesDockTabs &&
+    dockTab !== "chat" &&
+    (dockTab === "links" ||
+      inspectorPanes.find((pane) => pane.key === DOCK_TAB_PANES[dockTab])?.headerShown !== false);
+
   return (
     <ThreadInspectorPreviewContext.Provider
       value={canUseInspectorColumn ? openInspectorPreview : null}
@@ -1445,8 +1451,9 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       {shouldMountInspector ? <SplitInspector config={inspectorConfig} /> : null}
       {/* Native keyboard avoidance: the composer (last child) rides the keyboard, the list gains inset. */}
       <KeyboardInset anchorsToEnd layout={{ flex: 1 }} style={{ background: theme.screen }}>
-        {/* A tab's pane draws the bar while it is on screen; two bars would both claim it. */}
-        {usesDockTabs && dockTab !== "chat" ? null : (
+        {/* A tab's pane draws the bar while it is on screen; two bars would both claim it.
+            Browser and Devices draw in-pane chrome instead, so the thread keeps the bar there. */}
+        {dockPaneDrawsBar ? null : (
           <NavigationBar
             minimization="automatic"
             title={{
