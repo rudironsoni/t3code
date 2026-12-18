@@ -137,15 +137,17 @@ const SIDEBAR_CARD_CONTAINER_LAYOUT = {
   paddingRight: 12,
 };
 const GROUP_ROW_MIN_HEIGHT = Platform.OS === "android" ? 48 : 44;
+// The title sits where the rail's elbow meets it; a second line grows the row downward.
+const GROUP_ELBOW_Y = GROUP_ROW_MIN_HEIGHT / 2;
 const GROUP_CARD_CONTAINER_LAYOUT = {
   ...CARD_CONTAINER_LAYOUT,
   minHeight: GROUP_ROW_MIN_HEIGHT,
-  justifyContent: "center" as const,
+  paddingTop: GROUP_ELBOW_Y - TITLE_LINE_HEIGHT / 2,
 };
 const SIDEBAR_GROUP_CARD_CONTAINER_LAYOUT = {
   ...SIDEBAR_CARD_CONTAINER_LAYOUT,
   minHeight: GROUP_ROW_MIN_HEIGHT,
-  justifyContent: "center" as const,
+  paddingTop: GROUP_ELBOW_Y - TITLE_LINE_HEIGHT / 2,
 };
 const GROUP_CONTENT_LAYOUT = { paddingLeft: TITLE_INSET } as const;
 const GROUP_RAIL_ELBOW_WIDTH = 8;
@@ -168,7 +170,7 @@ const GROUP_RAIL_SIDEBAR_LAYOUT = {
 const GROUP_RAIL_CONTINUATION_LAYOUT = {
   position: "absolute" as const,
   left: 0,
-  top: "50%" as const,
+  top: GROUP_ELBOW_Y,
   marginTop: -GROUP_RAIL_RADIUS,
   bottom: 0,
   width: GROUP_RAIL_STROKE,
@@ -178,7 +180,7 @@ const GROUP_RAIL_ELBOW_CLIP_LAYOUT = {
   left: 0,
   top: 0,
   width: GROUP_RAIL_ELBOW_WIDTH,
-  height: "50%" as const,
+  height: GROUP_ELBOW_Y,
   overflow: "hidden" as const,
 };
 // Only the left edge, bottom edge and the corner between them show through the clipping parent.
@@ -383,6 +385,8 @@ export interface ThreadRowContext {
   /** The typed search, which titles bold at once; searchQuery lags it until messages answer. */
   readonly titleQuery: string;
   readonly rowLayout: SidebarRowLayout;
+  /** Folder rows render as full cards with the configured row layout. */
+  readonly folderRowsAsCards: boolean;
   readonly threadSwipes: ThreadSwipePreferences;
   readonly selected: boolean;
   readonly selectionMode: boolean;
@@ -745,7 +749,7 @@ interface ThreadCardProps {
   readonly hasQueuedMessages: boolean;
   readonly timeLabel: string;
   readonly context: CardContext;
-  /** Set for a thread in a group: the row shows only what differs from its siblings. */
+  /** Set for a thread in a group: the row keeps the configured layout but hides earlier providers. */
   readonly outline?: ThreadGroupRow | undefined;
   /** The card's colors on its surface; the screen's when omitted. */
   readonly tone?: ThreadRowTone;
@@ -842,7 +846,7 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
     tone.status ?? (card.showsWoke ? theme.working : (card.entry?.color(theme) ?? tone.time));
   return (
     <ThreadRowLines
-      layout={outline?.differences.layout ?? context.rowLayout}
+      layout={context.rowLayout}
       projectIconReplacement={props.projectIconReplacement}
       content={{
         tone,
@@ -1633,6 +1637,7 @@ function ThreadListRowView(props: ThreadRowData) {
       : rowStyles.sidebarTone;
   preloadRowIcons(theme, tone);
   const inFolder = variant === "folder";
+  const folderAsCard = inFolder && context.folderRowsAsCards;
   const folderCard = inFolder ? threadCardStatus(thread, item.item.wokeAt, context) : null;
   const syncDimmed =
     context.syncing === true &&
@@ -1643,6 +1648,7 @@ function ThreadListRowView(props: ThreadRowData) {
     !isDefaultSidebarRowLayout(context.rowLayout, MOBILE_DEFAULT_STORED_LAYOUT);
   const showsSlimIssues =
     variant !== "card" &&
+    !folderAsCard &&
     firstIssue !== undefined &&
     !context.rowLayout.hidden.some((token) => token.id === "issues");
   const grouped = outline !== undefined;
@@ -1661,7 +1667,7 @@ function ThreadListRowView(props: ThreadRowData) {
     ? sidebarPane
       ? SIDEBAR_GROUP_CARD_CONTAINER_LAYOUT
       : GROUP_CARD_CONTAINER_LAYOUT
-    : variant === "card"
+    : variant === "card" || folderAsCard
       ? sidebarPane
         ? SIDEBAR_CARD_CONTAINER_LAYOUT
         : CARD_CONTAINER_LAYOUT
@@ -1692,7 +1698,7 @@ function ThreadListRowView(props: ThreadRowData) {
           ) : null}
         </View>
       ) : (
-        (usesCustomLayout ? threadCardLines : defaultThreadCard)(
+        (usesCustomLayout || folderAsCard ? threadCardLines : defaultThreadCard)(
           {
             thread,
             wokeAt: item.item.wokeAt,
