@@ -12,8 +12,6 @@ export declare class SurfaceTabBarView extends View {
   labels: string[];
   badges: number[];
   selectedId: string;
-  /** Tabs that open somewhere else, so the bar never stays on them. */
-  momentaryIds: string[];
   selectedColor: string;
   appearance: string;
   setOnSelect(listener: ((id: string) => void) | undefined): void;

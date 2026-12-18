@@ -15,7 +15,6 @@ final class HybridSurfaceTabBarView: HybridSurfaceTabBarViewSpec {
   var labels: [String] = [] { didSet { if labels != oldValue { itemsDirty = true } } }
   var badges: [Double] = [] { didSet { if badges != oldValue { itemsDirty = true } } }
   var selectedId: String = "" { didSet { if selectedId != oldValue { selectionDirty = true } } }
-  var momentaryIds: [String] = [] { didSet { view.momentaryIds = Set(momentaryIds) } }
   var selectedColor: String = "" { didSet { if selectedColor != oldValue { colorDirty = true } } }
   var appearance: String = "light" {
     didSet { view.overrideUserInterfaceStyle = appearance == "dark" ? .dark : .light }
@@ -48,7 +47,6 @@ final class HybridSurfaceTabBarView: HybridSurfaceTabBarViewSpec {
 final class SurfaceTabBarHostView: UIView, UITabBarDelegate {
   let tabBar = UITabBar()
   var onSelect: (any Callback<(String), Void>)?
-  var momentaryIds: Set<String> = []
   private var ids: [String] = []
   private var itemsById: [String: UITabBarItem] = [:]
   private var selectedId = ""
@@ -123,9 +121,16 @@ final class SurfaceTabBarHostView: UIView, UITabBarDelegate {
   func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
     guard ids.indices.contains(item.tag) else { return }
     let id = ids[item.tag]
-    if momentaryIds.contains(id), let current = itemsById[selectedId] {
-      tabBar.selectedItem = current
-    }
+    reconcileSoon()
     onSelect?.callAndForget(id)
+  }
+
+  // A tap only asks JS to switch. A bar whose `selectedId` never follows (one left mounted under
+  // another tab) would keep showing the tap, so it falls back to the prop once JS had time to answer.
+  private func reconcileSoon() {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+      guard let self, let item = self.itemsById[self.selectedId], self.tabBar.selectedItem !== item else { return }
+      self.tabBar.selectedItem = item
+    }
   }
 }
