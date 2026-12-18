@@ -12640,6 +12640,8 @@
   "5576fbfe6ee82d77": "Loading threads…",
   "234faf7d865dd9e7": "Couldn't search thread messages",
   "de4527462589ccca": ["No threads in ", ["project"]],
+  "bd1b7dcaebc94718": "Links",
+  "77c0f975e83753fb": "Issues",
   "660cc8dae49b790d": "Could not send queued message",
   "5d10a3131a8d5949": "Automation",
   "4fb2612d7b539d95": "Could not resume queue",
