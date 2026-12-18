@@ -340,7 +340,6 @@ export function ThreadPullRequestsScreen(props?: {
             }
           : {})}
       />
-      {/* In the dock the pane is not its own route: only a List gets UIKit's inset below the bar. */}
       <ScrollPage paddingHorizontal={8} paddingBottom={24} lazy={props?.inspector !== undefined}>
         {lines.length === 0 && issues.length === 0 ? (
           <Text
