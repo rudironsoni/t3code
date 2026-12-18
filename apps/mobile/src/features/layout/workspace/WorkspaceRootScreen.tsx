@@ -74,7 +74,7 @@ function WorkspaceRootTitle(props: {
       <WorkspaceConnectionTitle
         brand={
           <CompactBrandTitle
-            accessibilityLabel={gt`${{ product: "T3 Code" }}, ${{ title: tabTitle }}`}
+            accessibilityLabel={gt`${{ product: "R3 Code" }}, ${{ title: tabTitle }}`}
             fit
           />
         }

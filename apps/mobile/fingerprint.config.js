@@ -16,6 +16,19 @@ module.exports = {
   nativeModuleSourceType: "files",
   extraSources: [
     { type: "contents", id: "appMajorVersion", contents: majorVersion },
+    // Prebuild embeds these files, but Expo hashes only their paths in the plugin options.
+    {
+      type: "file",
+      filePath: "assets/android-notification-icon.png",
+      reasons: ["notificationIcon"],
+    },
+    { type: "file", filePath: "assets/widget/T3Mark.svg", reasons: ["widgetLogo"] },
+    { type: "file", filePath: "src/widgets/AgentActivityWidget.tsx", reasons: ["initialLayout"] },
+    {
+      type: "file",
+      filePath: "src/widgets/SubscriptionUsage.android.tsx",
+      reasons: ["initialLayout"],
+    },
     // Expo skips symlinks when hashing local modules.
     {
       type: "file",

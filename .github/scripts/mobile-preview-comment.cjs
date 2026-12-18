@@ -1,5 +1,5 @@
-const PROJECT_ID = "d763fcb8-d37c-41ea-a773-b54a0ab4a454";
-const APP_SCHEME = "t3-code";
+const PROJECT_ID = process.env.R3CODE_EAS_PROJECT_ID;
+const APP_SCHEME = "r3code-preview";
 
 function readState(body) {
   const match = /^<!-- mobile-preview(?:-(android|ios))? (\{.*\}) -->/.exec(body ?? "");
@@ -51,6 +51,7 @@ function mergeState(previous, next) {
 }
 
 function render(state, runUrl) {
+  if (!PROJECT_ID) throw new Error("R3CODE_EAS_PROJECT_ID is required for preview links.");
   const platforms = ["android", "ios"];
   const cells = (value) => platforms.map((platform) => value(state[platform]));
   const rows = [

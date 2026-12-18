@@ -65,10 +65,10 @@ export function ListSearchToolbar(props: {
   }, [searching, closeSearch, navigation, isTabActive, section]);
   return (
     <AppBar
-      title="T3 Code"
+      title="R3 Code"
       titleContent={
         <WorkspaceBrandTitle
-          accessibilityLabel={gt`${{ product: "T3 Code" }}, ${{ title: m(LIST_TITLES[section]) }}`}
+          accessibilityLabel={gt`${{ product: "R3 Code" }}, ${{ title: m(LIST_TITLES[section]) }}`}
           onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
         />
       }
