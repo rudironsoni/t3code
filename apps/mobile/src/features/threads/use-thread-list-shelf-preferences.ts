@@ -85,6 +85,7 @@ export function useThreadListShelfPreferences() {
     workingShelfEnabled,
     workingShelfExpanded,
     boringSidebarEnabled,
+    multiline: loaded && preferencesResult.value.boringSidebarMultilineRows === true,
     collapsedProjectFolderKeys,
     toggledGroupKeys,
     toggleThreadGroup,

@@ -113,6 +113,17 @@ export function SettingsLabsRouteScreen() {
                 void savePreferences({ boringSidebarEnabled: value });
               }}
             />
+            {boringSidebarEnabled ? (
+              <SettingsSwitchRow
+                icon="folder"
+                label={gt`Two-line folder rows`}
+                subtitle={gt`Show folder threads on two lines: the title, then the items you place in Thread rows.`}
+                value={preferences.value.boringSidebarMultilineRows === true}
+                onValueChange={(value) =>
+                  void savePreferences({ boringSidebarMultilineRows: value })
+                }
+              />
+            ) : null}
             <SettingsSwitchRow
               icon="paintbrush"
               label={gt`Group color background`}
