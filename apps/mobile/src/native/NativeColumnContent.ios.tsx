@@ -75,8 +75,6 @@ function FloatingFooterInsets(props: { readonly footer: number; readonly childre
   const bottom = props.footer - insets.bottom;
   if (bottom <= insets.bottom) return props.children;
   return (
-    <SafeAreaInsetsContext value={{ ...insets, bottom }}>
-      {props.children}
-    </SafeAreaInsetsContext>
+    <SafeAreaInsetsContext value={{ ...insets, bottom }}>{props.children}</SafeAreaInsetsContext>
   );
 }
