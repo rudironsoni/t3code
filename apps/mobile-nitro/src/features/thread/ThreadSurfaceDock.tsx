@@ -1,4 +1,17 @@
-import { Text, View } from "nitro-ui-renderer";
+import { SurfaceTabBarView } from "app-t3uikit";
+import { Platform } from "nitro-ui-core";
+import { isLiquidGlassSupported } from "nitro-ui-glass";
+import {
+  registerView,
+  Text,
+  View,
+  type SharedViewProps,
+  viewPropsSetters,
+} from "nitro-ui-renderer";
+import { msg } from "gt-i18n";
+import { useCallback, useLayoutEffect, useRef } from "react";
+
+import { useMessages } from "../../i18n/messages.ts";
 
 import { GlassSurface } from "../../ui/GlassSurface.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -29,19 +42,113 @@ const DOCK_HEIGHT = BUTTON_SIZE + DOCK_PADDING * 2;
 /** Room a tab keeps clear above the bottom safe area for the dock floating over it. */
 export const THREAD_SURFACE_DOCK_SPACE = DOCK_HEIGHT + 16;
 
-const SURFACES: ReadonlyArray<readonly [ThreadSurfaceId, string]> = [
-  ["chat", "bubble.left"],
-  ["agents", "person.2"],
-  ["links", "arrow.triangle.pull"],
-  ["diffs", "plus.forwardslash.minus"],
-  ["files", "folder"],
-  ["browser", "globe"],
-  ["devices", "iphone"],
-  ["terminal", "terminal"],
+const SURFACES: ReadonlyArray<readonly [ThreadSurfaceId, string, string]> = [
+  ["chat", "bubble.left", msg("Chat")],
+  ["agents", "person.2", msg("Agents")],
+  ["links", "arrow.triangle.pull", msg("Links")],
+  ["diffs", "plus.forwardslash.minus", msg("Diffs")],
+  ["files", "folder", msg("Files")],
+  ["browser", "globe", msg("Browser")],
+  ["devices", "iphone", msg("Devices")],
+  ["terminal", "terminal", msg("Terminal")],
 ];
+
+const MOMENTARY_TABS: ThreadSurfaceId[] = ["browser", "devices", "terminal"];
+
+interface NativeSurfaceTabBarProps extends SharedViewProps {
+  ids?: ReadonlyArray<string>;
+  symbols?: ReadonlyArray<string>;
+  labels?: ReadonlyArray<string>;
+  badges?: ReadonlyArray<number>;
+  selectedId?: string;
+  momentaryIds?: ReadonlyArray<string>;
+  selectedColor?: string;
+  appearance?: string;
+}
+
+declare module "nitro-ui-renderer" {
+  interface ViewDefinitionMap {
+    SurfaceTabBarView: { view: SurfaceTabBarView; props: NativeSurfaceTabBarProps };
+  }
+}
+
+const NativeSurfaceTabBar = registerView("SurfaceTabBarView", () => new SurfaceTabBarView(), {
+  ...viewPropsSetters,
+  ids: (view, value) => {
+    view.ids = value ? [...value] : [];
+  },
+  symbols: (view, value) => {
+    view.symbols = value ? [...value] : [];
+  },
+  labels: (view, value) => {
+    view.labels = value ? [...value] : [];
+  },
+  badges: (view, value) => {
+    view.badges = value ? [...value] : [];
+  },
+  selectedId: (view, value) => {
+    view.selectedId = value ?? "";
+  },
+  momentaryIds: (view, value) => {
+    view.momentaryIds = value ? [...value] : [];
+  },
+  selectedColor: (view, value) => {
+    view.selectedColor = value ?? "";
+  },
+  appearance: (view, value) => {
+    view.appearance = value ?? "light";
+  },
+});
+
+/** The system tab bar, so the dock slides and refracts like the home tabs. */
+function NativeDock(props: {
+  readonly entries: ThreadSurfaceDockEntries;
+  readonly active: ThreadSurfaceId;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  const surfaces = SURFACES.filter(([id]) => props.entries[id] !== undefined);
+  const latest = useRef(props.entries);
+  useLayoutEffect(() => {
+    latest.current = props.entries;
+  });
+  const ref = useCallback((view: SurfaceTabBarView | null) => {
+    if (view === null) return;
+    view.setOnSelect((id) => latest.current[id as ThreadSurfaceId]?.onPress());
+    return () => {
+      view.setOnSelect(undefined);
+    };
+  }, []);
+  return (
+    <View layout={{ alignItems: "center" }}>
+      <NativeSurfaceTabBar
+        // UIKit loses accessible names when updating nil-titled items in place.
+        key={surfaces.map(([id]) => id).join(":")}
+        ids={surfaces.map(([id]) => id)}
+        symbols={surfaces.map(([, icon]) => icon)}
+        labels={surfaces.map(([, , label]) => m(label))}
+        badges={surfaces.map(([id]) => props.entries[id]?.badge ?? 0)}
+        selectedId={props.active}
+        momentaryIds={MOMENTARY_TABS}
+        selectedColor={theme.primary}
+        appearance={theme.appearance}
+        layout={{ width: surfaces.length * BUTTON_SIZE + DOCK_PADDING * 2, height: DOCK_HEIGHT }}
+        ref={ref}
+      />
+    </View>
+  );
+}
 
 /** apps/mobile's ThreadSurfaceDock: the thread's surfaces as one row of tabs. */
 export function ThreadSurfaceDock(props: {
+  readonly entries: ThreadSurfaceDockEntries;
+  readonly active: ThreadSurfaceId;
+}) {
+  if (Platform.OS === "ios" && isLiquidGlassSupported) return <NativeDock {...props} />;
+  return <ButtonDock {...props} />;
+}
+
+function ButtonDock(props: {
   readonly entries: ThreadSurfaceDockEntries;
   readonly active: ThreadSurfaceId;
 }) {

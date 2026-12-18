@@ -1,12 +1,9 @@
 import { useGT } from "gt-react-native";
-import { Platform, Pressable, View } from "react-native";
+import { View } from "react-native";
 
-import { AppText } from "../../components/ui/AppText";
-import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
-import { GlassSurface } from "../../components/ui/GlassSurface";
-import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
-import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { ThreadInspectorTarget } from "./thread-inspector-navigation";
+import { DOCK_HEIGHT } from "./thread-surface-dock-metrics";
+import { ThreadSurfaceTabBar } from "./ThreadSurfaceTabBar";
 
 export type ThreadSurfaceId =
   | "chat"
@@ -27,9 +24,6 @@ export interface ThreadSurfaceDockEntry {
 
 export type ThreadSurfaceDockEntries = Partial<Record<ThreadSurfaceId, ThreadSurfaceDockEntry>>;
 
-const BUTTON_SIZE = 44;
-const DOCK_PADDING = 4;
-const DOCK_HEIGHT = BUTTON_SIZE + DOCK_PADDING * 2;
 const DOCK_GAP = 8;
 /** Room the dock takes under the composer, on top of the composer's own bottom inset and gutter. */
 export const THREAD_SURFACE_DOCK_RESERVE = DOCK_HEIGHT + DOCK_GAP - 6;
@@ -83,17 +77,6 @@ const ORDER: ReadonlyArray<ThreadSurfaceId> = [
   "terminal",
 ];
 
-const ICONS: Record<ThreadSurfaceId, AppSymbolName> = {
-  chat: "bubble.left",
-  agents: "person.2",
-  links: PullRequestGlyph.pullRequest,
-  diffs: "file.diff",
-  files: "folder",
-  browser: "globe",
-  devices: "iphone",
-  terminal: "terminal",
-};
-
 /** The thread's surfaces as one row of tabs, floating at the bottom of whichever is on screen. */
 export function ThreadSurfaceDock(props: {
   readonly entries: ThreadSurfaceDockEntries;
@@ -101,79 +84,28 @@ export function ThreadSurfaceDock(props: {
   readonly bottom: number;
 }) {
   const gt = useGT();
-  const { themeAppearance } = useAppearancePreferences();
   const labels: Record<ThreadSurfaceId, string> = {
     chat: gt`Chat`,
     agents: gt`Agents`,
-    links: gt`Linked pull requests and issues`,
+    links: gt`Links`,
     diffs: gt`Diffs`,
     files: gt`Files`,
     browser: gt`Browser`,
     devices: gt`Devices`,
     terminal: gt`Terminal`,
   };
-  const ids = ORDER.filter((id) => props.entries[id] !== undefined);
   return (
     <View
       pointerEvents="box-none"
       style={{ position: "absolute", left: 0, right: 0, bottom: props.bottom }}
       className="items-center"
     >
-      <GlassSurface
-        chrome={Platform.OS === "ios" && themeAppearance === "dark" ? "none" : undefined}
-        tintColor={Platform.OS === "ios" ? null : undefined}
-        className={Platform.OS === "ios" ? "bg-transparent" : undefined}
-        style={{ borderRadius: DOCK_HEIGHT / 2 }}
-      >
-        <View
-          className="flex-row items-center"
-          style={{ padding: DOCK_PADDING, height: DOCK_HEIGHT }}
-        >
-          {ids.map((id) => {
-            const entry = props.entries[id]!;
-            const selected = id === props.active;
-            const badge = entry.badge ?? 0;
-            return (
-              <Pressable
-                key={id}
-                accessibilityRole="button"
-                accessibilityLabel={labels[id]}
-                accessibilityValue={badge > 0 ? { text: String(badge) } : undefined}
-                accessibilityState={{ selected, disabled: entry.disabled === true }}
-                disabled={entry.disabled}
-                onPress={entry.onPress}
-                className={
-                  selected
-                    ? "items-center justify-center rounded-full bg-subtle-strong"
-                    : "items-center justify-center rounded-full active:bg-subtle"
-                }
-                style={{
-                  width: BUTTON_SIZE,
-                  height: BUTTON_SIZE,
-                  opacity: entry.disabled ? 0.4 : 1,
-                }}
-              >
-                <SymbolView
-                  name={ICONS[id]}
-                  size={20}
-                  tintColorClassName={selected ? "accent-foreground" : "accent-icon"}
-                  type="monochrome"
-                />
-                {badge > 0 ? (
-                  <View
-                    pointerEvents="none"
-                    className="absolute right-0.5 top-0.5 min-w-4 items-center rounded-full bg-primary px-1"
-                  >
-                    <AppText className="text-2xs font-t3-bold text-primary-foreground">
-                      {badge > 99 ? "99+" : badge}
-                    </AppText>
-                  </View>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      </GlassSurface>
+      <ThreadSurfaceTabBar
+        ids={ORDER.filter((id) => props.entries[id] !== undefined)}
+        entries={props.entries}
+        active={props.active}
+        labels={labels}
+      />
     </View>
   );
 }
