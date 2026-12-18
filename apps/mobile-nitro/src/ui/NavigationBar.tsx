@@ -321,10 +321,13 @@ export function NavigationBar(props: {
           timer.current = setTimeout(() => search.onChange(text), search.debounceMs);
         };
   const baseMinimization = props.minimization ?? "never";
+  // iOS reads these header options as suffixes, to keep them out of the native spec.
   const nativeMinimization =
-    Platform.OS === "ios" && props.itemStyle === "standard"
-      ? `${baseMinimization}:standard`
-      : baseMinimization;
+    Platform.OS !== "ios"
+      ? baseMinimization
+      : baseMinimization +
+        (props.itemStyle === "standard" ? ":standard" : "") +
+        (inspectorPane?.overBottomBar === true ? ":topsearch" : "");
   const hasSearch = search !== undefined;
   const hasSearchActive = search?.onActiveChange !== undefined;
   const hasFilters = filters?.onSelect !== undefined;

@@ -39,8 +39,16 @@ export type ThreadSurfaceDockEntries = Partial<Record<ThreadSurfaceId, ThreadSur
 const BUTTON_SIZE = 44;
 const DOCK_PADDING = 4;
 const DOCK_HEIGHT = BUTTON_SIZE + DOCK_PADDING * 2;
-/** Room a tab keeps clear above the bottom safe area for the dock floating over it. */
-export const THREAD_SURFACE_DOCK_SPACE = DOCK_HEIGHT + 16;
+/** Room a tab keeps clear above the dock's bottom edge for the dock floating over it. */
+export const THREAD_SURFACE_DOCK_SPACE = DOCK_HEIGHT + 8;
+
+/**
+ * Where the dock's frame ends above the screen edge. On iOS its glass lines up with the home
+ * screen's system tab bar, which sits inside the bottom safe area (measured on device).
+ */
+export function threadSurfaceDockBottom(safeAreaBottom: number) {
+  return Platform.OS === "ios" ? Math.max(safeAreaBottom - 26, 0) : safeAreaBottom + 8;
+}
 
 const SURFACES: ReadonlyArray<readonly [ThreadSurfaceId, string, string]> = [
   ["chat", "bubble.left", msg("Chat")],

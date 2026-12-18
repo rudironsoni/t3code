@@ -170,6 +170,7 @@ import {
   tabViewDockEntries,
   type ThreadSurfaceDockEntries,
 } from "./ThreadSurfaceDock";
+import { threadSurfaceDockBottom } from "./thread-surface-dock-metrics";
 import { useThreadDevicePreviewCount } from "../../state/device";
 import { useThreadServerBrowserTabCount } from "../../state/preview";
 import { useComposerBottomInset } from "../../components/ComposerSurface";
@@ -1326,7 +1327,7 @@ function ThreadRouteContent(
     enabled: dockDevicesEnabled && selectedThread !== null,
   });
   const dockTurnSubagents = useThreadTurnSubagents(selectedThreadDetailRef);
-  const dockBottomInset = useComposerBottomInset();
+  const dockBottomInset = threadSurfaceDockBottom(useComposerBottomInset());
   // Phones get the dock as the thread's tabs; wider layouts keep the header and inspector column.
   const surfaceDock: ThreadSurfaceDockEntries | undefined = (() => {
     if (props.inspectorPresentation || layout.variant !== "compact" || selectedThread === null) {
