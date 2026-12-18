@@ -53,6 +53,8 @@ export function ThreadHeader(props: {
   readonly cwd: string | null;
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
+  /** The surface dock under the composer already offers Files. */
+  readonly filesInDock?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -127,7 +129,7 @@ export function ThreadHeader(props: {
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const actions: AppBarAction[] = [];
-  if (props.hasThreadCwd) {
+  if (props.hasThreadCwd && !props.filesInDock) {
     actions.push({
       accessibilityLabel: filesVisible ? gt`Close files` : gt`Open files`,
       icon: "folder",
