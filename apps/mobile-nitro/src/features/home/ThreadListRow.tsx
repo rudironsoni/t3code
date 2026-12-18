@@ -213,17 +213,35 @@ const SIDEBAR_FOLDER_ROW_LAYOUT = {
   paddingRight: 10.5,
 } as const;
 const TOP_ROW_LAYOUT = { flexDirection: "row" as const, alignItems: "flex-start" as const, gap: 8 };
-const PROJECT_ICON_WRAP_LAYOUT = { height: TITLE_LINE_HEIGHT, justifyContent: "center" as const };
 const FLEX_ONE_LAYOUT = { flex: 1 } as const;
 const CARD_TITLE_LAYOUT = { ...FLEX_ONE_LAYOUT, ...TITLE_TEXT_LAYOUT };
-const STATUS_CLUSTER_LAYOUT = {
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  gap: 6,
-  minHeight: TITLE_LINE_HEIGHT,
-  // apps/mobile's 17 pt label line sits 1 pt above the title line's center.
-  paddingBottom: 2,
-};
+const titleLineLayoutsByScale = new Map<number, ReturnType<typeof makeTitleLineLayouts>>();
+
+function makeTitleLineLayouts(scale: number) {
+  const height = TITLE_LINE_HEIGHT * scale;
+  return {
+    projectIconWrap: { height, justifyContent: "center" as const },
+    selectionCheckboxWrap: { height, justifyContent: "center" as const },
+    statusCluster: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      gap: 6,
+      minHeight: height,
+      // apps/mobile's 17 pt label line sits 1 pt above the title line's center.
+      paddingBottom: 2,
+    },
+  };
+}
+
+/** Views as tall as the title line at the text `scale`, shared by every row at that scale. */
+function titleLineLayouts(scale = 1) {
+  let layouts = titleLineLayoutsByScale.get(scale);
+  if (layouts === undefined) {
+    layouts = makeTitleLineLayouts(scale);
+    titleLineLayoutsByScale.set(scale, layouts);
+  }
+  return layouts;
+}
 const ROW_CENTER_LAYOUT = { flexDirection: "row" as const, alignItems: "center" as const };
 const PROVIDER_CLUSTER_LAYOUT = {
   flexDirection: "row" as const,
@@ -270,10 +288,6 @@ const SELECTION_WRAP_LAYOUT = {
   flexDirection: "row" as const,
   alignItems: "flex-start" as const,
   gap: 12,
-};
-const SELECTION_CHECKBOX_WRAP_LAYOUT = {
-  height: TITLE_LINE_HEIGHT,
-  justifyContent: "center" as const,
 };
 const SELECTION_CHECKBOX_LAYOUT = {
   width: 22,
@@ -389,6 +403,8 @@ export interface ThreadRowContext {
   readonly rowLayout: SidebarRowLayout;
   /** Folder rows render as full cards with the configured row layout. */
   readonly folderRowsAsCards: boolean;
+  /** How much larger than its given size text draws; see useTextScale. */
+  readonly textScale?: number;
   readonly threadSwipes: ThreadSwipePreferences;
   readonly selected: boolean;
   readonly selectionMode: boolean;
@@ -732,6 +748,7 @@ type CardContext = Pick<
   | "rowLayout"
   | "selected"
   | "syncing"
+  | "textScale"
 > & { readonly multiSelected?: boolean };
 
 type ThreadPrBadge = NonNullable<ReturnType<typeof threadPrBadge>>;
@@ -1045,7 +1062,7 @@ function defaultThreadCard(
     <>
       <View layout={TOP_ROW_LAYOUT}>
         {project === null ? null : (
-          <View layout={PROJECT_ICON_WRAP_LAYOUT}>
+          <View layout={titleLineLayouts(context.textScale).projectIconWrap}>
             {props.projectIconReplacement ?? (
               <ProjectFavicon
                 environmentId={thread.environmentId}
@@ -1089,7 +1106,7 @@ function defaultThreadCard(
             />
           </View>
         )}
-        <View layout={STATUS_CLUSTER_LAYOUT}>
+        <View layout={titleLineLayouts(context.textScale).statusCluster}>
           {props.hasQueuedMessages ? (
             <Icon name="tray.and.arrow.up" size={12} color={tone.muted} opacity={fadeOpacity} />
           ) : null}
@@ -1835,7 +1852,9 @@ function ThreadListRowView(props: ThreadRowData) {
     selectionMode && cardLayout && !replacesProjectIcon ? (
       <View layout={cardLayout} style={syncStyle}>
         <View layout={SELECTION_WRAP_LAYOUT}>
-          <View layout={SELECTION_CHECKBOX_WRAP_LAYOUT}>{selectionCheckbox}</View>
+          <View layout={titleLineLayouts(context.textScale).selectionCheckboxWrap}>
+            {selectionCheckbox}
+          </View>
           <View layout={FLEX_ONE_LAYOUT}>{body}</View>
         </View>
       </View>
