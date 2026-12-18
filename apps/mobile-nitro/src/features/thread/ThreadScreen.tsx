@@ -1322,13 +1322,24 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       : environmentLabel !== undefined
         ? `${projectTitle} · ${environmentLabel}`
         : projectTitle);
+  // Merge back lives only in the Git menu, so it stays in the header when the dock replaces that menu.
+  const dockMenuItems = [
+    ...threadMenuItems,
+    ...gitMenu.items.filter((item) => item.id === "git-merge-back"),
+  ];
+  const headerMenuCount =
+    inspectorPreview !== undefined
+      ? 1
+      : surfaceDock !== null
+        ? Number(dockMenuItems.length > 0)
+        : 1 + Number(terminalMenuItems.length > 0);
   const header =
     titleMenu && Platform.OS === "ios" && !posture.startsWith("duo")
       ? iosThreadMenuTitle(
           title,
           subtitle,
           contentSides.contentWidth,
-          headerActions.length + 1 + Number(terminalMenuItems.length > 0),
+          headerActions.length + headerMenuCount,
         )
       : { title, subtitle };
 
@@ -1465,9 +1476,9 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             {...(inspectorPreview !== undefined
               ? { menu: { title: m(msg("More actions")), items: activityMenuItems } }
               : surfaceDock !== null
-                ? threadMenuItems.length === 0
+                ? dockMenuItems.length === 0
                   ? {}
-                  : { menu: { title: m(msg("More actions")), items: threadMenuItems } }
+                  : { menu: { title: m(msg("More actions")), items: dockMenuItems } }
                 : {
                     menus: [
                       {
