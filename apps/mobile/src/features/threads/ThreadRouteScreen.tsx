@@ -1763,6 +1763,8 @@ function ThreadRouteContent(
               inspectorMode={inspectorMode}
               onOpenFilesInspector={handleOpenFilesInspector}
               filesInDock={surfaceDock?.files !== undefined}
+              gitInDock={surfaceDock?.diffs !== undefined}
+              terminalInDock={surfaceDock?.terminal !== undefined}
               onReturnToThread={props.onReturnToThread}
             />
           )

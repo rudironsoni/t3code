@@ -55,6 +55,10 @@ export function ThreadHeader(props: {
   readonly onOpenFilesInspector: () => void;
   /** The surface dock under the composer already offers Files. */
   readonly filesInDock?: boolean;
+  /** The dock's Diffs tab replaces the Git menu. */
+  readonly gitInDock?: boolean;
+  /** The dock's Terminal tab replaces the Terminal menu. */
+  readonly terminalInDock?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -159,11 +163,14 @@ export function ThreadHeader(props: {
       },
     });
   }
+  const headerGitMenu = props.gitInDock ? null : gitMenu;
   const threadMenu =
-    gitMenu && props.activityMenu
-      ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
-      : (gitMenu ?? props.activityMenu);
-  const menus = [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null);
+    headerGitMenu && props.activityMenu
+      ? { ...headerGitMenu, items: [...props.activityMenu.items, ...headerGitMenu.items] }
+      : (headerGitMenu ?? props.activityMenu);
+  const menus = [threadMenu, props.terminalInDock ? null : terminalMenu].filter(
+    (menu): menu is AppBarMenu => menu != null,
+  );
 
   const bar = (
     <AppBar

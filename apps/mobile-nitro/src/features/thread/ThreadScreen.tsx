@@ -1407,26 +1407,30 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             }}
             {...(inspectorPreview !== undefined
               ? { menu: { title: m(msg("More actions")), items: activityMenuItems } }
-              : {
-                  menus: [
-                    {
-                      id: "git",
-                      title: gitMenu.title,
-                      icon: "point.topleft.down.curvedto.point.bottomright.up",
-                      items: [...gitMenu.items, ...threadMenuItems],
-                    },
-                    ...(terminalMenuItems.length === 0
-                      ? []
-                      : [
-                          {
-                            id: "terminal",
-                            title: m(msg("Terminal")),
-                            icon: "terminal",
-                            items: terminalMenuItems,
-                          },
-                        ]),
-                  ],
-                })}
+              : surfaceDock !== null
+                ? threadMenuItems.length === 0
+                  ? {}
+                  : { menu: { title: m(msg("More actions")), items: threadMenuItems } }
+                : {
+                    menus: [
+                      {
+                        id: "git",
+                        title: gitMenu.title,
+                        icon: "point.topleft.down.curvedto.point.bottomright.up",
+                        items: [...gitMenu.items, ...threadMenuItems],
+                      },
+                      ...(terminalMenuItems.length === 0
+                        ? []
+                        : [
+                            {
+                              id: "terminal",
+                              title: m(msg("Terminal")),
+                              icon: "terminal",
+                              items: terminalMenuItems,
+                            },
+                          ]),
+                    ],
+                  })}
             {...(headerActions.length === 0
               ? {}
               : {
