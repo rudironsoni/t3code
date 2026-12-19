@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { assistantMarkdownOpening, markdownProseText } from "./markdownProseText.ts";
+import {
+  assistantMarkdownOpening,
+  assistantMarkdownProse,
+  markdownProseText,
+} from "./markdownProseText.ts";
 
 describe("assistantMarkdownOpening", () => {
   it("quotes what the reader sees, not the markdown source", () => {
@@ -24,5 +28,17 @@ describe("assistantMarkdownOpening", () => {
 
   it("falls back to the source when nothing renders as prose", () => {
     expect(assistantMarkdownOpening("![chart](a.png)")?.text).toBe("![chart](a.png)");
+  });
+
+  it("gives each top-level block its range in the response prose", () => {
+    const { text, blocks } = assistantMarkdownProse(
+      "## Done\n\n![chart](a.png)\n\n- one\n- two\n\nArea is $x$.",
+    );
+    expect(text).toBe("Done\none\ntwo\nArea is \\(x\\).");
+    expect(blocks.map(({ start, end }) => text.slice(start, end))).toEqual([
+      "Done",
+      "one\ntwo",
+      "Area is \\(x\\).",
+    ]);
   });
 });
