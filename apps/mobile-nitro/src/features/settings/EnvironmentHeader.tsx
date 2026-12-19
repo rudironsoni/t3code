@@ -22,7 +22,7 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
-import { useTextRoles } from "../../ui/typography.ts";
+import { useNativeTextScale, useTextRoles } from "../../ui/typography.ts";
 import { dismissKeyboard } from "../../ui/uikit.ts";
 import { startRenaming } from "./environmentActions.ts";
 import { useEnvironmentPage } from "./environmentPage.ts";
@@ -178,6 +178,7 @@ function Name() {
 function NameField({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const m = useMessages();
   const theme = useTheme();
+  const textScale = useNativeTextScale();
   const [name, setName] = useAtom(environmentDraftAtom(environmentId, "name"));
   const focus = useRef<(() => void) | null>(null);
   useLayoutEffect(() => focus.current?.(), []);
@@ -188,6 +189,8 @@ function NameField({ environmentId }: { readonly environmentId: EnvironmentId })
     >
       <TextInput
         {...NAME_TEXT}
+        // The renderer scales the name's Text, not inputs.
+        fontSize={NAME_TEXT.fontSize * textScale}
         ref={(view) => {
           focus.current = view === null ? null : () => void view.focus();
         }}

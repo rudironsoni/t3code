@@ -42,7 +42,8 @@ function makeLineLayout(isTitleLine: boolean, first: boolean, inset: boolean, sc
     marginTop: first ? 0 : 4,
     // A kept line holds its height even when it has nothing to show.
     minHeight: (isTitleLine ? TITLE_LINE_HEIGHT : METADATA_LINE_HEIGHT) * scale,
-    paddingLeft: inset ? PROJECT_ICON_SIZE + 8 : 0,
+    // Under the title, past the project icon, which scales with the text.
+    paddingLeft: inset ? PROJECT_ICON_SIZE * scale + 8 : 0,
   };
 }
 
@@ -71,7 +72,9 @@ const PROVIDER_ROW_LAYOUT = {
   alignItems: "center" as const,
 };
 // Match Expo's stack. Show the first 5 pt of each 12 pt icon and leave 1 pt before the next.
-export const HISTORY_ICON_LAYOUT = { width: 5, marginRight: 1, overflow: "hidden" } as const;
+export function historyIconLayout(scale: number) {
+  return { width: 5 * scale, marginRight: scale, overflow: "hidden" as const };
+}
 const PROVIDER_NAME_LAYOUT = { marginLeft: 6, maxWidth: 140 } as const;
 const FLEX_GROW_LAYOUT = { flex: 1 } as const;
 const FLEX_SHRINK_LAYOUT = { flexShrink: 1 } as const;
@@ -98,6 +101,8 @@ function makeScaledLayouts(scale: number) {
     // Title lines use flex-start so wrapped titles stay anchored; center sibling items on line 1.
     titleLineShrink: { flexShrink: 1, minHeight: title, justifyContent: "center" as const },
     titleLineNone: { flexShrink: 0, minHeight: title, justifyContent: "center" as const },
+    // Provider logos scale with the row's text, and overlap by as much of themselves.
+    historyIcon: historyIconLayout(scale),
   };
 }
 
@@ -253,6 +258,7 @@ export function renderThreadRowToken(
   content: ThreadRowItemContent,
   theme: Theme,
   m: MessageResolver = mNow,
+  textScale = 1,
 ): ReactNode {
   const fade = content.fade === true;
   const opacity = fade ? FADE_OPACITY : 1;
@@ -417,8 +423,8 @@ export function renderThreadRowToken(
         <View layout={PROVIDER_ROW_LAYOUT}>
           {historyDrivers.map((driver, index) => (
             // oxlint-disable-next-line react/no-array-index-key -- positional history slots
-            <View key={index} layout={HISTORY_ICON_LAYOUT}>
-              <ProviderIcon driver={driver} size={12} opacity={0.3 * opacity} />
+            <View key={index} layout={scaledLayouts(textScale).historyIcon}>
+              <ProviderIcon driver={driver} size={12} opacity={0.3 * opacity} scale={textScale} />
             </View>
           ))}
           <ProviderInstanceIcon
@@ -429,6 +435,7 @@ export function renderThreadRowToken(
             accentColor={instance.accentColor}
             showBadge={instance.showBadge}
             opacity={opacity}
+            scale={textScale}
           />
           {nameLabel === null ? null : (
             <Text
@@ -506,7 +513,7 @@ export function ThreadRowLines(props: {
             props.projectIconReplacement !== undefined &&
             content.project !== null
           ? props.projectIconReplacement
-          : renderThreadRowToken(token, content, theme, m);
+          : renderThreadRowToken(token, content, theme, m, textScale);
     nodes.set(token, node);
     return node;
   };

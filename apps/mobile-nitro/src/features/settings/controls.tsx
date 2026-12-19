@@ -14,7 +14,7 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { SecureTextField } from "../../ui/SecureTextField.tsx";
 import { Switch } from "../../ui/Switch.tsx";
-import { rem, useTextRoles } from "../../ui/typography.ts";
+import { rem, useNativeTextScale, useTextRoles } from "../../ui/typography.ts";
 import { useTheme } from "../../ui/theme.ts";
 import { alert } from "../../ui/uikit.ts";
 
@@ -447,6 +447,8 @@ export function FieldRow(props: {
   }, [autoFocus]);
   const { label } = props;
   const body = useTextRoles()("body");
+  // The renderer scales Text, not inputs. Twice the size still fits the 48 pt row.
+  const inputScale = Math.min(useNativeTextScale(), 2);
   const side = props.grouped === true ? rem(1) : 18;
   const multiline = props.multiline === true;
   const disabled = props.disabled === true;
@@ -472,7 +474,7 @@ export function FieldRow(props: {
         placeholder={placeholder}
         multiline={multiline}
         verbatim={props.verbatim}
-        {...(props.grouped === true ? { fontSize: body } : {})}
+        {...(props.grouped === true ? { fontSize: body * inputScale } : {})}
         onTextChanged={(change) => props.onChange(change.text)}
         {...(disabled || props.verbatim === true
           ? {
