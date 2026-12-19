@@ -44,14 +44,7 @@ function renderedText(node: MarkdownNode, restoreMath: (value: string) => string
   return node.type === "break" ? "\n" : "";
 }
 
-/**
- * The prose a reader sees in `markdown`: blocks on their own lines, formulas as their TeX, and no
- * images, raw HTML, definitions or diagrams. `parse` lets a renderer apply its own normalization.
- */
-export function markdownProseText(
-  markdown: string,
-  parse: (markdown: string) => Root = parseMarkdown,
-): string {
+function markdownProseBlocks(markdown: string, parse: (markdown: string) => Root): string[] {
   const formulas = markdownMathRanges(markdown);
   let marker = "\ue000t3math";
   while (markdown.includes(marker)) marker += "_";
@@ -63,24 +56,53 @@ export function markdownProseText(
     cursor = formula.end;
   }
   prose += markdown.slice(cursor);
-  return renderedText(parse(prose), (value) =>
+  const restoreMath = (value: string) =>
     value.replace(new RegExp(`${marker}(\\d+)\ue001`, "g"), (_, index: string) => {
       const formula = formulas[Number(index)]!;
       const tex = formula.tex.trim();
       return formula.display ? `\\[\n${tex}\n\\]` : `\\(${tex}\\)`;
-    }),
-  );
+    });
+  return parse(prose)
+    .children.map((child) => renderedText(child, restoreMath))
+    .filter((text) => text.length > 0);
+}
+
+/**
+ * The prose a reader sees in `markdown`: blocks on their own lines, formulas as their TeX, and no
+ * images, raw HTML, definitions or diagrams. `parse` lets a renderer apply its own normalization.
+ */
+export function markdownProseText(
+  markdown: string,
+  parse: (markdown: string) => Root = parseMarkdown,
+): string {
+  return markdownProseBlocks(markdown, parse).join("\n");
+}
+
+/** A response as prose, with the range of each top-level block, for renderers that expose no text. */
+export function assistantMarkdownProse(markdown: string): {
+  readonly text: string;
+  readonly blocks: ReadonlyArray<{ readonly start: number; readonly end: number }>;
+} {
+  let text = "";
+  const blocks: Array<{ readonly start: number; readonly end: number }> = [];
+  for (const segment of splitCodexArtifactTemplateMarkdown(markdown)) {
+    if (segment.kind !== "markdown") continue;
+    const segmentBlocks = markdownProseBlocks(
+      renderCodexInlineDirectivesAsMarkdown(segment.markdown),
+      parseMarkdown,
+    );
+    if (!segmentBlocks.join("\n").trim()) continue;
+    for (const block of segmentBlocks) {
+      if (blocks.length > 0) text += "\n";
+      blocks.push({ start: text.length, end: text.length + block.length });
+      text += block;
+    }
+  }
+  return { text, blocks };
 }
 
 /** A response's opening as prose, for renderers that draw markdown natively and expose no text. */
 export function assistantMarkdownOpening(markdown: string) {
-  const text = splitCodexArtifactTemplateMarkdown(markdown)
-    .flatMap((segment) =>
-      segment.kind === "markdown"
-        ? [markdownProseText(renderCodexInlineDirectivesAsMarkdown(segment.markdown))]
-        : [],
-    )
-    .filter((segment) => segment.trim())
-    .join("\n");
+  const { text } = assistantMarkdownProse(markdown);
   return assistantMessageOpening(text.trim() ? text : markdown);
 }
