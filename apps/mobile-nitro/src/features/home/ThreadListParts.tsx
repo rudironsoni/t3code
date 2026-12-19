@@ -27,6 +27,7 @@ import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme, type Theme } from "../../ui/theme.ts";
+import { useTextScale } from "../../ui/typography.ts";
 import { alert } from "../../ui/uikit.ts";
 import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet.tsx";
 import { runThreadGroupHeadingAction, ungroupThreadGroup } from "./threadGroupActions.ts";
@@ -101,7 +102,17 @@ const GROUP_MENU_ACTION_IDS = {
   snoozeCustom: "snooze:custom",
 } as const;
 const GROUP_HEADER_MIN_HEIGHT = Platform.OS === "android" ? 48 : 44;
-const GROUP_CHEVRON_LAYOUT = { width: 20, alignItems: "flex-start" as const };
+const groupChevronLayouts = new Map<number, { width: number; alignItems: "flex-start" }>();
+
+/** As wide as a row's 20 pt project icon at the text `scale`, which the icon draws at. */
+function groupChevronLayout(scale: number) {
+  let layout = groupChevronLayouts.get(scale);
+  if (layout === undefined) {
+    layout = { width: 20 * scale, alignItems: "flex-start" };
+    groupChevronLayouts.set(scale, layout);
+  }
+  return layout;
+}
 const GROUP_TITLE_LAYOUT = { flex: 1 } as const;
 const GROUP_DOT_LAYOUT = { width: 6, height: 6 } as const;
 const GROUP_WAKE_LAYOUT = { flexDirection: "row" as const, alignItems: "center" as const, gap: 4 };
@@ -143,6 +154,7 @@ export function ThreadGroupHeader(props: {
 }) {
   const theme = useTheme();
   const m = useMessages();
+  const textScale = useTextScale();
   const { heading } = props;
   const sidebarPane = props.sidebarPane === true;
   const titleColor = sidebarPane ? theme.drawerForeground : theme.foreground;
@@ -306,7 +318,7 @@ export function ThreadGroupHeader(props: {
       <ContextMenu items={contextMenuItems} onSelect={handleMenuAction} layout={GROUP_TITLE_LAYOUT}>
         <Pressable onPress={props.onToggle} layout={GROUP_PRESSABLE_LAYOUT}>
           {/* As wide as a row's project icon, so the name starts where row titles do. */}
-          <View layout={GROUP_CHEVRON_LAYOUT}>
+          <View layout={groupChevronLayout(textScale)}>
             <Icon
               name={heading.collapsed ? "chevron.right" : "chevron.down"}
               size={12}

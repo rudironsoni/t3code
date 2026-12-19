@@ -115,7 +115,6 @@ import {
 const TITLE_LINE_HEIGHT = 23;
 const METADATA_LINE_HEIGHT = 17;
 const PROJECT_ICON_SIZE = 20;
-const TITLE_INSET = PROJECT_ICON_SIZE + 8;
 
 const CARD_CONTAINER_LAYOUT = {
   paddingLeft: 20,
@@ -153,7 +152,6 @@ const SIDEBAR_GROUP_CARD_CONTAINER_LAYOUT = {
   minHeight: GROUP_ROW_MIN_HEIGHT,
   justifyContent: "center" as const,
 };
-const GROUP_CONTENT_LAYOUT = { paddingLeft: TITLE_INSET } as const;
 const GROUP_RAIL_ELBOW_WIDTH = 8;
 const GROUP_RAIL_RADIUS = 4;
 const GROUP_RAIL_STROKE = 1;
@@ -220,6 +218,9 @@ const titleLineLayoutsByScale = new Map<number, ReturnType<typeof makeTitleLineL
 
 function makeTitleLineLayouts(scale: number) {
   const height = TITLE_LINE_HEIGHT * scale;
+  // The project icon scales with the text, so lines aligned past it move with it.
+  const iconSize = PROJECT_ICON_SIZE * scale;
+  const titleInset = iconSize + 8;
   return {
     topRow: {
       flexDirection: "row" as const,
@@ -228,6 +229,27 @@ function makeTitleLineLayouts(scale: number) {
       minHeight: height * 2,
     },
     projectIconWrap: { height, justifyContent: "center" as const },
+    groupContent: { paddingLeft: titleInset },
+    // Under the folder header's title, past its project icon.
+    folderRow: { ...FOLDER_ROW_LAYOUT, paddingLeft: 20 + titleInset },
+    sidebarFolderRow: { ...SIDEBAR_FOLDER_ROW_LAYOUT, paddingLeft: 18.5 + iconSize },
+    // Provider logos scale with the row's text, and overlap by as much of themselves.
+    historyIcon: { marginRight: -4 * scale },
+    searchInset: { marginTop: 4, paddingLeft: titleInset },
+    subRowInset: {
+      marginTop: 4,
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      minHeight: METADATA_LINE_HEIGHT * scale,
+      paddingLeft: titleInset,
+    },
+    selectionIconCheckbox: {
+      width: iconSize,
+      height: iconSize,
+      borderWidth: 2,
+      alignItems: "center" as const,
+      justifyContent: "center" as const,
+    },
     selectionCheckboxWrap: { height, justifyContent: "center" as const },
     statusCluster: {
       flexDirection: "row" as const,
@@ -274,13 +296,6 @@ const PR_PRESSABLE_LAYOUT = {
   marginLeft: -2,
   padding: 10,
 };
-const SUB_ROW_INSET_LAYOUT = {
-  marginTop: 4,
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  minHeight: METADATA_LINE_HEIGHT,
-  paddingLeft: TITLE_INSET,
-};
 const SUB_ROW_FLUSH_LAYOUT = {
   marginTop: 4,
   flexDirection: "row" as const,
@@ -288,9 +303,7 @@ const SUB_ROW_FLUSH_LAYOUT = {
   minHeight: METADATA_LINE_HEIGHT,
   paddingLeft: 0,
 };
-const SEARCH_INSET_LAYOUT = { marginTop: 4, paddingLeft: TITLE_INSET } as const;
 const SEARCH_FLUSH_LAYOUT = { marginTop: 4, paddingLeft: 0 } as const;
-const HISTORY_ICON_LAYOUT = { marginRight: -4 } as const;
 const PROVIDER_NAME_LAYOUT = { marginLeft: 6, maxWidth: 140 } as const;
 const DIVIDER_LAYOUT = { height: 1, marginLeft: 20 } as const;
 const SELECTION_WRAP_LAYOUT = {
@@ -301,13 +314,6 @@ const SELECTION_WRAP_LAYOUT = {
 const SELECTION_CHECKBOX_LAYOUT = {
   width: 22,
   height: 22,
-  borderWidth: 2,
-  alignItems: "center" as const,
-  justifyContent: "center" as const,
-};
-const SELECTION_ICON_CHECKBOX_LAYOUT = {
-  width: PROJECT_ICON_SIZE,
-  height: PROJECT_ICON_SIZE,
   borderWidth: 2,
   alignItems: "center" as const,
   justifyContent: "center" as const,
@@ -973,7 +979,13 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
       error={threadCardError(thread, card.status, theme, tone)}
       belowTitle={
         context.searchMatch === undefined ? undefined : (
-          <View layout={project === null ? SEARCH_FLUSH_LAYOUT : SEARCH_INSET_LAYOUT}>
+          <View
+            layout={
+              project === null
+                ? SEARCH_FLUSH_LAYOUT
+                : titleLineLayouts(context.textScale).searchInset
+            }
+          >
             <SearchMatchExcerpt
               match={context.searchMatch}
               query={context.searchQuery}
@@ -1137,7 +1149,11 @@ function defaultThreadCard(
         </View>
       </View>
       {context.searchMatch === undefined ? null : (
-        <View layout={project === null ? SEARCH_FLUSH_LAYOUT : SEARCH_INSET_LAYOUT}>
+        <View
+          layout={
+            project === null ? SEARCH_FLUSH_LAYOUT : titleLineLayouts(context.textScale).searchInset
+          }
+        >
           <SearchMatchExcerpt
             match={context.searchMatch}
             query={context.searchQuery}
@@ -1147,7 +1163,11 @@ function defaultThreadCard(
           />
         </View>
       )}
-      <View layout={project === null ? SUB_ROW_FLUSH_LAYOUT : SUB_ROW_INSET_LAYOUT}>
+      <View
+        layout={
+          project === null ? SUB_ROW_FLUSH_LAYOUT : titleLineLayouts(context.textScale).subRowInset
+        }
+      >
         {error !== null ? (
           <Text
             fontSize={13}
@@ -1211,9 +1231,14 @@ function defaultThreadCard(
                 // Provider history can repeat a driver; recycle slots in place by position.
                 // oxlint-disable-next-line react/no-array-index-key
                 key={index}
-                layout={HISTORY_ICON_LAYOUT}
+                layout={titleLineLayouts(context.textScale).historyIcon}
               >
-                <ProviderIcon driver={driver} size={12} opacity={0.3 * fadeOpacity} />
+                <ProviderIcon
+                  driver={driver}
+                  size={12}
+                  opacity={0.3 * fadeOpacity}
+                  scale={context.textScale ?? 1}
+                />
               </View>
             ))}
             <ProviderInstanceIcon
@@ -1224,6 +1249,7 @@ function defaultThreadCard(
               accentColor={provider.instance.accentColor}
               showBadge={provider.instance.showBadge}
               opacity={fadeOpacity}
+              scale={context.textScale ?? 1}
             />
             {provider.nameLabel === null ? null : (
               <Text
@@ -1598,9 +1624,13 @@ function ThreadListRowView(props: ThreadRowData) {
   const renderSelectionCheckbox = (matchProjectIcon: boolean) =>
     selectionMode ? (
       <View
-        layout={matchProjectIcon ? SELECTION_ICON_CHECKBOX_LAYOUT : SELECTION_CHECKBOX_LAYOUT}
+        layout={
+          matchProjectIcon
+            ? titleLineLayouts(context.textScale).selectionIconCheckbox
+            : SELECTION_CHECKBOX_LAYOUT
+        }
         style={{
-          cornerRadius: matchProjectIcon ? PROJECT_ICON_SIZE / 2 : 11,
+          cornerRadius: matchProjectIcon ? (PROJECT_ICON_SIZE * (context.textScale ?? 1)) / 2 : 11,
           background: multiSelected ? theme.primary : undefined,
           borderColor: multiSelected ? theme.primary : theme.variables["--color-secondary-border"],
         }}
@@ -1722,7 +1752,7 @@ function ThreadListRowView(props: ThreadRowData) {
   const body =
     cardLayout !== null ? (
       grouped ? (
-        <View layout={GROUP_CONTENT_LAYOUT}>
+        <View layout={titleLineLayouts(context.textScale).groupContent}>
           {threadCardLines(
             {
               thread,
@@ -1766,8 +1796,8 @@ function ThreadListRowView(props: ThreadRowData) {
         layout={
           inFolder
             ? sidebarPane
-              ? SIDEBAR_FOLDER_ROW_LAYOUT
-              : FOLDER_ROW_LAYOUT
+              ? titleLineLayouts(context.textScale).sidebarFolderRow
+              : titleLineLayouts(context.textScale).folderRow
             : sidebarPane
               ? SIDEBAR_SLIM_CONTAINER_LAYOUT
               : SLIM_CONTAINER_LAYOUT

@@ -164,6 +164,7 @@ import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
+import { useNativeTextScale } from "../../ui/typography.ts";
 import { showAlert } from "../../ui/uikit.ts";
 import { openAttachment } from "../files/openAttachment.ts";
 import { AttachButton, AttachmentStrip, CompactAttachments } from "./AttachmentStrip.tsx";
@@ -212,12 +213,10 @@ import { useBarLineBeside } from "../../ui/bottomInsets.ts";
 const BUTTON = 44;
 // About six lines before the draft scrolls inside the composer.
 const MAX_INPUT_HEIGHT = 140;
-// apps/mobile's body role; the inset centres one line on the 44 pt buttons.
+// apps/mobile's body role at the default text size; the inset centres one line on the 44 pt
+// buttons.
 const FONT_SIZE = 16;
 const LINE_HEIGHT = 23;
-const TEXT_INSET = (BUTTON - LINE_HEIGHT) / 2;
-// Narrower than a few characters, the inline slot cannot tell a wrapped draft from a squeezed one.
-const MIN_MEASURABLE_WIDTH = 3 * FONT_SIZE;
 // An expanded draft's text clears the pill's rounded edge.
 const EXPANDED_TEXT_INSET = 14;
 const EDITOR_FILL_LAYOUT = { flex: 1 } as const;
@@ -634,6 +633,16 @@ export const Composer = memo(function Composer(props: {
 }) {
   const theme = useTheme();
   const { uiFonts } = useAppearanceTypography();
+  // The draft is a native editor, not a Text, so it takes the text size the renderer would apply.
+  // Android's editor scales its sp size by the system text size itself, and not by this.
+  const textScale = useNativeTextScale();
+  const lineHeight = LINE_HEIGHT * textScale;
+  // A line taller than the buttons sets the row's height instead of centring on it.
+  const textInset = Math.max(0, (BUTTON - lineHeight) / 2);
+  // Narrower than a few characters, the inline slot cannot tell a wrapped draft from a squeezed one.
+  const minMeasurableWidth = 3 * FONT_SIZE * textScale;
+  // Large text still shows a few lines before the draft scrolls.
+  const maxInputHeight = Math.max(MAX_INPUT_HEIGHT, 3 * lineHeight);
   const m = useMessages();
   const sides = useThreadContentInsets();
   const splitExpanded = useIsSplitExpanded();
@@ -699,7 +708,7 @@ export const Composer = memo(function Composer(props: {
   // The draft's fitted text height, whether it has its own row above the controls (apps/mobile's
   // expanded editor), and the width it had inline, so a draft that fits there collapses again.
   const [textSize, setTextSize] = useState({
-    height: LINE_HEIGHT,
+    height: lineHeight,
     expanded: false,
     inlineWidth: 0,
   });
@@ -1574,7 +1583,7 @@ export const Composer = memo(function Composer(props: {
       suggestionHint,
       textSize.inlineWidth,
     );
-    const fitsInline = inline.height <= LINE_HEIGHT * 1.5;
+    const fitsInline = inline.height <= lineHeight * 1.5;
     // Expanded, the editor spans the row between its insets.
     const measured = fitsInline
       ? inline
@@ -1588,16 +1597,13 @@ export const Composer = memo(function Composer(props: {
         ? size
         : { height: measured.height, expanded: !fitsInline, inlineWidth: size.inlineWidth },
     );
-  }, [offeredPromptSuggestion, suggestionHint, textSize.inlineWidth]);
+  }, [offeredPromptSuggestion, suggestionHint, textSize.inlineWidth, lineHeight]);
   const showAttachmentStrip =
     keptAttachments.length > 0 ||
     (expanded && attachments.length > 0) ||
     attachments.some((attachment) => voiceMessageDuration(attachment) !== null);
-  const editorHeight = Math.min(
-    MAX_INPUT_HEIGHT,
-    Math.max(BUTTON, textSize.height + 2 * TEXT_INSET),
-  );
-  const editorScrolls = textSize.height + 2 * TEXT_INSET > MAX_INPUT_HEIGHT;
+  const editorHeight = Math.min(maxInputHeight, Math.max(BUTTON, textSize.height + 2 * textInset));
+  const editorScrolls = textSize.height + 2 * textInset > maxInputHeight;
 
   // apps/mobile's onPasteText: a paste too long for the draft becomes a text attachment.
   const pasteText = async (text: string, state: ComposerEditorState) => {
@@ -2039,10 +2045,10 @@ export const Composer = memo(function Composer(props: {
                 placeholderHint={offeredPromptSuggestion === null ? undefined : suggestionHint}
                 textColor={theme.foreground}
                 placeholderColor={theme.secondary}
-                fontSize={FONT_SIZE}
+                fontSize={FONT_SIZE * textScale}
                 font={uiFonts.regular}
-                lineHeight={LINE_HEIGHT}
-                contentInsetVertical={TEXT_INSET}
+                lineHeight={lineHeight}
+                contentInsetVertical={textInset}
                 editable={editable}
                 scrollEnabled={editorScrolls}
                 enterBehavior={composerEnterBehavior}
@@ -2129,8 +2135,8 @@ export const Composer = memo(function Composer(props: {
                       { width, height, viewWidth },
                       draftRef.current || (offeredPromptSuggestion ?? ""),
                       {
-                        lineHeight: LINE_HEIGHT,
-                        minMeasurableWidth: MIN_MEASURABLE_WIDTH,
+                        lineHeight,
+                        minMeasurableWidth,
                       },
                     ),
                   );
