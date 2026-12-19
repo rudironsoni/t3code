@@ -2,7 +2,12 @@ import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts"
 import { mSource, type M } from "gt-i18n";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { editedThreadGroup, groupDraft, threadGroupEdits } from "../threadGroupEditor.ts";
+import {
+  draftIconColor,
+  editedThreadGroup,
+  groupDraft,
+  threadGroupEdits,
+} from "../threadGroupEditor.ts";
 import { previewThreads } from "../threadRowPreviewThreads.ts";
 import { threadGroupEditTargets } from "./threadGroups.ts";
 import { sortActiveThreadsByOrderKey } from "./threadSort.ts";
@@ -280,6 +285,14 @@ describe("buildThreadListItems", () => {
     ).toEqual([0, keyReads.active]);
     expect(layout.items.slice(0, order.length).map((item) => item.thread)).toEqual(order);
   });
+});
+
+it("selects a group color only while the draft has a colored icon", () => {
+  const draft = groupDraft({ id: "group-a", name: "Alpha" }, []);
+  expect(draftIconColor(draft)).toBeUndefined();
+  expect(draftIconColor({ ...draft, iconName: "star" })).toBe(draft.color);
+  expect(draftIconColor({ ...draft, mode: "monogram" })).toBe(draft.color);
+  expect(draftIconColor({ ...draft, mode: "emoji", iconName: "star" })).toBeUndefined();
 });
 
 it("runs a group heading's Pin and Snooze on the group's current threads", () => {

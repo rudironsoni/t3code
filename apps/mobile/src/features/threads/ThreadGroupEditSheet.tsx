@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import {
+  draftIconColor,
   editedThreadGroup,
   groupIconNames,
   groupIconSvg,
@@ -79,6 +80,7 @@ export function ThreadGroupEditSheet({ route }: StaticScreenProps<ThreadGroup>) 
     draft.mode === "lucide" ? gt`Search` : draft.mode === "emoji" ? gt`Emoji` : gt`Letters`;
   const inputStyle = "min-h-12 rounded-xl bg-subtle px-4 text-base";
   const names = draft.mode === "lucide" ? groupIconNames(search) : [];
+  const selectedColor = draftIconColor(draft);
   return (
     <FitSheet
       avoidsKeyboard
@@ -145,7 +147,7 @@ export function ThreadGroupEditSheet({ route }: StaticScreenProps<ThreadGroup>) 
               key={color}
               accessibilityRole="button"
               accessibilityLabel={m(groupIconColorLabels[color])}
-              accessibilityState={{ selected: draft.color === color }}
+              accessibilityState={{ selected: selectedColor === color }}
               className="size-[44px] items-center justify-center"
               onPress={() =>
                 setDraft({ ...draft, color, iconName: draft.iconName ?? "folder-code" })
@@ -155,7 +157,7 @@ export function ThreadGroupEditSheet({ route }: StaticScreenProps<ThreadGroup>) 
                 className="size-8 items-center justify-center rounded-full"
                 style={{
                   borderColor: PROJECT_ICON_COLORS[color],
-                  borderWidth: draft.color === color ? 2 : 0,
+                  borderWidth: selectedColor === color ? 2 : 0,
                 }}
               >
                 <View
