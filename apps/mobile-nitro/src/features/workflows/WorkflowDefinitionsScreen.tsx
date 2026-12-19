@@ -152,7 +152,9 @@ function DefinitionList(props: {
         {enabled === false ? (
           <Button
             label={m(msg("Workflow settings"))}
-            onPress={() => openAppLink({ kind: "settings", screen: { name: "Labs" } })}
+            onPress={() =>
+              openAppLink({ kind: "settings", screen: { name: "Labs", focus: "workflows" } })
+            }
           />
         ) : null}
       </View>

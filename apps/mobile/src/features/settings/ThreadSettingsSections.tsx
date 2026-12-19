@@ -12,7 +12,8 @@ import { AutoSettleDaysField } from "./components/AutoSettleDaysField";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
-import type { ComponentProps } from "react";
+import { Fragment, type ComponentProps } from "react";
+import type { StaticScreenProps } from "@react-navigation/native";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -35,7 +36,11 @@ import {
   uniformMobileSetting,
 } from "./settings-scoped-server";
 
-export function SettingsLabsRouteScreen() {
+/** `focus: "workflows"`: opened from Workflow settings, so the Workflows sections lead the page. */
+export function SettingsLabsRouteScreen({
+  route,
+}: StaticScreenProps<{ readonly focus?: "workflows" } | undefined>) {
+  const workflowsFirst = route.params?.focus === "workflows";
   const m = useMessages();
   const gt = useGT();
   const insets = useSafeAreaInsets();
@@ -47,6 +52,18 @@ export function SettingsLabsRouteScreen() {
   // Preference load errors resolve to empty preferences, so this only waits out the first read.
   if (!AsyncResult.isSuccess(preferences))
     return <SettingsScreen title={gt`Labs`}>{null}</SettingsScreen>;
+
+  const workflowSections = (
+    <Fragment key="workflow-sections">
+      <MachineBetaSection
+        title={gt`Workflows`}
+        icon="point.3.connected.trianglepath.dotted"
+        setting="workflowsEnabled"
+        description={gt`While off, existing runs wait until you turn Workflows on again.`}
+      />
+      <WorkflowSkippedRunsSection />
+    </Fragment>
+  );
 
   return (
     <SettingsScreen title={gt`Labs`}>
@@ -67,6 +84,7 @@ export function SettingsLabsRouteScreen() {
             onDismiss={() => void savePreferences({ labsWarningAccepted: true })}
           />
         )}
+        {workflowsFirst ? workflowSections : null}
         <View className="gap-3">
           <SettingsSection title={gt`Sidebar`}>
             <SettingsSwitchRow
@@ -125,13 +143,7 @@ export function SettingsLabsRouteScreen() {
           setting="mcpGatewayEnabled"
           description={gt`T3 Code handles HTTP MCP sign-in. Sign in again here if you signed in elsewhere. Once T3 Code knows the tools, Claude starts command servers on first use. To start a server every session, use Settings → Tools. Changes apply when the agent restarts.`}
         />
-        <MachineBetaSection
-          title={gt`Workflows`}
-          icon="point.3.connected.trianglepath.dotted"
-          setting="workflowsEnabled"
-          description={gt`While off, existing runs wait until you turn Workflows on again.`}
-        />
-        <WorkflowSkippedRunsSection />
+        {workflowsFirst ? null : workflowSections}
       </ScrollView>
     </SettingsScreen>
   );

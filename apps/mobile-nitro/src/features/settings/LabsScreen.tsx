@@ -10,9 +10,12 @@ import {
 } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
+import { useRoute } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
+import { Fragment } from "react";
 
 import { useMessages } from "../../i18n/messages.ts";
+import type { SettingsRoutes } from "../../routes.ts";
 import { environmentPresentations } from "../../state/environments.ts";
 import {
   preferencesAtom,
@@ -67,6 +70,9 @@ function useConnectedEnvironments(): ReadonlyArray<LabsEnvironment> {
 /** apps/mobile's Labs page: per-machine betas, each machine's own setting deciding. */
 export function LabsScreen() {
   const m = useMessages();
+  const params = useRoute().params as SettingsRoutes["Labs"];
+  // Opened from Workflows, so its sections lead the page instead of sitting below the fold.
+  const workflowsFirst = params?.focus === "workflows";
   const preferencesLoaded = useAtomValue(preferencesLoadedAtom);
   const noticeDismissed = useAtomValue(preferencesAtom, (prefs) => prefs.labsWarningAccepted);
   const groupTint = useAtomValue(preferencesAtom, (prefs) => prefs.sidebarThreadGroupTint);
@@ -82,9 +88,49 @@ export function LabsScreen() {
     (entry) => entry.config.environment.capabilities.deleteOldToolCalls === true,
   );
   const runningWorkflows = environments.filter((entry) => entry.config.settings.workflowsEnabled);
+  const workflowSections = (
+    <Fragment key="workflow-sections">
+      {environments.length === 0 ? null : (
+        <GroupedSection
+          key="workflows"
+          title={m(msg`Beta: ${{ feature: m(msg("Workflows")) }}`)}
+          footer={m(msg("While off, existing runs wait until you turn Workflows on again."))}
+        >
+          {environments.map((entry) => (
+            <MachineBetaRow
+              key={entry.environmentId}
+              environment={entry}
+              setting="workflowsEnabled"
+            />
+          ))}
+        </GroupedSection>
+      )}
+      {runningWorkflows.length === 0 ? null : (
+        <GroupedSection
+          key="workflow-retention"
+          title={m(msg("Skipped runs kept"))}
+          footer={m(
+            msg(
+              "The number of skipped runs to keep per workflow. Runs that did work are always kept.",
+            ),
+          )}
+        >
+          {runningWorkflows.map((entry) => (
+            <WorkflowSkippedRunsRow
+              key={entry.environmentId}
+              environmentId={entry.environmentId}
+              label={entry.label}
+              config={entry.config}
+            />
+          ))}
+        </GroupedSection>
+      )}
+    </Fragment>
+  );
   return (
     <SettingsPage>
       {preferencesLoaded && !noticeDismissed ? <LabsNotice key="labs-notice" /> : null}
+      {workflowsFirst ? workflowSections : null}
       <GroupedSection
         key="sidebar"
         title={m(msg("Sidebar"))}
@@ -181,41 +227,7 @@ export function LabsScreen() {
           ))}
         </GroupedSection>
       )}
-      {environments.length === 0 ? null : (
-        <GroupedSection
-          key="workflows"
-          title={m(msg`Beta: ${{ feature: m(msg("Workflows")) }}`)}
-          footer={m(msg("While off, existing runs wait until you turn Workflows on again."))}
-        >
-          {environments.map((entry) => (
-            <MachineBetaRow
-              key={entry.environmentId}
-              environment={entry}
-              setting="workflowsEnabled"
-            />
-          ))}
-        </GroupedSection>
-      )}
-      {runningWorkflows.length === 0 ? null : (
-        <GroupedSection
-          key="workflow-retention"
-          title={m(msg("Skipped runs kept"))}
-          footer={m(
-            msg(
-              "The number of skipped runs to keep per workflow. Runs that did work are always kept.",
-            ),
-          )}
-        >
-          {runningWorkflows.map((entry) => (
-            <WorkflowSkippedRunsRow
-              key={entry.environmentId}
-              environmentId={entry.environmentId}
-              label={entry.label}
-              config={entry.config}
-            />
-          ))}
-        </GroupedSection>
-      )}
+      {workflowsFirst ? null : workflowSections}
       {environments.length === 0 ? null : (
         <GroupedSection
           key="mcp-gateway"

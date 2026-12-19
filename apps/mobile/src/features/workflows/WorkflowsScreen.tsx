@@ -343,7 +343,10 @@ export function WorkflowsScreen() {
     >
       <View className="flex-row flex-wrap gap-2 px-5 pt-3">
         <Button label={gt`Definitions`} onPress={() => openDefinitions()} />
-        <Button label={gt`Workflow settings`} onPress={() => navigation.navigate("SettingsLabs")} />
+        <Button
+          label={gt`Workflow settings`}
+          onPress={() => navigation.navigate("SettingsLabs", { focus: "workflows" })}
+        />
       </View>
       {sections.map(({ environment, snapshot }) => {
         const problem = snapshot?.definition?.problem;
