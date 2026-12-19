@@ -19,6 +19,7 @@ import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { ProjectFavicon, type ProjectFaviconSource } from "../../ui/ProjectFavicon.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
+import { useTextScale } from "../../ui/typography.ts";
 import { ProviderIcon, ProviderInstanceIcon } from "../modelPicker/ProviderIcon.tsx";
 
 const TITLE_LINE_HEIGHT = 23;
@@ -35,14 +36,16 @@ const MACHINE_SYMBOLS: Record<EnvironmentMachineKind, string> = {
   "mac-studio": "macstudio",
 };
 
-// One object per shape, so a re-rendered row hands the native view the layout it already has.
-const lineLayouts = new Map<number, ReturnType<typeof makeLineLayout>>();
+// One object per shape and text scale, so a re-rendered row hands the native view the layout it
+// already has.
+const lineLayouts = new Map<string, ReturnType<typeof makeLineLayout>>();
 
 function makeLineLayout(
   isTitleLine: boolean,
   reservesWrappedTitle: boolean,
   first: boolean,
   inset: boolean,
+  scale: number,
 ) {
   return {
     flexDirection: "row" as const,
@@ -50,11 +53,12 @@ function makeLineLayout(
     gap: 8,
     marginTop: first ? 0 : 4,
     // A kept line holds its height even when it has nothing to show.
-    minHeight: isTitleLine
-      ? reservesWrappedTitle
-        ? TITLE_LINE_HEIGHT * 2
-        : TITLE_LINE_HEIGHT
-      : METADATA_LINE_HEIGHT,
+    minHeight:
+      (isTitleLine
+        ? reservesWrappedTitle
+          ? TITLE_LINE_HEIGHT * 2
+          : TITLE_LINE_HEIGHT
+        : METADATA_LINE_HEIGHT) * scale,
     paddingLeft: inset ? PROJECT_ICON_SIZE + 8 : 0,
   };
 }
@@ -64,35 +68,22 @@ function lineLayout(
   reservesWrappedTitle: boolean,
   first: boolean,
   inset: boolean,
+  scale: number,
 ) {
-  const key =
-    (isTitleLine ? 8 : 0) + (reservesWrappedTitle ? 4 : 0) + (first ? 2 : 0) + (inset ? 1 : 0);
+  const key = `${(isTitleLine ? 8 : 0) + (reservesWrappedTitle ? 4 : 0) + (first ? 2 : 0) + (inset ? 1 : 0)}:${scale}`;
   let layout = lineLayouts.get(key);
   if (layout === undefined) {
-    layout = makeLineLayout(isTitleLine, reservesWrappedTitle, first, inset);
+    layout = makeLineLayout(isTitleLine, reservesWrappedTitle, first, inset, scale);
     lineLayouts.set(key, layout);
   }
   return layout;
 }
 
-const TITLE_TRAILING_LAYOUT = {
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  gap: 6,
-  minHeight: TITLE_LINE_HEIGHT,
-  // apps/mobile's 17 pt label line sits 1 pt above the title line's center.
-  paddingBottom: 2,
-};
 // UIKit puts a tall line's extra leading above its text and apps/mobile splits it, so the title
 // drew 2 pt lower than there. The margins cancel, so the row keeps its height.
 export const TITLE_TEXT_LAYOUT =
   Platform.OS === "ios" ? ({ marginTop: -2, marginBottom: 2 } as const) : undefined;
-const METADATA_TRAILING_LAYOUT = {
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  gap: 6,
-  minHeight: METADATA_LINE_HEIGHT,
-};
+
 const INLINE_ROW_LAYOUT = {
   flexDirection: "row" as const,
   alignItems: "center" as const,
@@ -107,17 +98,40 @@ const PROVIDER_NAME_LAYOUT = { marginLeft: 6, maxWidth: 140 } as const;
 const FLEX_GROW_LAYOUT = { flex: 1 } as const;
 const FLEX_SHRINK_LAYOUT = { flexShrink: 1 } as const;
 const FLEX_NONE_LAYOUT = { flexShrink: 0 } as const;
-// Title lines use flex-start so wrapped titles stay anchored; center sibling items on line 1.
-const TITLE_LINE_SHRINK_LAYOUT = {
-  flexShrink: 1,
-  minHeight: TITLE_LINE_HEIGHT,
-  justifyContent: "center",
-} as const;
-const TITLE_LINE_NONE_LAYOUT = {
-  flexShrink: 0,
-  minHeight: TITLE_LINE_HEIGHT,
-  justifyContent: "center",
-} as const;
+const scaledLayoutsByScale = new Map<number, ReturnType<typeof makeScaledLayouts>>();
+
+function makeScaledLayouts(scale: number) {
+  const title = TITLE_LINE_HEIGHT * scale;
+  return {
+    titleTrailing: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      gap: 6,
+      minHeight: title,
+      // apps/mobile's 17 pt label line sits 1 pt above the title line's center.
+      paddingBottom: 2,
+    },
+    metadataTrailing: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      gap: 6,
+      minHeight: METADATA_LINE_HEIGHT * scale,
+    },
+    // Title lines use flex-start so wrapped titles stay anchored; center sibling items on line 1.
+    titleLineShrink: { flexShrink: 1, minHeight: title, justifyContent: "center" as const },
+    titleLineNone: { flexShrink: 0, minHeight: title, justifyContent: "center" as const },
+  };
+}
+
+/** Layouts sized to a line of text at `scale`, shared by every row at that scale. */
+function scaledLayouts(scale: number) {
+  let layouts = scaledLayoutsByScale.get(scale);
+  if (layouts === undefined) {
+    layouts = makeScaledLayouts(scale);
+    scaledLayoutsByScale.set(scale, layouts);
+  }
+  return layouts;
+}
 // The title keeps room for a few letters beside badges that do not shrink.
 const TITLE_GROW_LAYOUT = { flex: 1, minWidth: 48 } as const;
 const TITLE_SHRINK_LAYOUT = { flexShrink: 1, minWidth: 48 } as const;
@@ -495,6 +509,8 @@ export function ThreadRowLines(props: {
   readonly belowTitle?: ReactNode;
 }) {
   const theme = useTheme();
+  const textScale = useTextScale();
+  const scaled = scaledLayouts(textScale);
   const { content, layout } = props;
   const status = props.status ?? null;
   const titleLine =
@@ -567,8 +583,8 @@ export function ThreadRowLines(props: {
                 ? FLEX_GROW_LAYOUT
                 : onTitleLine
                   ? isTextItem(token)
-                    ? TITLE_LINE_SHRINK_LAYOUT
-                    : TITLE_LINE_NONE_LAYOUT
+                    ? scaled.titleLineShrink
+                    : scaled.titleLineNone
                   : isTextItem(token)
                     ? FLEX_SHRINK_LAYOUT
                     : FLEX_NONE_LAYOUT
@@ -597,6 +613,7 @@ export function ThreadRowLines(props: {
                 isTitleLine && reservesWrappedTitle,
                 first,
                 hasLeadingProjectIcon && lineIndex > titleLineIndex,
+                textScale,
               )}
             >
               {line === errorLine && props.error ? (
@@ -621,7 +638,7 @@ export function ThreadRowLines(props: {
                 renderItems(shown, isTitleLine)
               )}
               {line === "top" && showsTopTrailing ? (
-                <View layout={isTitleLine ? TITLE_TRAILING_LAYOUT : METADATA_TRAILING_LAYOUT}>
+                <View layout={isTitleLine ? scaled.titleTrailing : scaled.metadataTrailing}>
                   {props.topTrailing}
                   {trailing}
                 </View>

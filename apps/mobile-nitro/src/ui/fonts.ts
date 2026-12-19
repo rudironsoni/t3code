@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { Platform } from "nitro-ui-core";
-import { type FontAsset, setDefaultTextFonts } from "nitro-ui-renderer";
+import { type FontAsset, setDefaultTextFonts, setTextScale } from "nitro-ui-renderer";
 
 import dmSansRegular from "../assets/fonts/DMSans_400Regular.ttf";
 import dmSansMedium from "../assets/fonts/DMSans_500Medium.ttf";
@@ -11,6 +11,7 @@ import { t3Platform } from "../platform/native.ts";
 import { preferencesAtom } from "../state/preferences.ts";
 import { appAtomRegistry } from "../state/registry.ts";
 import {
+  DEFAULT_BASE_FONT_SIZE,
   resolveAppearance,
   resolveMobileFontId,
   type MobileFontId,
@@ -121,11 +122,27 @@ export const appearanceTypographyAtom = Atom.make((get): AppearanceTypography =>
   Atom.withLabel("nitro:appearance-typography"),
 );
 
-// Every Text without its own `font` takes the app font, like apps/mobile's AppText. Runs before
-// the first render, then again when the saved preference loads or changes.
+let systemFontScale: number | undefined;
+
+/** The system text size as a multiplier, read once per launch like a configuration. */
+export function systemTextScale(): number {
+  systemFontScale ??= t3Platform().fontScale();
+  return systemFontScale;
+}
+
+// Every Text without its own `font` takes the app font, and every Text scales with the text size,
+// like apps/mobile's AppText and text variables. Runs before the first render, then again when the
+// saved preference loads or changes.
 appAtomRegistry.subscribe(
   appearanceTypographyAtom,
-  (typography) => setDefaultTextFonts(typography.uiFonts),
+  (typography) => {
+    setDefaultTextFonts(typography.uiFonts);
+    // Android's text applies the system font scale itself; iOS text needs it applied here.
+    setTextScale(
+      typography.appearance.baseFontSize / DEFAULT_BASE_FONT_SIZE,
+      Platform.OS === "ios" ? systemTextScale() : 1,
+    );
+  },
   { immediate: true },
 );
 
