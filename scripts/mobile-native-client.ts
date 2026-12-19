@@ -151,7 +151,7 @@ const clientApps = {
     name: "expo",
     directory: "apps/mobile",
     packageName: "@t3tools/mobile",
-    bundleId: { ios: "com.rudironsoni.r3code.dev", android: "com.rudironsoni.r3code.dev" },
+    bundleId: { ios: "tech.ronsoni.r3code.dev", android: "tech.ronsoni.r3code.dev" },
     artifactNames: { ios: "R3CodeDev.app", android: "app-debug.apk" },
     variant: "development",
     install: "vp run mobile:install",
