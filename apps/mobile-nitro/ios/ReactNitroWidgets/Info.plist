@@ -11,5 +11,7 @@
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.widgetkit-extension</string>
 	</dict>
+	<key>T3NITRO_APP_GROUP</key>
+	<string>$(T3NITRO_APP_GROUP)</string>
 </dict>
 </plist>
