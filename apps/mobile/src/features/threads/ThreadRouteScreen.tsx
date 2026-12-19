@@ -1367,6 +1367,9 @@ function ThreadRouteContent(
     enabled: dockDevicesEnabled && selectedThread !== null,
   });
   const dockTurnSubagents = useThreadTurnSubagents(selectedThreadDetailRef);
+  const hasSubagents = useThreadHasSubagents(
+    props.inspectorPresentation ? null : selectedThreadDetailRef,
+  );
   const dockBottomInset = threadSurfaceDockBottom(useComposerBottomInset());
   // Phones get the dock as the thread's tabs; wider layouts keep the header and inspector column.
   const dockEntries: ThreadSurfaceDockEntries | undefined = (() => {
@@ -1380,66 +1383,51 @@ function ThreadRouteContent(
     const linkCount =
       (selectedThread.pullRequests?.length ?? 0) + (selectedThread.issues?.length ?? 0);
     const workingTree = gitStatus.data?.workingTree;
+    // Every surface keeps its place; one the thread can't use yet is dimmed and can't be selected.
     return {
       // The tab view swaps this for its own close.
       chat: { onPress: () => {} },
-      agents: { badge: dockTurnSubagents?.liveCount ?? 0, onPress: handleOpenAgentsInspector },
-      ...(sideChats.length > 0
-        ? {
-            "side-chats": {
-              badge: pendingSideChats.length,
-              onPress: handleOpenSideChatsInspector,
-            },
-          }
-        : {}),
-      ...(tasks.length > 0
-        ? { background: { badge: tasks.length, onPress: handleOpenBackgroundInspector } }
-        : {}),
-      ...(linkCount > 0
-        ? {
-            links: {
-              badge: linkCount,
-              onPress: handleOpenLinksInspector,
-            },
-          }
-        : {}),
-      ...(selectedThreadCwd !== null
-        ? {
-            diffs: {
-              badge: workingTree ? (workingTree.fileCount ?? workingTree.files.length) : 0,
-              onPress: handleOpenGitInspector,
-            },
-            files: {
-              disabled: !selectedThreadProject?.workspaceRoot,
-              onPress: handleOpenFilesInspector,
-            },
-          }
-        : {}),
-      // The browser closes itself with no tabs, so the dock offers it only once an agent opened one.
-      ...(dockBrowserEnabled && dockBrowserTabCount > 0
-        ? {
-            browser: {
-              badge: dockBrowserTabCount,
-              onPress: () => navigation.navigate("ThreadBrowserPreview", routeParams),
-            },
-          }
-        : {}),
-      ...(dockDevicesEnabled
-        ? {
-            devices: {
-              badge: dockDevicePreviewCount,
-              onPress: () => navigation.navigate("ThreadDevicePreview", routeParams),
-            },
-          }
-        : {}),
-      ...(selectedThreadProject?.workspaceRoot && (canReadTerminal || canOperateTerminal)
-        ? {
-            terminal: {
-              badge: terminalMenuSessions.filter((session) => session.status === "running").length,
-              onPress: () => handleOpenTerminal(),
-            },
-          }
-        : {}),
+      agents: {
+        badge: dockTurnSubagents?.liveCount ?? 0,
+        disabled: !hasSubagents,
+        onPress: handleOpenAgentsInspector,
+      },
+      "side-chats": {
+        badge: pendingSideChats.length,
+        disabled: sideChats.length === 0,
+        onPress: handleOpenSideChatsInspector,
+      },
+      background: {
+        badge: tasks.length,
+        disabled: tasks.length === 0,
+        onPress: handleOpenBackgroundInspector,
+      },
+      links: { badge: linkCount, disabled: linkCount === 0, onPress: handleOpenLinksInspector },
+      diffs: {
+        badge: workingTree ? (workingTree.fileCount ?? workingTree.files.length) : 0,
+        disabled: selectedThreadCwd === null,
+        onPress: handleOpenGitInspector,
+      },
+      files: {
+        disabled: selectedThreadCwd === null || !selectedThreadProject?.workspaceRoot,
+        onPress: handleOpenFilesInspector,
+      },
+      // The browser closes itself with no tabs, so it opens only once an agent opened one.
+      browser: {
+        badge: dockBrowserTabCount,
+        disabled: !dockBrowserEnabled || dockBrowserTabCount === 0,
+        onPress: () => navigation.navigate("ThreadBrowserPreview", routeParams),
+      },
+      devices: {
+        badge: dockDevicePreviewCount,
+        disabled: !dockDevicesEnabled,
+        onPress: () => navigation.navigate("ThreadDevicePreview", routeParams),
+      },
+      terminal: {
+        badge: terminalMenuSessions.filter((session) => session.status === "running").length,
+        disabled: !selectedThreadProject?.workspaceRoot || !(canReadTerminal || canOperateTerminal),
+        onPress: () => handleOpenTerminal(),
+      },
     };
   })();
   const handleEditFailedCreation = async () => {
@@ -1719,9 +1707,6 @@ function ThreadRouteContent(
     threadHandoffClosesComposer(selectedThread.handoff)
       ? undefined
       : dockEntries;
-  const hasSubagents = useThreadHasSubagents(
-    props.inspectorPresentation ? null : selectedThreadDetailRef,
-  );
   const activityItems: AppBarMenuItem[] = [];
   // Phones reach these as dock tabs instead.
   if (hasSubagents && !props.inspectorPresentation && !surfaceDock) {
@@ -1828,9 +1813,9 @@ function ThreadRouteContent(
               cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
               inspectorMode={inspectorMode}
               onOpenFilesInspector={handleOpenFilesInspector}
-              filesInDock={surfaceDock?.files !== undefined}
-              gitInDock={surfaceDock?.diffs !== undefined}
-              terminalInDock={surfaceDock?.terminal !== undefined}
+              filesInDock={surfaceDock !== undefined && selectedThreadCwd !== null}
+              gitInDock={surfaceDock?.diffs?.disabled === false}
+              terminalInDock={surfaceDock?.terminal?.disabled === false}
               onReturnToThread={props.onReturnToThread}
             />
           )

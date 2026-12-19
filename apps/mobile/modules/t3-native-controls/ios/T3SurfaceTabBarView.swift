@@ -100,6 +100,11 @@ final class T3SurfaceTabBarView: ExpoView, UITabBarDelegate {
 
   func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
     guard ids.indices.contains(item.tag) else { return }
+    // Sliding the lens can still land on a dimmed tab; the bar goes back to the open one.
+    guard item.isEnabled else {
+      tabBar.selectedItem = itemsById[selectedTab]
+      return
+    }
     let id = ids[item.tag]
     if momentaryTabs.contains(id), let current = itemsById[selectedTab] {
       tabBar.selectedItem = current
