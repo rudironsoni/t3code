@@ -145,9 +145,9 @@ preview. Development and production have their own channels and identifiers.
 
 | Variant     | iOS bundle and Android package | Scheme         | Runtime     |
 | ----------- | ------------------------------ | -------------- | ----------- |
-| development | com.rudironsoni.r3code.dev     | r3code-dev     | appVersion  |
-| preview     | com.rudironsoni.r3code.preview | r3code-preview | fingerprint |
-| production  | com.rudironsoni.r3code         | r3code         | fingerprint |
+| development | tech.ronsoni.r3code.dev        | r3code-dev     | appVersion  |
+| preview     | tech.ronsoni.r3code.preview    | r3code-preview | fingerprint |
+| production  | tech.ronsoni.r3code            | r3code         | fingerprint |
 
 ### Connect the Expo project once
 
@@ -176,7 +176,7 @@ use fingerprints. Keep tokens, store keys and signing credentials out of public 
 
 Use a paid Apple Developer team for internal distribution. Optionally select it with
 `R3CODE_APPLE_TEAM_ID` locally and in EAS. In the signing prompts verify the preview bundle,
-its `.widgets` and `.sharing` targets, the shared group `group.com.rudironsoni.r3code.preview`,
+its `.widgets` and `.sharing` targets, the shared group `group.tech.ronsoni.r3code.preview`,
 push, and Sign in with Apple. The keychain uses the signing prefix and selected bundle.
 Register the iPhone before generating ad hoc provisioning profiles. Use EAS-managed credentials
 or supply your own. Select your own Android keystore and retain it across upgrades.

@@ -24,7 +24,7 @@ it.each([
   ["preview", " Preview", "-preview", ".preview", "fingerprint"],
   ["production", "", "", "", "fingerprint"],
 ])("isolates %s builds and updates", async (variant, label, scheme, suffix, policy) => {
-  const id = "com.rudironsoni.r3code" + suffix;
+  const id = "tech.ronsoni.r3code" + suffix;
   const config = await loadConfig({
     APP_VARIANT: variant,
     R3CODE_EAS_PROJECT_ID: projectId,

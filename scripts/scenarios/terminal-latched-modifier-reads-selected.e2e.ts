@@ -17,7 +17,7 @@ test(
       environmentId(`http://${MOBILE.host}:${MOBILE.serverPort}`),
     );
     await device.openLink(`r3code-dev://threads/${environment}/${threadId}/terminal`, {
-      app: "com.rudironsoni.r3code.dev",
+      app: "tech.ronsoni.r3code.dev",
     });
     await device.alert("accept").catch(() => {});
 
