@@ -133,7 +133,7 @@ function DefinitionList({
         {enabled === false ? (
           <Button
             label={gt`Workflow settings`}
-            onPress={() => navigation.navigate("SettingsLabs")}
+            onPress={() => navigation.navigate("SettingsLabs", { focus: "workflows" })}
           />
         ) : null}
       </View>
