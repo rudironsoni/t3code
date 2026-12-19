@@ -6223,10 +6223,10 @@ index 967d224fb75a7afd9cd3cea3478953b818a43e7e..055457a36347f211d89e256f46997540
    }
  }
 diff --git a/src/NitroRendererHostConfig.ts b/src/NitroRendererHostConfig.ts
-index 436e9d6818209de2bce9491a0f0261a7ef9e9630..d6ddf133842e7829fc89385304c88c74a0435e3b 100644
+index 436e9d6818209de2bce9491a0f0261a7ef9e9630..0b315eab482a7b66435b018392a48fe80f30cc0b 100644
 --- a/src/NitroRendererHostConfig.ts
 +++ b/src/NitroRendererHostConfig.ts
-@@ -12,8 +12,20 @@ import type {
+@@ -12,8 +12,25 @@ import type {
  import { DefaultEventPriority } from "react-reconciler/constants";
  import { Platform } from "nitro-ui-core";
  import type { View } from "./specs/View.nitro";
@@ -6240,14 +6240,19 @@ index 436e9d6818209de2bce9491a0f0261a7ef9e9630..d6ddf133842e7829fc89385304c88c74
 +import { processColor } from "./ColorValue";
 +import { applyLayoutProps } from "./LayoutPropSetters";
 +import { containerStylePropSetters, stylePropSetters } from "./StylePropSetters";
-+import { resolveInitialTextFont } from "./components/Text";
++import {
++  rememberTextSizes,
++  resolveInitialTextFont,
++  scaledTextLineHeight,
++  scaledTextSize,
++} from "./components/Text";
  import { viewRegistry } from "./ViewRegistry";
  import { getViewLayoutNode } from "./getViewLayoutNode";
 +import { viewsWithGestures } from "./ViewPropSetters";
  import { arePropArraysEqual } from "./utils/arePropArraysEqual";
  import { createTextRendererHint } from "./createTextRendererHint";
  import type { ReactNode } from "react";
-@@ -47,7 +59,16 @@ export function createNitroRenderer(rootView: View) {
+@@ -47,7 +64,16 @@ export function createNitroRenderer(rootView: View) {
    const disposedViews = new WeakSet<View>();
    const layoutRootNode = getViewLayoutNode(rootView);
    mountedViews.set(layoutRootNode, rootView);
@@ -6265,7 +6270,7 @@ index 436e9d6818209de2bce9491a0f0261a7ef9e9630..d6ddf133842e7829fc89385304c88c74
    const textRendererHint = createTextRendererHint();
  
    const HostConfig: NitroUIReconcilerHostConfig = {
-@@ -63,20 +84,29 @@ export function createNitroRenderer(rootView: View) {
+@@ -63,20 +89,29 @@ export function createNitroRenderer(rootView: View) {
      supportsHydration: false,
  
      // TODO: is there an optimization chance in passing props directly in the view constructor? this could avoid optional prop's boxing
@@ -6297,7 +6302,7 @@ index 436e9d6818209de2bce9491a0f0261a7ef9e9630..d6ddf133842e7829fc89385304c88c74
        return viewInstance;
      },
  
-@@ -98,32 +128,46 @@ export function createNitroRenderer(rootView: View) {
+@@ -98,32 +133,46 @@ export function createNitroRenderer(rootView: View) {
        );
      },
      commitTextUpdate(textInstance, _oldText, newText) {
@@ -6348,7 +6353,7 @@ index 436e9d6818209de2bce9491a0f0261a7ef9e9630..d6ddf133842e7829fc89385304c88c74
        parentInstance.removeChild(child);
        const parentLayoutNode = getViewLayoutNode(parentInstance);
        const childLayoutNode = getViewLayoutNode(child);
-@@ -131,9 +175,17 @@ export function createNitroRenderer(rootView: View) {
+@@ -131,9 +180,17 @@ export function createNitroRenderer(rootView: View) {
      },
  
      removeChildFromContainer(container, child) {
@@ -6367,7 +6372,7 @@ index 436e9d6818209de2bce9491a0f0261a7ef9e9630..d6ddf133842e7829fc89385304c88c74
        nitroLayout.NLRemoveChild(parentLayoutNode, childLayoutNode);
        mountedViews.delete(childLayoutNode);
        const childCount = nitroLayout.NLChildCount(parentLayoutNode);
-@@ -148,7 +200,9 @@ export function createNitroRenderer(rootView: View) {
+@@ -148,7 +205,9 @@ export function createNitroRenderer(rootView: View) {
      detachDeletedInstance(instance) {
        if (disposesImageViews && disposedViews.has(instance)) return;
        // Break native gesture callback cycles, including callbacks that capture this view.
@@ -6378,7 +6383,7 @@ index 436e9d6818209de2bce9491a0f0261a7ef9e9630..d6ddf133842e7829fc89385304c88c74
        const layoutNode = getViewLayoutNode(instance);
        mountedViews.delete(layoutNode);
        // TODO: eagerly "gc", figure out if this is a good idea performance wise
-@@ -200,22 +254,37 @@ export function createNitroRenderer(rootView: View) {
+@@ -200,22 +259,37 @@ export function createNitroRenderer(rootView: View) {
        return null;
      },
      resetAfterCommit() {
@@ -6418,7 +6423,7 @@ index 436e9d6818209de2bce9491a0f0261a7ef9e9630..d6ddf133842e7829fc89385304c88c74
        setInstanceHidden(instance, false);
      },
  
-@@ -317,25 +386,28 @@ export function createNitroRenderer(rootView: View) {
+@@ -317,25 +391,28 @@ export function createNitroRenderer(rootView: View) {
      queueMicrotask(() => {
        if (isLayoutPending) {
          performLayout();
@@ -6454,7 +6459,7 @@ index 436e9d6818209de2bce9491a0f0261a7ef9e9630..d6ddf133842e7829fc89385304c88c74
    }
  
    const reconciler = createReconciler(HostConfig);
-@@ -347,11 +419,22 @@ export function createNitroRenderer(rootView: View) {
+@@ -347,11 +424,22 @@ export function createNitroRenderer(rootView: View) {
      return reconciler.createPortal(children, container, null, key);
    }
  
@@ -6479,7 +6484,7 @@ index 436e9d6818209de2bce9491a0f0261a7ef9e9630..d6ddf133842e7829fc89385304c88c74
    }
  
    return {
-@@ -359,6 +442,7 @@ export function createNitroRenderer(rootView: View) {
+@@ -359,6 +447,7 @@ export function createNitroRenderer(rootView: View) {
      requestLayout: requestLayout,
      createPortal: createPortal,
      flushSync: flushSync,
@@ -6487,7 +6492,7 @@ index 436e9d6818209de2bce9491a0f0261a7ef9e9630..d6ddf133842e7829fc89385304c88c74
    };
  }
  
-@@ -384,6 +468,307 @@ function insertBefore(parent: View, child: View, beforeChild: View): void {
+@@ -384,6 +473,308 @@ function insertBefore(parent: View, child: View, beforeChild: View): void {
    nitroLayout.NLInsertBefore(parentNode, childNode, beforeNode);
  }
  
@@ -6698,8 +6703,9 @@ index 436e9d6818209de2bce9491a0f0261a7ef9e9630..d6ddf133842e7829fc89385304c88c74
 +    flags |= 1;
 +  }
 +
-+  if (props.fontSize !== undefined && props.fontSize !== 17) {
-+    fontSize = props.fontSize;
++  rememberTextSizes(view, props.fontSize ?? 17, props.lineHeight);
++  if (scaledTextSize(props.fontSize ?? 17) !== 17) {
++    fontSize = scaledTextSize(props.fontSize ?? 17);
 +    flags |= 2;
 +  }
 +
@@ -6715,7 +6721,7 @@ index 436e9d6818209de2bce9491a0f0261a7ef9e9630..d6ddf133842e7829fc89385304c88c74
 +  }
 +
 +  if (props.lineHeight !== undefined) {
-+    lineHeight = props.lineHeight;
++    lineHeight = scaledTextLineHeight(props.lineHeight);
 +    flags |= 16;
 +  }
 +
@@ -6795,7 +6801,7 @@ index 436e9d6818209de2bce9491a0f0261a7ef9e9630..d6ddf133842e7829fc89385304c88c74
  const updatePropsOnView = ((
    view: View,
    type: ReconcilerElementType,
-@@ -434,7 +819,7 @@ const updatePropsOnView = ((
+@@ -434,7 +825,7 @@ const updatePropsOnView = ((
      propSetter(view, propValue, previousPropValue)
      needsAfterUpdate = true
    }
@@ -7232,7 +7238,7 @@ index 0cae7921eced687f01cbddd2bde492b88af52779..046dce9353f8097ba82f065f895486d0
      list.showsVerticalScrollIndicator = value ?? true
    },
 diff --git a/src/components/Text.tsx b/src/components/Text.tsx
-index eac6310ec57b774519cf38bb7acdbaae6f9bd342..3503613cbd48d10dd5c0cada90c5b248440e089a 100644
+index eac6310ec57b774519cf38bb7acdbaae6f9bd342..b7b70de6b4e815051635bd6c8c1b931af775bd75 100644
 --- a/src/components/Text.tsx
 +++ b/src/components/Text.tsx
 @@ -1,4 +1,6 @@
@@ -7242,7 +7248,7 @@ index eac6310ec57b774519cf38bb7acdbaae6f9bd342..3503613cbd48d10dd5c0cada90c5b248
  import { registerView } from "../ViewRegistry";
  import { viewPropsSetters } from "../ViewPropSetters";
  import type { FontAsset } from "../types/FontAsset";
-@@ -59,9 +61,87 @@ function updateInteraction(view: Label, change: Partial<TextInteraction>) {
+@@ -59,9 +61,133 @@ function updateInteraction(view: Label, change: Partial<TextInteraction>) {
    view.isUserInteractionEnabled = next.explicit ?? next.hasGestures;
  }
  
@@ -7299,6 +7305,52 @@ index eac6310ec57b774519cf38bb7acdbaae6f9bd342..3503613cbd48d10dd5c0cada90c5b248
 +  }
 +}
 +
++let appTextScale = 1;
++let systemTextScale = 1;
++// The sizes each label was given, so a new scale reaches text that is already on screen.
++const textSizes = new WeakMap<Label, { fontSize: number; lineHeight: number | undefined }>();
++
++function textSizesOf(view: Label) {
++  let sizes = textSizes.get(view);
++  if (sizes === undefined) {
++    sizes = { fontSize: 17, lineHeight: undefined };
++    textSizes.set(view, sizes);
++  }
++  return sizes;
++}
++
++/** `size` at the app's text scale, rounded like the text roles it scales, then the system's. */
++export function scaledTextSize(size: number): number {
++  return Math.max(8, Math.round(size * appTextScale)) * systemTextScale;
++}
++
++/** `lineHeight` at the app's and the system's text scale. */
++export function scaledTextLineHeight(lineHeight: number): number {
++  return Math.round(lineHeight * appTextScale) * systemTextScale;
++}
++
++/** Records the unscaled sizes a label was created with; Android's fast path skips the setters. */
++export function rememberTextSizes(view: Label, fontSize: number, lineHeight: number | undefined): void {
++  textSizes.set(view, { fontSize, lineHeight });
++}
++
++/**
++ * Scales every {@linkcode Text}'s `fontSize` and `lineHeight`, including text already shown: `app`
++ * for a text size preference, `system` for a system text size the platform does not apply itself.
++ */
++export function setTextScale(app: number, system = 1): void {
++  if (!Number.isFinite(app) || app <= 0 || !Number.isFinite(system) || system <= 0) return;
++  if (app === appTextScale && system === systemTextScale) return;
++  appTextScale = app;
++  systemTextScale = system;
++  for (const label of liveDefaultLabels()) {
++    const sizes = textSizesOf(label);
++    label.fontSize = scaledTextSize(sizes.fontSize);
++    if (sizes.lineHeight !== undefined) label.lineHeight = scaledTextLineHeight(sizes.lineHeight);
++    label.afterUpdate();
++  }
++}
++
 +export function resolveInitialTextFont(
 +  view: Label,
 +  explicitFont: FontAsset | undefined,
@@ -7331,7 +7383,7 @@ index eac6310ec57b774519cf38bb7acdbaae6f9bd342..3503613cbd48d10dd5c0cada90c5b248
    {
      ...viewPropsSetters,
      text: (view, newText) => {
-@@ -75,13 +155,52 @@ export const Text = registerView(
+@@ -75,13 +201,54 @@ export const Text = registerView(
        view.text = text;
      },
      color(view, value) { view.color = value === undefined ? 0x000000ff : processColor(value); },
@@ -7344,8 +7396,9 @@ index eac6310ec57b774519cf38bb7acdbaae6f9bd342..3503613cbd48d10dd5c0cada90c5b248
 -    ellipsizeMode(view, value) { view.ellipsizeMode = value ?? "tail"; },
 +    fontSize(view, value, previousValue) {
 +      const size = value ?? 17;
-+      if (previousValue === undefined && size === 17) return;
-+      view.fontSize = size;
++      textSizesOf(view).fontSize = size;
++      if (previousValue === undefined && scaledTextSize(size) === 17) return;
++      view.fontSize = scaledTextSize(size);
 +    },
 +    fontWeight(view, value, previousValue) {
 +      const weight = value ?? "regular";
@@ -7375,8 +7428,9 @@ index eac6310ec57b774519cf38bb7acdbaae6f9bd342..3503613cbd48d10dd5c0cada90c5b248
 +      view.textAlign = value;
 +    },
 +    lineHeight(view, value, previousValue) {
++      textSizesOf(view).lineHeight = value;
 +      if (previousValue === undefined && value === undefined) return;
-+      view.lineHeight = value;
++      view.lineHeight = value === undefined ? undefined : scaledTextLineHeight(value);
 +    },
 +    numberOfLines(view, value, previousValue) {
 +      const lines = value ?? 0;
@@ -7391,7 +7445,7 @@ index eac6310ec57b774519cf38bb7acdbaae6f9bd342..3503613cbd48d10dd5c0cada90c5b248
      iosRenderer(view, value) {
        // The native label picks its renderer when it is created.
        if (__DEV__ && (value ?? "label") !== view.iosRenderer) {
-@@ -94,10 +213,11 @@ export const Text = registerView(
+@@ -94,10 +261,11 @@ export const Text = registerView(
      isUserInteractionEnabled(view, value) {
        updateInteraction(view, { explicit: value });
      },
