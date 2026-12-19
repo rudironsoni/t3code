@@ -20,6 +20,7 @@ import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { SwipeActions } from "../../ui/SwipeActions.tsx";
 import { useTheme } from "../../ui/theme.ts";
+import { useTextScale } from "../../ui/typography.ts";
 import { alert, confirmAlert, showAlert } from "../../ui/uikit.ts";
 import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { ThreadJumpHintBadge } from "../keyboard/ThreadJumpHintBadge.tsx";
@@ -154,6 +155,8 @@ export function PendingTaskRow(props: {
   readonly jumpHint?: string | undefined;
 }) {
   const theme = useTheme();
+  // The project icon scales with the text, so the lines aligned past it move with it.
+  const textScale = useTextScale();
   const m = useMessages();
   const { task } = props;
   const sidebarPane = props.sidebarPane === true;
@@ -182,7 +185,7 @@ export function PendingTaskRow(props: {
   const handleAction = (id: string): Promise<boolean> =>
     id === "retry" && failed ? retryQueuedChat(task.messageId) : confirmDelete(task);
 
-  const titleInset = project === null ? 0 : PROJECT_ICON_SIZE + 8;
+  const titleInset = project === null ? 0 : PROJECT_ICON_SIZE * textScale + 8;
   const row = (
     <Pressable
       onPress={() => void openPendingTask(task, props.environmentLabel)}
@@ -198,7 +201,7 @@ export function PendingTaskRow(props: {
       >
         <View layout={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
           {project === null ? null : (
-            <View layout={{ height: TITLE_LINE_HEIGHT, justifyContent: "center" }}>
+            <View layout={{ height: TITLE_LINE_HEIGHT * textScale, justifyContent: "center" }}>
               <ProjectFavicon
                 environmentId={task.environmentId}
                 projectTitle={project.title}
@@ -228,7 +231,7 @@ export function PendingTaskRow(props: {
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 4,
-                minHeight: TITLE_LINE_HEIGHT,
+                minHeight: TITLE_LINE_HEIGHT * textScale,
               }}
             >
               <Icon name="exclamationmark.circle.fill" size={13} color={theme.danger} />
