@@ -7,8 +7,8 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 const MEDIUM_LAYOUT_MIN_WIDTH = 600;
-const EXPANDED_LAYOUT_MIN_WIDTH = 720;
-const SPLIT_LAYOUT_MIN_HEIGHT = 600;
+export const EXPANDED_LAYOUT_MIN_WIDTH = 720;
+export const SPLIT_LAYOUT_MIN_HEIGHT = 600;
 
 const SPLIT_SIDEBAR_MIN_WIDTH = 280;
 const SPLIT_SIDEBAR_DEFAULT_MAX_WIDTH = 380;
@@ -106,11 +106,16 @@ export interface FileInspectorPaneLayout {
   readonly width: number | null;
 }
 
+export function workspaceListPaneWidth(width: number) {
+  return clamp(Math.round(width * 0.32), SPLIT_SIDEBAR_MIN_WIDTH, SPLIT_SIDEBAR_DEFAULT_MAX_WIDTH);
+}
+
 export function deriveLayout(input: {
   readonly width: number;
   readonly height: number;
   readonly nativeMetrics?: NativeLayoutMetrics | null;
   readonly nativeWorkspace?: boolean;
+  readonly isPad?: boolean;
 }): Layout {
   const { width, height } = input;
   const metrics = input.nativeMetrics;
@@ -134,7 +139,9 @@ export function deriveLayout(input: {
           ? "medium"
           : "expanded"
         : "compact"
-      : height < SPLIT_LAYOUT_MIN_HEIGHT || width < MEDIUM_LAYOUT_MIN_WIDTH
+      : (height < SPLIT_LAYOUT_MIN_HEIGHT &&
+            (input.isPad || usableWidth < EXPANDED_LAYOUT_MIN_WIDTH)) ||
+          width < MEDIUM_LAYOUT_MIN_WIDTH
         ? "compact"
         : width >= EXPANDED_LAYOUT_MIN_WIDTH
           ? "expanded"
@@ -166,11 +173,7 @@ export function deriveLayout(input: {
       division?.x ??
       (input.nativeWorkspace === true && variant === "medium"
         ? 350
-        : clamp(
-            Math.round(width * 0.32),
-            SPLIT_SIDEBAR_MIN_WIDTH,
-            SPLIT_SIDEBAR_DEFAULT_MAX_WIDTH,
-          )),
+        : workspaceListPaneWidth(width)),
     ...(division ? { listPaneGap: division.width } : {}),
     shellPadding: 0,
   };

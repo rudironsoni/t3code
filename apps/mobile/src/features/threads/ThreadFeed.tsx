@@ -1,3 +1,4 @@
+import { requireNativeView } from "expo";
 import { useAtomValue } from "@effect/atom-react";
 import {
   linkPastedSecretReferences,
@@ -187,6 +188,7 @@ import {
   Image,
   ScrollView,
   Platform,
+  type ViewProps,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -3608,6 +3610,11 @@ function feedContentEnd(state: ReturnType<LegendListRef["getState"]>): number | 
 
 const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
 
+const FeedRowMarker =
+  Platform.OS === "android"
+    ? requireNativeView<ViewProps & { rowIndex: number }>("T3FeedRow")
+    : null;
+
 function DisclosureRow(props: {
   itemKey: string;
   index: number;
@@ -3671,6 +3678,14 @@ function DisclosureRow(props: {
             : undefined
       }
     >
+      {FeedRowMarker && !layout ? (
+        <FeedRowMarker
+          rowIndex={props.index}
+          pointerEvents="none"
+          importantForAccessibility="no"
+          style={{ position: "absolute", width: 0, height: 0 }}
+        />
+      ) : null}
       {props.children}
     </Animated.View>
   );
