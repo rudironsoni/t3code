@@ -295,6 +295,8 @@ export interface ThreadDetailScreenProps {
   readonly onOpenAgentsInspector?: () => void;
   /** The route's surfaces for the dock under the composer; absent where the layout shows none. */
   readonly surfaceDock?: ThreadSurfaceDockEntries;
+  /** Keeps the dock's surfaces as tabs but takes the dock off the chat, e.g. while Find is open. */
+  readonly surfaceDockHidden?: boolean;
   readonly contentPresentation: ThreadContentPresentation;
   /** The thread's cached messages are checking in; see `ThreadFeedProps.syncing`. */
   readonly syncing?: boolean;
@@ -708,10 +710,11 @@ function ThreadDetailBody(
   if (sendingWithKeyboard && !isKeyboardVisible) setSendingWithKeyboard(false);
   const hasSidebarTabBar = useSidebarWorkspaceTabs() === "picker";
   const surfaceDockShown = props.surfaceDock !== undefined && !props.draftMode;
+  const surfaceDockVisible = surfaceDockShown && props.surfaceDockHidden !== true;
   const screenBottomInset = useComposerBottomInset();
   // The dock sits inside the composer's bottom inset, so the keyboard covers it when it opens.
   const dockBottom = threadSurfaceDockBottom(screenBottomInset);
-  const composerBottomInset = surfaceDockShown
+  const composerBottomInset = surfaceDockVisible
     ? dockBottom + THREAD_SURFACE_DOCK_RESERVE
     : screenBottomInset;
   const composerKeyboardOffset = composerBottomInset;
@@ -2378,7 +2381,7 @@ function ThreadDetailBody(
                         onHeightChange={handleComposerHeightChange}
                         onEditorFocusChange={handleOwnedInputFocusChange}
                       />
-                      {surfaceDockShown && props.surfaceDock ? (
+                      {surfaceDockVisible && props.surfaceDock ? (
                         <ThreadSurfaceDock
                           active="chat"
                           bottom={dockBottom}

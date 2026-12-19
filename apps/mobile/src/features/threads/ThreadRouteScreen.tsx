@@ -996,46 +996,28 @@ function ThreadRouteContent(
   const pendingSideChats = sideChats.filter(resolveThreadRequest);
   const tasks = selectedThread?.pendingBackgroundTasks ?? [];
   const openLinkedThread = useOpenLinkedThread();
-  const handleOpenGitInspector = () => {
+  // Every in-place surface opens through here, from the dock, the header or the feed.
+  const openInspectorMode = (mode: ThreadInspectorMode) => {
     navigation.setParams({ inspector: undefined });
-    setChosenInspectorMode("git");
+    setChosenInspectorMode(mode);
     showInspector();
   };
+  const handleOpenGitInspector = () => openInspectorMode("git");
   const handleOpenFilesInspector = () => {
-    if (selectedThread === null || selectedThreadCwd === null) {
-      return;
-    }
-    navigation.setParams({ inspector: undefined });
-    setChosenInspectorMode(props.renderInspector === undefined ? "files" : "route");
-    showInspector();
+    if (selectedThread === null || selectedThreadCwd === null) return;
+    openInspectorMode(props.renderInspector === undefined ? "files" : "route");
   };
   const handleOpenAgentsInspector = () => {
-    if (selectedThread === null) {
-      return;
-    }
-    navigation.setParams({ inspector: undefined });
-    setChosenInspectorMode("agents");
-    showInspector();
+    if (selectedThread !== null) openInspectorMode("agents");
   };
   const handleOpenSideChatsInspector = () => {
-    if (selectedThread === null) return;
-    navigation.setParams({ inspector: undefined });
-    setChosenInspectorMode("side-chats");
-    showInspector();
+    if (selectedThread !== null) openInspectorMode("side-chats");
   };
   const handleOpenBackgroundInspector = () => {
-    if (selectedThread === null) return;
-    navigation.setParams({ inspector: undefined });
-    setChosenInspectorMode("background");
-    showInspector();
+    if (selectedThread !== null) openInspectorMode("background");
   };
   const handleOpenLinksInspector = () => {
-    if (selectedThread === null) {
-      return;
-    }
-    navigation.setParams({ inspector: undefined });
-    setChosenInspectorMode("links");
-    showInspector();
+    if (selectedThread !== null) openInspectorMode("links");
   };
   useHardwareKeyboardCommand(
     props.inspectorPresentation ? EMPTY_THREAD_KEYBOARD_COMMANDS : AGENTS_THREAD_KEYBOARD_COMMANDS,
