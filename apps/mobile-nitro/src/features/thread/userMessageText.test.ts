@@ -1,6 +1,11 @@
+import { EnvironmentId, MessageId, ThreadId, TurnItemId } from "@t3tools/contracts";
+import {
+  formatComposerContextReference,
+  responseContextRecord,
+} from "@t3tools/shared/composerContextReferences";
 import { describe, expect, it } from "vite-plus/test";
 
-import { userMessageMarkdown } from "./userMessageText.ts";
+import { splitResponseReplies, userMessageMarkdown } from "./userMessageText.ts";
 
 const markdown = (text: string) => userMessageMarkdown(text, text);
 
@@ -31,5 +36,34 @@ describe("userMessageMarkdown", () => {
     expect(userMessageMarkdown("title\n[===](t3-context://v1/mention/ctx3)", "title\n===")).toBe(
       "title\n\\===",
     );
+  });
+});
+
+describe("splitResponseReplies", () => {
+  const citation = {
+    version: 1 as const,
+    environmentId: EnvironmentId.make("env"),
+    threadId: ThreadId.make("thread"),
+    messageId: MessageId.make("message"),
+    text: "first fixture turn complete",
+    start: 0,
+    end: 27,
+    prefix: "",
+    suffix: "",
+  };
+  const reply = responseContextRecord({
+    citation,
+    itemId: TurnItemId.make("item"),
+    subagents: [],
+  });
+
+  it("lifts the responses a message replies to out of its text", () => {
+    const text = `${formatComposerContextReference(reply)} Second reply`;
+    expect(splitResponseReplies(text, [reply])).toEqual({ text: "Second reply", replies: [reply] });
+  });
+
+  it("leaves a reference whose record is missing as text", () => {
+    const text = `${formatComposerContextReference({ ...reply, contextId: responseContextRecord({ citation: { ...citation, messageId: MessageId.make("other") }, itemId: TurnItemId.make("item"), subagents: [] }).contextId })} hi`;
+    expect(splitResponseReplies(text, [reply])).toEqual({ text, replies: [] });
   });
 });

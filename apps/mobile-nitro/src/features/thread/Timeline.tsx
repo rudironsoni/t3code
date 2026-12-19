@@ -33,6 +33,7 @@ import {
   isContextHandoffActivityGroup,
   type ThreadFeedActivity,
   type ThreadFeedEntry,
+  type ThreadFeedMessage,
   type WorkRowCopyRequest,
   workEntryRowLabel,
 } from "@t3tools/client-runtime/work-log/thread-feed";
@@ -53,6 +54,7 @@ import {
   MessageId,
   type OrchestrationMessageContext,
   type OrchestrationV2ProjectedTurnItem,
+  type ResponseContextRecord,
   type ReviewCommentContextRecord,
   type RunId,
   type ScopedThreadRef,
@@ -106,7 +108,8 @@ import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle.tsx";
 import { MessageMarkdown, useThreadLinkPress } from "./MessageMarkdown.tsx";
 import { useLinkedThreadReach } from "./ThreadAgentsScreen.tsx";
 import { useThreadInspectorPreviewOpener } from "./threadInspectorContext.ts";
-import { userMessageMarkdown } from "./userMessageText.ts";
+import { useIsRewindTarget } from "./threadRewind.ts";
+import { splitResponseReplies, userMessageMarkdown } from "./userMessageText.ts";
 import { HomeWidgetCard } from "./HomeWidgetCard.tsx";
 import { TimelineHtmlRender } from "./HtmlRender.tsx";
 import { TimelineMcpApp } from "./McpApp.tsx";
@@ -138,6 +141,9 @@ export interface TimelineActions {
   readonly workspaceRoot: string | null;
   readonly canQuote: boolean;
   readonly onQuote: (citation: AssistantCitation) => void;
+  /** Adds the whole response to the composer as a reply; offered with quoting. */
+  readonly onReply: (message: ThreadFeedMessage) => void;
+  readonly onRewind: (message: ThreadFeedMessage) => void;
   readonly copyWorkRow: (
     request: Omit<WorkRowCopyRequest, "fetchTurnItem">,
     onCopied?: (rowId: string) => void,
@@ -150,6 +156,8 @@ export interface TimelineActions {
 }
 
 export const TimelineContext = createContext<TimelineActions | null>(null);
+/** Whether sent messages offer "Edit from here" now; apart so turn changes re-render only those rows. */
+export const TimelineRewindContext = createContext(false);
 
 function useActions(): TimelineActions {
   const actions = useContext(TimelineContext);
@@ -335,6 +343,15 @@ const USER_META_LAYOUT = {
   marginRight: 2,
 } as const;
 const ASSISTANT_META_LAYOUT = { flexDirection: "row", alignItems: "center", gap: 4 } as const;
+const CITATION_CHIP_LAYOUT = {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 4,
+  paddingLeft: 8,
+  paddingRight: 8,
+  paddingTop: 4,
+  paddingBottom: 4,
+} as const;
 const ASSISTANT_OUTER_META = {
   paddingLeft: 16,
   paddingRight: 16,
@@ -490,6 +507,7 @@ export function isAutomationMessage(
 function UserMessageBubbleContent(props: {
   readonly threadRef: ScopedThreadRef;
   readonly citations: ReturnType<typeof collectAssistantCitations>;
+  readonly replies?: ReadonlyArray<ResponseContextRecord>;
   readonly bubbleAttachments: ReadonlyArray<ChatAttachment>;
   readonly inlineAttachmentIds: ReadonlySet<string>;
   readonly bubbleViews: Map<string, NativeView>;
@@ -505,23 +523,35 @@ function UserMessageBubbleContent(props: {
   const { workspaceRoot } = useActions();
   const theme = useTheme();
   const bubbleImages = props.bubbleAttachments.filter(isImageAttachment);
+  const replies = props.replies ?? [];
   return (
     <>
-      {props.citations.length > 0 ? (
+      {props.citations.length > 0 || replies.length > 0 ? (
         <View layout={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          {replies.map((record) => (
+            <Pressable
+              key={record.contextId}
+              onPress={() => openAssistantCitationSheet({ citation: record.citation })}
+              layout={CITATION_CHIP_LAYOUT}
+              style={{ background: `${theme.userBubbleForeground}20`, cornerRadius: 10 }}
+            >
+              <Icon name="arrow.uturn.backward" size={11} color={theme.userBubbleForeground} />
+              <Text
+                fontSize={12}
+                fontWeight="medium"
+                color={theme.userBubbleForeground}
+                numberOfLines={1}
+                iosRenderer="label"
+              >
+                {record.label}
+              </Text>
+            </Pressable>
+          ))}
           {props.citations.map((match) => (
             <Pressable
               key={`${match.start}:${match.end}`}
               onPress={() => openAssistantCitationSheet({ citation: match.citation })}
-              layout={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 4,
-                paddingLeft: 8,
-                paddingRight: 8,
-                paddingTop: 4,
-                paddingBottom: 4,
-              }}
+              layout={CITATION_CHIP_LAYOUT}
               style={{
                 background: `${theme.userBubbleForeground}20`,
                 cornerRadius: 10,
@@ -705,6 +735,20 @@ const AutomationMessage = memo(function AutomationMessage(props: {
   );
 });
 
+/** "Edit from here" for a sent message; apart so rewind availability re-renders only this button. */
+function EditFromHereButton(props: { readonly message: ThreadFeedMessage }) {
+  const theme = useTheme();
+  const { threadRef, onRewind } = useActions();
+  const canRewind = useContext(TimelineRewindContext);
+  const rewindable = useIsRewindTarget(threadRef, props.message.id, canRewind);
+  if (!canRewind || !rewindable) return null;
+  return (
+    <Pressable onPress={() => onRewind(props.message)} layout={COPY_LAYOUT_28}>
+      <Icon name="pencil" size={13} color={theme.iconSubtle} />
+    </Pressable>
+  );
+}
+
 const UserMessage = memo(function UserMessage(props: {
   readonly entry: Extract<TimelineRow["entry"], { type: "message" }>;
 }) {
@@ -734,16 +778,17 @@ const UserMessage = memo(function UserMessage(props: {
     withoutVoiceReferences(presentation.text, message.context, message.attachments ?? []),
     message.context?.records,
   );
-  const citations = collectAssistantCitations(body.text);
+  const { text: bodyText, replies } = splitResponseReplies(body.text, message.context?.records);
+  const citations = collectAssistantCitations(bodyText);
   // Context chips, such as review comments, read as their labels.
   const withoutRefs = replaceComposerContextReferences(
-    body.text,
+    bodyText,
     (reference) => reference.label || reference.kind,
   );
   const shown = citations.length > 0 ? assistantCitationsToPlainText(withoutRefs) : withoutRefs;
   const text = shown.trim();
   // Null for text that markdown would draw the same, which keeps its plain text node.
-  const markdown = text.length > 0 ? userMessageMarkdown(body.text, shown) : null;
+  const markdown = text.length > 0 ? userMessageMarkdown(bodyText, shown) : null;
   const attachments = message.attachments ?? [];
   // apps/mobile: media stands above the bubble, and a message of only files is file cards.
   const standaloneMedia =
@@ -767,7 +812,8 @@ const UserMessage = memo(function UserMessage(props: {
   const voiceOnly =
     standaloneMedia &&
     !props.entry.pendingFileLabel &&
-    !body.text.trim() &&
+    !bodyText.trim() &&
+    replies.length === 0 &&
     body.quotes.length === 0 &&
     hasAttachments &&
     bubbleAttachments.every((attachment) => voiceMessageDuration(attachment) !== null);
@@ -810,7 +856,11 @@ const UserMessage = memo(function UserMessage(props: {
           />
         ))}
         {fileCards === null &&
-        (text.length > 0 || hasAttachments || citations.length > 0 || body.quotes.length > 0) ? (
+        (text.length > 0 ||
+          hasAttachments ||
+          citations.length > 0 ||
+          replies.length > 0 ||
+          body.quotes.length > 0) ? (
           <View
             layout={voiceOnly ? { gap: 8 } : USER_BUBBLE_LAYOUT}
             style={voiceOnly ? undefined : styles.userBubble}
@@ -849,6 +899,7 @@ const UserMessage = memo(function UserMessage(props: {
             <UserMessageBubbleContent
               threadRef={threadRef}
               citations={citations}
+              replies={replies}
               bubbleAttachments={bubbleAttachments}
               inlineAttachmentIds={inlineAttachmentIds}
               bubbleViews={bubbleViews}
@@ -864,6 +915,7 @@ const UserMessage = memo(function UserMessage(props: {
           <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
             {formatMessageTime(message.createdAt)}
           </Text>
+          <EditFromHereButton message={message} />
           {text.length > 0 ? <CopyButton text={shown} /> : null}
         </View>
       </View>
@@ -878,7 +930,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
   readonly showMeta: boolean;
 }) {
   const theme = useTheme();
-  const { threadRef, workspaceRoot, canQuote, onQuote } = useActions();
+  const { threadRef, workspaceRoot, canQuote, onQuote, onReply } = useActions();
   const { message } = props.entry;
   const embedWidth = useTimelineEmbedWidth();
   const views = useState(() => new Map<string, NativeView>())[0];
@@ -942,6 +994,11 @@ const AssistantMessage = memo(function AssistantMessage(props: {
               layout={COPY_LAYOUT_30}
             >
               <Icon name="text.bubble" size={13} color={theme.iconSubtle} />
+            </Pressable>
+          ) : null}
+          {canQuote && hasText && !message.streaming && message.projectedItem ? (
+            <Pressable onPress={() => onReply(message)} layout={COPY_LAYOUT_30}>
+              <Icon name="arrow.uturn.backward" size={13} color={theme.iconSubtle} />
             </Pressable>
           ) : null}
           {message.projectedItem ? (
