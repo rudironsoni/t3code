@@ -68,6 +68,7 @@
 			membershipExceptions = (
 				Info.plist,
 				ReactNitroWidgets.entitlements,
+				ReactNitroWidgets.fork.entitlements,
 				ReactNitroWidgets.personal.entitlements,
 			);
 			target = D10000103080000000000001 /* ReactNitroWidgets */;
@@ -77,6 +78,7 @@
 			membershipExceptions = (
 				Info.plist,
 				ReactNitroShare.entitlements,
+				ReactNitroShare.fork.entitlements,
 				ReactNitroShare.personal.entitlements,
 			);
 			target = D20000103080000000000001 /* ReactNitroShare */;
@@ -597,6 +599,7 @@
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				T3NITRO_APP_GROUP = "group.$(T3NITRO_BUNDLE_ID)";
 				T3NITRO_BUNDLE_ID = com.t3tools.nitrotrial;
 				T3NITRO_DISPLAY_NAME = T3Nitro;
 				T3NITRO_ENTITLEMENTS_SUFFIX = "";
@@ -657,6 +660,7 @@
 				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
+				T3NITRO_APP_GROUP = "group.$(T3NITRO_BUNDLE_ID)";
 				T3NITRO_BUNDLE_ID = com.t3tools.nitrotrial;
 				T3NITRO_DISPLAY_NAME = T3Nitro;
 				T3NITRO_ENTITLEMENTS_SUFFIX = "";
