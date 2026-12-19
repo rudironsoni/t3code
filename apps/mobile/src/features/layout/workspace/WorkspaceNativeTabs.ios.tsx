@@ -205,12 +205,13 @@ export function WorkspaceNativeTabs(props: {
     () => new Map(),
   );
   const prewarmReady = mountedSlots.size > 0;
+  // On iPhone, rotation can detach a hidden header's navigation controller while UIKit prewarms it.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- waits for the JS thread to go idle after the first tab mounts
   useEffect(() => {
-    if (!prewarmReady || prewarm) return;
+    if (deviceType === "phone" || !prewarmReady || prewarm) return;
     const handle = requestIdleCallback(() => setPrewarm(true), { timeout: 2_000 });
     return () => cancelIdleCallback(handle);
-  }, [prewarmReady, prewarm]);
+  }, [deviceType, prewarmReady, prewarm]);
   const request = { selectedScreenKey, baseProvenance: provenance };
   return (
     <View style={{ flex: 1 }}>
