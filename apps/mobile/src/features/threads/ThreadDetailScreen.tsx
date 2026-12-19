@@ -1132,7 +1132,10 @@ function ThreadDetailBody(
           if (item.type === "user_message" || item.type === "assistant_message") {
             return item.messageId === jumpEntryId;
           }
-          return item.type === "proposed_plan" && String(item.id) === jumpEntryId;
+          return (
+            (item.type === "proposed_plan" || item.type === "user_input_request") &&
+            String(item.id) === jumpEntryId
+          );
         }));
   const finishJump = () => {
     if (jumpMessageId !== null) finishThreadMessageJump(selectedThreadKey);
