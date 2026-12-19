@@ -325,6 +325,7 @@ function RailItemView(props: RailRowMap["rail"]) {
               showBadge={props.badge?.showBadge === true}
               surfaceColor={props.selected ? theme.groupedCard : theme.screen}
               size={24}
+              scale={1}
             />
           </View>
         )}
@@ -410,6 +411,7 @@ function ModelRowView(props: MainRowMap["model"]) {
                 showBadge={props.option.providerBadge?.showBadge === true}
                 surfaceColor={props.selected ? theme.groupedCard : theme.screen}
                 size={20}
+                scale={1}
               />
             </View>
           ) : null}

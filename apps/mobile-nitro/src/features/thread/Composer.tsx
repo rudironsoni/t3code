@@ -182,7 +182,7 @@ import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { useNativeTextScale } from "../../ui/typography.ts";
+import { useNativeTextScale, useTextScale } from "../../ui/typography.ts";
 import { showAlert } from "../../ui/uikit.ts";
 import { openAttachment } from "../files/openAttachment.ts";
 import { AttachButton, AttachmentStrip, CompactAttachments } from "./AttachmentStrip.tsx";
@@ -241,6 +241,11 @@ const LINE_HEIGHT = 23;
 const EXPANDED_TEXT_INSET = 14;
 const EDITOR_FILL_LAYOUT = { flex: 1 } as const;
 
+/** Composer glyphs grow with the text until the 30 pt send circle fills its 44 pt button. */
+function useGlyphScale(): number {
+  return Math.min(useTextScale(), BUTTON / 30);
+}
+
 type Selection = { readonly start: number; readonly end: number };
 
 function triggerAt(
@@ -267,13 +272,14 @@ function RoundButton(props: {
   readonly menu?: React.ReactNode;
 }) {
   const theme = useTheme();
+  const glyphScale = useGlyphScale();
   const busy = props.busy === true;
   const enabled = (props.enabled ?? true) && !busy;
   const danger = props.tone === "danger";
   const secondary = props.tone === "secondary";
-  const sendSize = props.large ? 42 : 30;
-  const sendIconSize = props.large ? 19 : 15;
-  const iconSize = props.large ? 20 : 18;
+  const sendSize = Math.min(BUTTON, (props.large ? 42 : 30) * glyphScale);
+  const sendIconSize = (props.large ? 19 : 15) * glyphScale;
+  const iconSize = (props.large ? 20 : 18) * glyphScale;
   const layout = {
     width: props.filled && props.large ? 52 : BUTTON,
     height: BUTTON,
@@ -500,6 +506,7 @@ function ComposerNotice(props: {
 }) {
   const theme = useTheme();
   const m = useMessages();
+  const glyphScale = useGlyphScale();
   const color = props.tone === "danger" ? theme.danger : theme.muted;
   return (
     <View
@@ -511,7 +518,7 @@ function ComposerNotice(props: {
         paddingRight: props.onDismiss ? 4 : 16,
       }}
     >
-      <Icon name={props.icon} size={12} color={color} />
+      <Icon name={props.icon} size={12 * glyphScale} color={color} />
       <View layout={{ flex: 1, gap: 2, paddingTop: 4, paddingBottom: 4 }}>
         <Text fontSize={12} color={color}>
           {props.text}
@@ -541,6 +548,7 @@ function ModelChip(props: {
   readonly summary: ReturnType<typeof useModelSummary>;
 }) {
   const theme = useTheme();
+  const glyphScale = useGlyphScale();
   const { summary } = props;
   const title = summary.effortLabel ? `${summary.label} · ${summary.effortLabel}` : summary.label;
   return (
@@ -575,6 +583,7 @@ function ModelChip(props: {
           showBadge={summary.badge?.showBadge === true}
           surfaceColor={theme.composerSurface}
           size={16}
+          scale={glyphScale}
         />
       )}
       {props.compact ? null : (
@@ -589,7 +598,7 @@ function ModelChip(props: {
           {title}
         </Text>
       )}
-      <Icon name="chevron.down" size={10} color={theme.secondary} />
+      <Icon name="chevron.down" size={10 * glyphScale} color={theme.secondary} />
     </Pressable>
   );
 }
@@ -728,6 +737,7 @@ export const Composer = memo(function Composer(props: {
   // The draft is a native editor, not a Text, so it takes the text size the renderer would apply.
   // Android's editor scales its sp size by the system text size itself, and not by this.
   const textScale = useNativeTextScale();
+  const glyphScale = useGlyphScale();
   const lineHeight = LINE_HEIGHT * textScale;
   // A line taller than the buttons sets the row's height instead of centring on it.
   const textInset = Math.max(0, (BUTTON - lineHeight) / 2);
@@ -1906,6 +1916,7 @@ export const Composer = memo(function Composer(props: {
   const attachButton = (
     <AttachButton
       size={BUTTON}
+      glyphScale={glyphScale}
       enabled={editable}
       supportsFiles={supportsFiles}
       {...(canAddSecret ? { onAddSecret: addSecret } : {})}
@@ -1926,6 +1937,7 @@ export const Composer = memo(function Composer(props: {
         tokens={compaction.tokens}
         keepFullHistory={compaction.keepFullHistory}
         enabled={canOperate}
+        glyphScale={glyphScale}
       />
     );
   const trailingControls = (
@@ -2084,7 +2096,7 @@ export const Composer = memo(function Composer(props: {
             paddingRight: 8,
           }}
         >
-          <Icon name="pencil" size={12} color={theme.muted} />
+          <Icon name="pencil" size={12 * glyphScale} color={theme.muted} />
           <Text
             fontSize={12}
             color={theme.muted}
