@@ -4,6 +4,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import {
   computeThreadMoveAvailability,
   createThreadMovePlanner,
+  createPendingThreadOrder,
   type OrderRow,
 } from "./threadOrder";
 
@@ -153,4 +154,27 @@ describe("computeThreadMoveAvailability matches the reference planner", () => {
     });
     expect(batch.size).toBe(0);
   });
+});
+
+it("moves a pinned group past the whole neighboring group without reversing either group", () => {
+  const ordered = ["a", "b", "c", "d"].map((id, index) => ({
+    ...makeRow(id, "env", id, true),
+    group: index < 2 ? { id: "first", name: "First" } : { id: "second", name: "Second" },
+  }));
+  const plan = createThreadMovePlanner({
+    ordered,
+    section: "pinned",
+    reorderableEnvironmentIds: new Set([ordered[0]!.environmentId]),
+  });
+  const assignments = plan("env:a", "down", "first");
+  expect(assignments).not.toBeNull();
+  const pending = createPendingThreadOrder({
+    ordered,
+    section: "pinned",
+    movedId: "env:a",
+    direction: "down",
+    groupId: "first",
+    assignments: assignments!,
+  });
+  expect(pending.orderedIds).toEqual(["env:c", "env:d", "env:a", "env:b"]);
 });
