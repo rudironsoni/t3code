@@ -126,6 +126,13 @@ export function groupDraft(group: ThreadGroup, threads: readonly EnvironmentThre
   };
 }
 
+/** The tint follows the saved icon, so a draft without a colored icon selects no color. */
+export function draftIconColor(draft: Draft): ProjectIconColor | undefined {
+  return draft.mode === "monogram" || (draft.mode === "lucide" && draft.iconName)
+    ? draft.color
+    : undefined;
+}
+
 export function threadGroupEdits(draft: Draft, threads: readonly EnvironmentThreadShell[]) {
   const next = editedThreadGroup(draft);
   if (!next) return [];
