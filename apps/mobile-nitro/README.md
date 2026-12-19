@@ -20,8 +20,9 @@ Native modules in `Modules/`:
   delegate's opened URLs, APNs token and notification taps (`ios/T3AppEvents.swift`, held until
   JavaScript listens so a cold-start link or tap still lands). The relay uses the bundle id this app
   registers as the APNs topic, so pushes need the Push Notifications capability on the
-  `com.t3tools.nitrotrial` App IDs and a relay APNs key from the same team. Universal links are not
-  set up, since they need the `app.t3.codes` association file.
+  `com.t3tools.nitrotrial` App IDs and a relay APNs key from the same team. The app declares
+  `applinks:app.t3.codes`, but universal links work only once `app.t3.codes` serves an association
+  file that lists the app.
   `src/connection/cache.ts` keeps client-runtime's shell, thread and server-config records as files
   under `Library/Caches` (the RN app keeps them in SQLite), so a thread opened after a relaunch
   paints from its cached snapshot during the push. Android stubs the files as empty.
@@ -137,9 +138,16 @@ Release builds compile part of the JavaScript into the binary, so they are not s
     T3NITRO_DISPLAY_NAME="My Nitro" T3NITRO_ENTITLEMENTS_SUFFIX=.personal build
   ```
 
-  The extensions get `.widget` and `.share` (Debug adds `.dev`). The `.personal` entitlements keep
-  only the app's Keychain group, so the build has no push, Sign in with Apple, universal links, or
-  App Group: widgets and the share extension cannot read the app's data.
+  The extensions get `.widget` and `.share` (Debug adds `.dev`), and the App Group is
+  `group.$(T3NITRO_BUNDLE_ID)`. Pick the entitlements for the team that signs:
+
+  - No suffix: upstream's full set, including universal links for `app.t3.codes`.
+  - `.fork`: the full set without upstream's universal-link domain, for a fork's own App IDs on a
+    paid team. The app's App ID needs Push Notifications and Sign in with Apple, and all three
+    App IDs need the App Group.
+  - `.personal`: only the app's Keychain group, for a Personal Team. There is no push, Sign in with
+    Apple, universal links, or App Group, so widgets and the share extension cannot read the app's
+    data.
 
 - Android: the modules have Kotlin implementations, but secure storage and Clerk are stubs.
 
