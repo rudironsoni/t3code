@@ -90,6 +90,7 @@ import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { Shimmer } from "../../ui/Shimmer.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
+import { useTextScale } from "../../ui/typography.ts";
 import { alert, prompt } from "../../ui/uikit.ts";
 import { AgentRequestCard, isAgentRequestActivityGroup } from "./AgentRequestCards.tsx";
 import { VoiceMessage } from "./AttachmentStrip.tsx";
@@ -99,7 +100,12 @@ import {
   citeSelection,
   openQuoteAssistantMessageSheet,
 } from "./AssistantCitationSheet.tsx";
-import { ForkButton } from "./ForkButton.tsx";
+import {
+  ACTION_GLYPH,
+  ForkButton,
+  messageActionLayout,
+  useMessageActionScale,
+} from "./ForkButton.tsx";
 import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle.tsx";
 import { MessageMarkdown, useThreadLinkPress } from "./MessageMarkdown.tsx";
 import { useLinkedThreadReach } from "./ThreadAgentsScreen.tsx";
@@ -278,29 +284,50 @@ function summarySymbol(kind: ToolGroupSummaryKind): string {
 
 const COPY_FEEDBACK_MS = 1200;
 
-const COPY_LAYOUT_28 = {
-  width: 28,
-  height: 28,
-  alignItems: "center",
-  justifyContent: "center",
-} as const;
-const COPY_LAYOUT_30 = {
-  width: 30,
-  height: 30,
-  alignItems: "center",
-  justifyContent: "center",
-} as const;
 const FLEX_ONE = { flex: 1 } as const;
 const FLEX_ONE_MIN_ZERO = { flex: 1, minWidth: 0 } as const;
 const FLEX_SHRINK = { flexShrink: 1 } as const;
 const FLEX_SHRINK_MIN_ZERO = { flexShrink: 1, minWidth: 0 } as const;
 const NO_SHRINK = { flexShrink: 0 } as const;
 const FLEX_GROW = { flexGrow: 1 } as const;
-const ICON_SLOT = { width: 20 } as const;
-const ICON_SLOT_TOP = { width: 20, paddingTop: 3 } as const;
 // A badged provider mark grows with the text that its initials are.
 const AGENT_ICON_SLOT = { minWidth: 20 } as const;
-const CHEVRON_SLOT = { width: 16, alignItems: "center" } as const;
+const workSlotLayoutsByScale = new Map<number, ReturnType<typeof makeWorkSlotLayouts>>();
+
+function makeWorkSlotLayouts(scale: number) {
+  const iconWidth = 20 + 14 * (scale - 1);
+  return {
+    icon: { width: iconWidth },
+    iconTop: { width: iconWidth, paddingTop: 3 * scale },
+    chevron: { width: 16 + 11 * (scale - 1), alignItems: "center" as const },
+    errorDetail: { marginLeft: iconWidth + 6 },
+    answerDetail: { paddingLeft: iconWidth + 6, paddingTop: 8, paddingBottom: 4, gap: 8 },
+    reasoningDetail: { paddingLeft: iconWidth + 8, paddingTop: 4, paddingBottom: 4, gap: 6 },
+    toolDetail: { paddingLeft: iconWidth + 8, paddingTop: 2, paddingBottom: 4, gap: 6 },
+    errorAction: {
+      flexDirection: "row" as const,
+      marginLeft: iconWidth + 6,
+      paddingTop: 6,
+      paddingBottom: 4,
+    },
+  };
+}
+
+/** The work log's glyph columns at the glyph `scale`, widened by as much as their glyphs grow. */
+function workSlotLayouts(scale: number) {
+  let layouts = workSlotLayoutsByScale.get(scale);
+  if (layouts === undefined) {
+    layouts = makeWorkSlotLayouts(scale);
+    workSlotLayoutsByScale.set(scale, layouts);
+  }
+  return layouts;
+}
+
+/** Glyphs beside timeline text grow with it, up to twice their size so rows keep their columns. */
+function useGlyphScale(): number {
+  return Math.min(useTextScale(), 2);
+}
+
 const USER_OUTER_LAYOUT = {
   paddingLeft: 56,
   paddingRight: 16,
@@ -439,20 +466,9 @@ export const CopyButton = memo(function CopyButton(props: {
   readonly size?: number;
 }) {
   const theme = useTheme();
+  const scale = useMessageActionScale();
   const [copiedText, setCopiedText] = useState<string | null>(null);
   const copied = copiedText === props.text && props.text.length > 0;
-  const size = props.size ?? 28;
-  const layout =
-    size === 28
-      ? COPY_LAYOUT_28
-      : size === 30
-        ? COPY_LAYOUT_30
-        : {
-            width: size,
-            height: size,
-            alignItems: "center" as const,
-            justifyContent: "center" as const,
-          };
   return (
     <Pressable
       onPress={() => {
@@ -465,9 +481,13 @@ export const CopyButton = memo(function CopyButton(props: {
           COPY_FEEDBACK_MS,
         );
       }}
-      layout={layout}
+      layout={messageActionLayout(props.size ?? 28, scale)}
     >
-      <Icon name={copied ? "checkmark" : "doc.on.doc"} size={13} color={theme.iconSubtle} />
+      <Icon
+        name={copied ? "checkmark" : "doc.on.doc"}
+        size={ACTION_GLYPH * scale}
+        color={theme.iconSubtle}
+      />
     </Pressable>
   );
 });
@@ -505,6 +525,7 @@ function UserMessageBubbleContent(props: {
 }) {
   const { workspaceRoot } = useActions();
   const theme = useTheme();
+  const glyphScale = useGlyphScale();
   const bubbleImages = props.bubbleAttachments.filter(isImageAttachment);
   return (
     <>
@@ -528,7 +549,7 @@ function UserMessageBubbleContent(props: {
                 cornerRadius: 10,
               }}
             >
-              <Icon name="text.bubble" size={11} color={theme.userBubbleForeground} />
+              <Icon name="text.bubble" size={11 * glyphScale} color={theme.userBubbleForeground} />
               <Text
                 fontSize={12}
                 fontWeight="medium"
@@ -597,6 +618,7 @@ const AutomationMessage = memo(function AutomationMessage(props: {
 }) {
   const theme = useTheme();
   const styles = getTimelineThemeStyles(theme);
+  const glyphScale = useGlyphScale();
   const m = useMessages();
   const { threadRef, toggleRow } = useActions();
   const { message } = props.entry;
@@ -640,7 +662,11 @@ const AutomationMessage = memo(function AutomationMessage(props: {
           style={styles.userBubble}
         >
           <Pressable onPress={() => toggleRow(rowId)} layout={AUTOMATION_HEADER_LAYOUT}>
-            <Icon name="calendar.badge.clock" size={14} color={theme.userBubbleForegroundMuted} />
+            <Icon
+              name="calendar.badge.clock"
+              size={14 * glyphScale}
+              color={theme.userBubbleForegroundMuted}
+            />
             <Text
               fontSize={14}
               fontWeight="medium"
@@ -901,6 +927,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
   readonly showMeta: boolean;
 }) {
   const theme = useTheme();
+  const actionScale = useMessageActionScale();
   const { threadRef, workspaceRoot, canQuote, onQuote } = useActions();
   const { message } = props.entry;
   const embedWidth = useTimelineEmbedWidth();
@@ -965,9 +992,9 @@ const AssistantMessage = memo(function AssistantMessage(props: {
                   onCite: onQuote,
                 })
               }
-              layout={COPY_LAYOUT_30}
+              layout={messageActionLayout(30, actionScale)}
             >
-              <Icon name="text.bubble" size={13} color={theme.iconSubtle} />
+              <Icon name="text.bubble" size={ACTION_GLYPH * actionScale} color={theme.iconSubtle} />
             </Pressable>
           ) : null}
           {message.projectedItem ? (
@@ -988,6 +1015,7 @@ function Chevron(props: {
   readonly size: number;
 }) {
   const theme = useTheme();
+  const scale = useGlyphScale();
   return (
     <Icon
       name={
@@ -997,7 +1025,7 @@ function Chevron(props: {
             : "chevron.up"
           : `chevron.${props.collapsed}`
       }
-      size={props.size}
+      size={props.size * scale}
       color={theme.iconSubtle}
     />
   );
@@ -1010,6 +1038,7 @@ const RunFold = memo(function RunFold(props: {
 }) {
   const theme = useTheme();
   const styles = getTimelineThemeStyles(theme);
+  const glyphScale = useGlyphScale();
   const m = useMessages();
   const { toggleFold, openAgents } = useActions();
   const { entry } = props;
@@ -1090,7 +1119,7 @@ const RunFold = memo(function RunFold(props: {
               >
                 {agentsLabel}
               </Text>
-              <Icon name="chevron.right" size={12} color={theme.iconSubtle} />
+              <Icon name="chevron.right" size={12 * glyphScale} color={theme.iconSubtle} />
             </Pressable>
           </>
         ) : null}
@@ -1135,20 +1164,21 @@ function ShimmerWorkContent(props: {
   readonly iconSlot?: boolean;
 }) {
   const theme = useTheme();
+  const glyphScale = useGlyphScale();
   const copy = (highlighted: boolean) => (
     <View layout={SHIMMER_CONTENT}>
       {props.iconSlot ? (
-        <View layout={ICON_SLOT}>
+        <View layout={workSlotLayouts(glyphScale).icon}>
           <Icon
             name={props.icon}
-            size={14}
+            size={14 * glyphScale}
             color={highlighted ? theme.foreground : theme.iconSubtle}
           />
         </View>
       ) : (
         <Icon
           name={props.icon}
-          size={14}
+          size={14 * glyphScale}
           color={highlighted ? theme.foreground : theme.iconSubtle}
         />
       )}
@@ -1210,6 +1240,7 @@ const WorkToggle = memo(function WorkToggle(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "work-toggle" }>;
 }) {
   const theme = useTheme();
+  const glyphScale = useGlyphScale();
   const { threadRef, toggleGroup } = useActions();
   const { entry } = props;
   const liveReasoningText = useAtomValue(
@@ -1229,8 +1260,8 @@ const WorkToggle = memo(function WorkToggle(props: {
     <View layout={WORK_TOGGLE_OUTER}>
       {thought ? (
         <Pressable onPress={() => toggleGroup(entry.groupId)} layout={WORK_TOGGLE_THOUGHT}>
-          <View layout={ICON_SLOT_TOP}>
-            <Icon name="brain" size={14} color={theme.iconSubtle} />
+          <View layout={workSlotLayouts(glyphScale).iconTop}>
+            <Icon name="brain" size={14 * glyphScale} color={theme.iconSubtle} />
           </View>
           <Text fontSize={14} color={theme.muted} numberOfLines={4} layout={FLEX_ONE}>
             {thought}
@@ -1308,12 +1339,13 @@ function WorkRowDetail(props: {
   const m = useMessages();
   const { threadRef, workspaceRoot } = useActions();
   const theme = useTheme();
+  const slots = workSlotLayouts(useGlyphScale());
   const answer = row.workEntry.questionAnswer;
   if (answer) {
     const questions = userInputRequestQuestions(row.projectedItem.item);
     const { entries } = getQuestionAnswerHistory(answer, questions, m);
     return (
-      <View layout={{ paddingLeft: 26, paddingTop: 8, paddingBottom: 4, gap: 8 }}>
+      <View layout={slots.answerDetail}>
         {entries.map(({ id, question, text, attachments }) => (
           <View key={id} layout={{ gap: 4 }}>
             {question ? (
@@ -1355,7 +1387,7 @@ function WorkRowDetail(props: {
             ? m(msg("Output is no longer available."))
             : m(msg("Loading output…"));
     return (
-      <View layout={{ paddingLeft: 28, paddingTop: 4, paddingBottom: 4, gap: 6 }}>
+      <View layout={slots.reasoningDetail}>
         {text ? (
           <MessageMarkdown
             threadRef={threadRef}
@@ -1415,7 +1447,7 @@ function WorkRowDetail(props: {
       ].filter((line): line is string => Boolean(line))
     : [];
   return (
-    <View layout={{ paddingLeft: 28, paddingTop: 2, paddingBottom: 4, gap: 6 }}>
+    <View layout={slots.toolDetail}>
       {lines.map((line) => (
         <DetailText key={line} text={line} tone="foreground" />
       ))}
@@ -1452,6 +1484,8 @@ function CommandOutputNotice({ path }: { path: string | null }) {
 
 function ErrorRow(props: { readonly row: ThreadFeedActivity }) {
   const theme = useTheme();
+  const glyphScale = useGlyphScale();
+  const slots = workSlotLayouts(glyphScale);
   const m = useMessages();
   const { copyWorkRow } = useActions();
   const item = props.row.projectedItem.item;
@@ -1475,8 +1509,8 @@ function ErrorRow(props: { readonly row: ThreadFeedActivity }) {
       layout={{ paddingTop: 4, paddingBottom: 4, gap: 2 }}
     >
       <View layout={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <View layout={{ width: 20 }}>
-          <Icon name="exclamationmark.circle" size={14} color={color} />
+        <View layout={slots.icon}>
+          <Icon name="exclamationmark.circle" size={14 * glyphScale} color={color} />
         </View>
         <Text fontSize={14} fontWeight="medium" color={color} layout={{ flex: 1 }}>
           {label}
@@ -1486,7 +1520,7 @@ function ErrorRow(props: { readonly row: ThreadFeedActivity }) {
         </Text>
       </View>
       {warning ? null : (
-        <Text fontSize={14} color={theme.foreground} layout={{ marginLeft: 26 }}>
+        <Text fontSize={14} color={theme.foreground} layout={slots.errorDetail}>
           {item.failure.message}
         </Text>
       )}
@@ -1497,7 +1531,7 @@ function ErrorRow(props: { readonly row: ThreadFeedActivity }) {
   ) : (
     <View>
       {errorRow}
-      <View layout={{ flexDirection: "row", marginLeft: 26, paddingTop: 6, paddingBottom: 4 }}>
+      <View layout={slots.errorAction}>
         <Button
           label={m(msg("Verify Google account"))}
           tone="secondary"
@@ -1532,6 +1566,7 @@ function useOpenAgentThread() {
 /** apps/mobile's ThreadReadWorkLogLink: the arrow on a thread-read row that opens the thread read. */
 function ThreadReadLink(props: { readonly target: ScopedThreadRef }) {
   const theme = useTheme();
+  const glyphScale = useGlyphScale();
   const { threadRef } = useActions();
   const openLink = useThreadLinkPress(threadRef);
   return (
@@ -1539,7 +1574,7 @@ function ThreadReadLink(props: { readonly target: ScopedThreadRef }) {
       onPress={() => openLink(hostedThreadLink(props.target))}
       layout={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}
     >
-      <Icon name="arrow.up.right" size={12} color={theme.iconSubtle} />
+      <Icon name="arrow.up.right" size={12 * glyphScale} color={theme.iconSubtle} />
     </Pressable>
   );
 }
@@ -1551,6 +1586,7 @@ const WorkRow = memo(function WorkRow(props: {
   const theme = useTheme();
   const m = useMessages();
   const { copyWorkRow, toggleRow, threadRef } = useActions();
+  const glyphScale = useGlyphScale();
   const { row, expanded } = props;
   const [copiedRowId, setCopiedRowId] = useState<string | null>(null);
   const copyFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1665,10 +1701,10 @@ const WorkRow = memo(function WorkRow(props: {
         <ShimmerWorkContent active label={label} icon={icon} iconSlot />
       ) : (
         <>
-          <View layout={ICON_SLOT}>
+          <View layout={workSlotLayouts(glyphScale).icon}>
             <Icon
               name={icon}
-              size={14}
+              size={14 * glyphScale}
               color={tone ?? (failed ? `${theme.danger}66` : theme.iconSubtle)}
             />
           </View>
@@ -1731,8 +1767,8 @@ const WorkRow = memo(function WorkRow(props: {
               : m(msg("Sign in"))}
         </Text>
       ) : null}
-      {failed ? <Icon name="xmark" size={11} color={`${theme.danger}66`} /> : null}
-      <View layout={CHEVRON_SLOT}>
+      {failed ? <Icon name="xmark" size={11 * glyphScale} color={`${theme.danger}66`} /> : null}
+      <View layout={workSlotLayouts(glyphScale).chevron}>
         {canExpand ? <Chevron expanded={expanded} collapsed="down" size={11} /> : null}
       </View>
     </Pressable>
@@ -1759,6 +1795,7 @@ const WorkRow = memo(function WorkRow(props: {
 
 function ProposedPlan(props: { readonly planId: string; readonly markdown: string }) {
   const theme = useTheme();
+  const actionScale = useMessageActionScale();
   const m = useMessages();
   const { threadRef, workspaceRoot, canQuote, onQuote } = useActions();
   const onCite = useCiteSelection(MessageId.make(props.planId));
@@ -1822,9 +1859,9 @@ function ProposedPlan(props: { readonly planId: string; readonly markdown: strin
                   onCite: onQuote,
                 })
               }
-              layout={COPY_LAYOUT_30}
+              layout={messageActionLayout(30, actionScale)}
             >
-              <Icon name="text.bubble" size={13} color={theme.iconSubtle} />
+              <Icon name="text.bubble" size={ACTION_GLYPH * actionScale} color={theme.iconSubtle} />
             </Pressable>
           ) : null}
         </View>
@@ -1944,6 +1981,7 @@ function ContextDivider(props: {
   readonly active: boolean;
 }) {
   const theme = useTheme();
+  const glyphScale = useGlyphScale();
   const color = props.failed ? theme.danger : theme.muted;
   return (
     <View
@@ -1960,7 +1998,7 @@ function ContextDivider(props: {
       <View layout={{ flex: 1, height: 1 }} style={{ background: theme.separator }} />
       <Icon
         name={props.failed ? "exclamationmark.circle" : "arrow.down.right.and.arrow.up.left"}
-        size={12}
+        size={12 * glyphScale}
         color={theme.iconSubtle}
       />
       <ContextDividerLabel label={props.label} color={color} active={props.active} />
@@ -2085,6 +2123,7 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
 
 function SentMessageEntry(props: { readonly itemId: string; readonly text: string }) {
   const theme = useTheme();
+  const actionScale = useMessageActionScale();
   const { threadRef, workspaceRoot, canQuote, onQuote } = useActions();
   const onCite = useCiteSelection(MessageId.make(props.itemId));
   const hasText = props.text.trim().length > 0;
@@ -2110,9 +2149,9 @@ function SentMessageEntry(props: { readonly itemId: string; readonly text: strin
                   onCite: onQuote,
                 })
               }
-              layout={COPY_LAYOUT_30}
+              layout={messageActionLayout(30, actionScale)}
             >
-              <Icon name="text.bubble" size={13} color={theme.iconSubtle} />
+              <Icon name="text.bubble" size={ACTION_GLYPH * actionScale} color={theme.iconSubtle} />
             </Pressable>
           ) : null}
         </View>

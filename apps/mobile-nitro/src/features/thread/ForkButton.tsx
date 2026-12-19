@@ -25,6 +25,7 @@ import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
+import { useTextScale } from "../../ui/typography.ts";
 import { impactHaptic, showAlert } from "../../ui/uikit.ts";
 
 const SHELL_WAIT_MS = 2_000;
@@ -46,12 +47,29 @@ function waitForThreadShell(ref: ScopedThreadRef): Promise<boolean> {
   });
 }
 
-const FORK_BUTTON_LAYOUT = {
-  width: 30,
-  height: 30,
-  alignItems: "center",
-  justifyContent: "center",
-} as const;
+export const ACTION_GLYPH = 13;
+const actionLayouts = new Map<number, ReturnType<typeof makeActionLayout>>();
+
+function makeActionLayout(side: number) {
+  return { width: side, height: side, alignItems: "center", justifyContent: "center" } as const;
+}
+
+/** A message action's square slot: `size` at the default text size, growing with its glyph. */
+export function messageActionLayout(size: number, scale: number) {
+  const side = size + ACTION_GLYPH * (scale - 1);
+  let layout = actionLayouts.get(side);
+  if (layout === undefined) {
+    layout = makeActionLayout(side);
+    actionLayouts.set(side, layout);
+  }
+  return layout;
+}
+
+/** Message actions grow with the timestamp beside them, capped so the row still fits a phone. */
+export function useMessageActionScale(): number {
+  return Math.min(useTextScale(), 1.5);
+}
+
 const SPINNER_LAYOUT = { width: 16, height: 16 } as const;
 
 /** apps/mobile's AssistantForkButton: a new thread that starts from this response. */
@@ -99,6 +117,7 @@ function ForkButtonAction(props: {
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
 }) {
   const theme = useTheme();
+  const scale = useMessageActionScale();
   const { projectedItem } = props;
   const { fork, busy } = useForkFromRun(props.threadRef);
   const runId = projectedItem.item.runId;
@@ -110,12 +129,12 @@ function ForkButtonAction(props: {
         void fork({ sourceThreadId: projectedItem.sourceThreadId, runId });
       }}
       disabled={busy}
-      layout={FORK_BUTTON_LAYOUT}
+      layout={messageActionLayout(30, scale)}
     >
       {busy ? (
         <ActivityIndicator layout={SPINNER_LAYOUT} />
       ) : (
-        <Icon name="arrow.triangle.branch" size={13} color={theme.iconSubtle} />
+        <Icon name="arrow.triangle.branch" size={ACTION_GLYPH * scale} color={theme.iconSubtle} />
       )}
     </Pressable>
   );

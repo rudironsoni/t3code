@@ -67,6 +67,9 @@ export declare class T3Platform extends HybridObject {
    */
   fontScale(): number;
 
+  /** Calls `listener` with the new {@linkcode fontScale} each time the system text size changes. */
+  setFontScaleListener(listener: ((fontScale: number) => void) | undefined): void;
+
   /** Consumes a completed cold-start GET prefetch synchronously if it already finished. */
   takePrefetchedGetSync(url: string): PrefetchedHttpResponse | undefined;
 
