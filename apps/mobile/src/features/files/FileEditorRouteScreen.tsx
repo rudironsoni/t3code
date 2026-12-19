@@ -1,0 +1,136 @@
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import {
+  canEditWorkspaceFile,
+  fileEditorDocument,
+  saveWorkspaceFileEdit,
+} from "@t3tools/client-runtime/mobile-file-editor";
+import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
+import { type EnvironmentId, type ProjectWriteFileInput } from "@t3tools/contracts";
+import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
+import { useGT, useMessages } from "gt-react-native";
+import { useContext, useRef, useState } from "react";
+import { View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { LoadingScreen } from "../../components/LoadingScreen";
+import { AppBar } from "../../components/ui/AppBar";
+import * as Dialog from "../../components/ui/Dialog";
+import { ScreenContent } from "../../components/ui/ScreenContent";
+import { useBarOverlap } from "../../components/ui/useBarInset";
+import { projectEnvironment } from "../../state/projects";
+import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { FileEditorInput } from "./FileEditorInput";
+import { basename } from "./filePath";
+import { FilePreviewNotice } from "./FilePreviewFeedback";
+
+type FileEditorParams = { readonly environmentId: EnvironmentId } & Pick<
+  ProjectWriteFileInput,
+  "cwd" | "relativePath"
+>;
+
+export function FileEditorRouteScreen({ route }: StaticScreenProps<FileEditorParams>) {
+  const navigation = useNavigation();
+  const gt = useGT();
+  const resolve = useMessages();
+  const registry = useContext(RegistryContext);
+  const topInset = useBarOverlap();
+  const { environmentId, cwd, relativePath } = route.params;
+  const canWrite = useAtomValue(projectEnvironment.writeFile.permissionAtom(environmentId));
+  const fileAtom = projectEnvironment.readFile({ environmentId, input: { cwd, relativePath } });
+  const file = useEnvironmentQuery(fileAtom);
+  const write = useAtomCommand(projectEnvironment.writeFile, { reportFailure: false });
+  const [draft, setDraft] = useState<{ original: string; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
+  const saved = useRef(false);
+  const source = file.successResult?.value;
+  const original = draft?.original ?? (canEditWorkspaceFile(source) ? source.contents : null);
+  const document = original === null ? null : fileEditorDocument(original);
+  const initialText = document?.text ?? null;
+  const text = draft?.text ?? initialText;
+  const dirty = draft !== null && draft.text !== initialText;
+
+  usePreventRemove(dirty || saving, ({ data }) => {
+    if (saved.current) {
+      navigation.dispatch(data.action);
+    } else if (!inFlight.current) {
+      Dialog.alert(gt`Discard changes?`, gt`Your unsaved changes will be lost.`, [
+        { text: gt`Keep editing`, style: "cancel" },
+        {
+          text: gt`Discard changes`,
+          style: "destructive",
+          onPress: () => navigation.dispatch(data.action),
+        },
+      ]);
+    }
+  });
+
+  const save = async () => {
+    if (!canWrite || !dirty || draft === null || document === null || inFlight.current) return;
+    inFlight.current = true;
+    setSaving(true);
+    const outcome = await saveWorkspaceFileEdit({
+      original: draft.original,
+      contents: document.contents(draft.text),
+      readCurrent: () =>
+        executeAtomQuery(registry, fileAtom, { refresh: true, reportFailure: false }),
+      write: (contents) => write({ environmentId, input: { cwd, relativePath, contents } }),
+    }).finally(() => {
+      inFlight.current = false;
+      setSaving(false);
+    });
+    const failure =
+      outcome._tag === "Saved"
+        ? null
+        : outcome._tag === "Conflict"
+          ? gt`The file changed on the host. Copy your edits before reopening the file.`
+          : formatEnvironmentQueryError(outcome.result.cause, resolve);
+    if (failure !== null) {
+      Dialog.alert(gt`Could not save file`, failure);
+      return;
+    }
+    saved.current = true;
+    file.refresh();
+    navigation.goBack();
+  };
+
+  return (
+    <View className="flex-1 bg-sheet">
+      <AppBar
+        title={basename(relativePath)}
+        subtitle={relativePath}
+        onClose={() => navigation.goBack()}
+        closeAccessibilityLabel={gt`Cancel`}
+        confirm={{
+          label: gt({ context: "verb, confirm button" })`Save`,
+          disabled: !canWrite || !dirty,
+          loading: saving,
+          onPress: () => void save(),
+        }}
+      />
+      <ScreenContent>
+        <KeyboardAvoidingView
+          automaticOffset
+          behavior="padding"
+          className="flex-1"
+          style={{ paddingTop: topInset + 8 }}
+        >
+          <SafeAreaView edges={["bottom", "left", "right"]} style={{ flex: 1 }}>
+            {text !== null && original !== null ? (
+              <FileEditorInput
+                value={text}
+                editable={!saving}
+                onChangeText={(text) => setDraft({ original, text })}
+              />
+            ) : file.isPending ? (
+              <LoadingScreen message={gt`Opening file...`} messagePlacement="above-spinner" />
+            ) : (
+              <FilePreviewNotice>{file.error ?? gt`File unavailable`}</FilePreviewNotice>
+            )}
+          </SafeAreaView>
+        </KeyboardAvoidingView>
+      </ScreenContent>
+    </View>
+  );
+}

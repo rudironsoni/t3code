@@ -8,6 +8,7 @@ import { ThreadGroupEditSheet } from "../features/home/ThreadGroupEditSheet.tsx"
 import { ThreadArrangementSheet } from "../features/home/ThreadArrangementSheet.tsx";
 import { ThreadAttachmentScreen } from "../features/files/AttachmentScreen.tsx";
 import { ImagePreviewScreen } from "../features/files/FilePreviews.tsx";
+import { ThreadFileEditorScreen } from "../features/files/FileEditorScreen.tsx";
 import { ThreadFileScreen } from "../features/files/FileScreen.tsx";
 import { ThreadFilesScreen } from "../features/files/FilesScreen.tsx";
 import { VideoPreviewScreen } from "../features/files/VideoFilePreview.tsx";
@@ -52,6 +53,10 @@ import { ThreadHandoffSheet } from "../features/thread/ThreadHandoffSheet.tsx";
 import { ThreadPullRequestsScreen } from "../features/thread/ThreadPullRequestsScreen.tsx";
 import { ThreadScreen } from "../features/thread/ThreadScreen.tsx";
 import { ThreadWorkspaceSheet } from "../features/thread/ThreadWorkspaceSheet.tsx";
+import {
+  WorkflowDefinitionScreen,
+  WorkflowDefinitionsScreen,
+} from "../features/workflows/WorkflowDefinitionsScreen.tsx";
 import { WorkflowsScreen } from "../features/workflows/WorkflowsScreen.tsx";
 import { WorkflowRunScreen } from "../features/workflows/WorkflowRunScreen.tsx";
 import { WorkflowStepScreen } from "../features/workflows/WorkflowStepScreen.tsx";
@@ -231,6 +236,11 @@ export function detailScreens(m: MessageResolver) {
         })}
       />
       <DetailStack.Screen
+        name="ThreadFileEditor"
+        component={ThreadFileEditorScreen}
+        options={{ title: m(msg("Edit file")) }}
+      />
+      <DetailStack.Screen
         name="ThreadAttachment"
         component={ThreadAttachmentScreen}
         options={({ route }) => ({ title: route.params.attachment.name })}
@@ -287,6 +297,17 @@ export function detailScreens(m: MessageResolver) {
         component={WorkflowRunScreen}
         getId={({ params }) => `${params.environmentId}:${params.runId}`}
         options={({ route }) => ({ title: route.params.title })}
+      />
+      <DetailStack.Screen
+        name="WorkflowDefinitions"
+        component={WorkflowDefinitionsScreen}
+        options={{ title: m(msg("Workflow definitions")) }}
+      />
+      <DetailStack.Screen
+        name="WorkflowDefinition"
+        component={WorkflowDefinitionScreen}
+        getId={({ params }) => `${params.environmentId}:${params.name}`}
+        options={({ route }) => ({ title: route.params.name })}
       />
       <DetailStack.Screen
         name="WorkflowStep"

@@ -485,6 +485,31 @@ final class HybridT3UIKit: HybridT3UIKitSpec {
     }
   }
 
+  func makePlainTextInput(input: any HybridViewSpec) throws {
+    DispatchQueue.main.async {
+      guard let textView = input.view as? UITextView else {
+        guard let field = input.view as? UITextField else { return }
+        field.autocorrectionType = .no
+        field.autocapitalizationType = .none
+        field.spellCheckingType = .no
+        field.smartQuotesType = .no
+        field.smartDashesType = .no
+        field.smartInsertDeleteType = .no
+        if #available(iOS 17.0, *) { field.inlinePredictionType = .no }
+        if field.isFirstResponder { field.reloadInputViews() }
+        return
+      }
+      textView.autocorrectionType = .no
+      textView.autocapitalizationType = .none
+      textView.spellCheckingType = .no
+      textView.smartQuotesType = .no
+      textView.smartDashesType = .no
+      textView.smartInsertDeleteType = .no
+      if #available(iOS 17.0, *) { textView.inlinePredictionType = .no }
+      if textView.isFirstResponder { textView.reloadInputViews() }
+    }
+  }
+
   func androidBottomChromeLine() throws -> Double { 0 }
 
   func isListScrolling() throws -> Bool {
