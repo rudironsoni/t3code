@@ -19,6 +19,7 @@ import { projectFaviconUrlAtom } from "../state/assets.ts";
 import { Icon } from "./Icon.tsx";
 import { appAtomRegistry } from "../state/registry.ts";
 import { projectChipColors, useTheme } from "./theme.ts";
+import { useTextScale } from "./typography.ts";
 import { rasterizeSvg } from "./uikit.ts";
 
 const IDLE_TTL_MS = 60 * 60_000;
@@ -177,7 +178,8 @@ export type ProjectFaviconSource = Pick<
 /**
  * apps/mobile's ProjectFavicon: the project's emoji or monogram override, else its favicon,
  * else the first of `fallbackProjects` that has an icon, with the automatic monogram while a
- * favicon loads or when none of them has one.
+ * favicon loads or when none of them has one. It draws `size` at the text scale, like the text
+ * beside it.
  */
 function ProjectFaviconView(props: {
   readonly environmentId: EnvironmentId;
@@ -202,7 +204,8 @@ function ProjectFaviconView(props: {
           scheme,
         });
   const loader = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
-  const { imageLayout, imageStyle, glyphLayout } = sizeMetrics(props.size, props.opacity);
+  const textScale = useTextScale();
+  const { imageLayout, imageStyle } = sizeMetrics(props.size * textScale, props.opacity);
   const fallback = icon === null && loader === NO_FAVICON ? props.fallbackProjects?.[0] : undefined;
   if (fallback !== undefined) {
     return (
@@ -224,7 +227,7 @@ function ProjectFaviconView(props: {
         title={props.projectTitle}
         icon={icon}
         size={props.size}
-        layout={glyphLayout}
+        textScale={textScale}
         opacity={props.opacity}
       />
     );
@@ -273,22 +276,24 @@ export function ThreadGroupGlyph({
   icon: Exclude<ProjectIcon, { kind: "lucide" }>;
   size: number;
 }) {
-  return <ProjectGlyph title="" icon={icon} size={size} layout={sizeMetrics(size).glyphLayout} />;
+  const textScale = useTextScale();
+  return <ProjectGlyph title="" icon={icon} size={size} textScale={textScale} />;
 }
 
+/**
+ * The renderer scales the glyph's letters by the text scale, so its box scales with them to keep
+ * them whole: `size` is the box at the default text size, which the letters are sized to.
+ */
 function ProjectGlyph(props: {
   readonly title: string;
   readonly icon: ProjectIcon | null;
   readonly size: number;
+  readonly textScale: number;
   readonly opacity?: number;
-  readonly layout: {
-    readonly width: number;
-    readonly height: number;
-    readonly justifyContent: "center";
-    readonly alignItems: "center";
-  };
 }) {
-  const { icon, size, layout, opacity } = props;
+  const { icon, size, opacity } = props;
+  const boxSize = size * props.textScale;
+  const layout = sizeMetrics(boxSize).glyphLayout;
   const textOpacityStyle = leafOpacityStyle(opacity);
   const colors = projectChipColors(
     props.title,
@@ -300,7 +305,7 @@ function ProjectGlyph(props: {
     return (
       <Icon
         name={symbol}
-        size={size}
+        size={boxSize}
         color={colors.foreground}
         {...(opacity === undefined ? {} : { opacity })}
       />
@@ -320,7 +325,7 @@ function ProjectGlyph(props: {
   }
   const text = icon?.kind === "monogram" ? icon.text : projectMonogram(props.title);
   return (
-    <View layout={layout} style={monogramStyle(colors.background, size)}>
+    <View layout={layout} style={monogramStyle(colors.background, boxSize)}>
       <Text
         fontSize={size * ([...text].length === 1 ? 0.6 : 0.515625)}
         fontWeight="bold"

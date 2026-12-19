@@ -31,6 +31,16 @@ export function useTextScale(): number {
 }
 
 /**
+ * The text scale for a native text view the renderer does not size, like the composer's editor.
+ * Android's sp sizes apply the system text size themselves; iOS needs it applied here.
+ */
+export function useNativeTextScale(): number {
+  const { appearance } = useAppearanceTypography();
+  const app = appearance.baseFontSize / DEFAULT_BASE_FONT_SIZE;
+  return Platform.OS === "ios" ? app * systemTextScale() : app;
+}
+
+/**
  * apps/mobile's Tailwind spacing on iOS, where its rem is 14 pt (metro.config.js), so `px-4` is
  * 14 and `min-h-14` 49. Android keeps the 16 pt scale its screens were tuned to.
  */
