@@ -7068,9 +7068,6 @@
   "bde35a67a94a3e42": ["Saved a chat in ", ["project"], ". It starts when the environment connects."],
   "6310de4b0aa9e385": ["Started a chat in ", ["project"], "."],
   "af14d98ea14638ce": ["Started ", ["title"], "."],
-  "96443cf98fb8d972": "T3 Code couldn't do that.",
-  "d1ff4e050cceab22": "That took too long, so T3 Code didn't do it. Try again.",
-  "62fbb03140bb2a52": "T3 Code couldn't read the project's branches. Try again.",
   "f4b11cba3f95acdb": "Home Screen widget",
   "3de27c47288a73e8": "Loading widget…",
   "79660b93d914e497": "This widget was deleted.",
@@ -7094,5 +7091,8 @@
   "c9cd99e54ea77be6": "Ask an agent in R3 Code to make a widget",
   "7443865020e25cac": "Ask an agent for a widget, such as “a widget with my open PRs”. Then add the R3 Code widget to your Home Screen and pick it.",
   "52a2083fcdc7e9a1": ["Touch and hold an empty spot on your Home Screen, tap Edit, then Add Widget. Search for R3 Code and add Custom Widget. Then touch and hold it, tap Edit Widget, and choose “", ["title"], "”."],
-  "0544912753402b23": ["Touch and hold an empty spot on your Home Screen, tap Widgets, and add Custom Widget from R3 Code. Then choose “", ["title"], "”."]
+  "0544912753402b23": ["Touch and hold an empty spot on your Home Screen, tap Widgets, and add Custom Widget from R3 Code. Then choose “", ["title"], "”."],
+  "8300c3ee1e5df3eb": "That took too long, so R3 Code didn't do it. Try again.",
+  "4b50748f39a512f4": "R3 Code couldn't read the project's branches. Try again.",
+  "440f8589c2092d19": "R3 Code couldn't do that."
 }
