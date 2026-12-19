@@ -54,6 +54,7 @@ public final class T3NativeControlsModule: Module {
     View(T3LayoutMetricsView.self) {
       ViewName("LayoutMetrics")
       Events("onMetricsChange")
+      Prop("observesPhoneWindow") { (view: T3LayoutMetricsView, value: Bool) in view.observesPhoneWindow = value }
     }
 
     View(T3ScrollEdgeBleedView.self) {
