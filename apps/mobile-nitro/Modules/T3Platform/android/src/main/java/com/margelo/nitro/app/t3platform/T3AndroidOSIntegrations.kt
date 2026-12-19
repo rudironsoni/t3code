@@ -25,6 +25,8 @@ import java.util.concurrent.Executors
 internal object T3AndroidWidgetStore {
   const val PREFS_NAME = "t3-widgets"
   const val EXPIRY_PREFS_NAME = "t3-widget-expiry"
+  // The app's Kotlin namespace, not its application id, which a fork can change.
+  private const val APP_CLASS_PACKAGE = "com.t3tools.nitrotrial"
   const val ACTION_EXPIRE_PREFIX = "com.t3tools.nitrotrial.WIDGET_EXPIRE."
   const val EXTRA_KIND = "com.t3tools.nitrotrial.WIDGET_KIND"
   const val EXTRA_DEADLINES = "com.t3tools.nitrotrial.WIDGET_DEADLINES"
@@ -91,7 +93,7 @@ internal object T3AndroidWidgetStore {
     }
     stored.apply()
 
-    val receiver = ComponentName(context.packageName, "${context.packageName}.T3WidgetExpiryReceiver")
+    val receiver = ComponentName(context.packageName, "$APP_CLASS_PACKAGE.T3WidgetExpiryReceiver")
     val intent = Intent("$ACTION_EXPIRE_PREFIX$kind")
       .setComponent(receiver)
       .putExtra(EXTRA_KIND, kind)
@@ -110,9 +112,9 @@ internal object T3AndroidWidgetStore {
 
   private fun providerComponent(context: Context, kind: String): ComponentName? {
     val className = when (kind) {
-      "SubscriptionUsage" -> "${context.packageName}.SubscriptionUsageWidgetProvider"
-      "AgentActivity" -> "${context.packageName}.AgentActivityWidgetProvider"
-      "HomeWidget" -> "${context.packageName}.HomeWidgetProvider"
+      "SubscriptionUsage" -> "$APP_CLASS_PACKAGE.SubscriptionUsageWidgetProvider"
+      "AgentActivity" -> "$APP_CLASS_PACKAGE.AgentActivityWidgetProvider"
+      "HomeWidget" -> "$APP_CLASS_PACKAGE.HomeWidgetProvider"
       else -> return null
     }
     return ComponentName(context.packageName, className)
