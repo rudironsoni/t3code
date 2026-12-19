@@ -150,6 +150,15 @@ Release builds compile part of the JavaScript into the binary, so they are not s
     Apple, universal links, or App Group, so widgets and the share extension cannot read the app's
     data.
 
+  On Android, set the Gradle properties `t3nitro.applicationId` and `t3nitro.appName`, which default
+  to `com.t3tools.nitrotrial` and "T3 Code". Pass them as `-P` flags to `./gradlew`; `nitro-ui android`
+  does not forward `-P`, so put them in `~/.gradle/gradle.properties` for it. The Kotlin `namespace`
+  stays `com.t3tools.nitrotrial`: provider authorities follow the application id, and components
+  keep their classes in the namespace. Leave out `app/google-services.json` unless it has a client
+  for the fork's id, since a mismatched file fails the build (without it, push stays off). The
+  `app.t3.codes` link filter will not verify for a fork's signing key, so those links open in the
+  browser.
+
 - Android: the modules have Kotlin implementations, but secure storage and Clerk are stubs.
 
 ## Running against a dev server on another machine
