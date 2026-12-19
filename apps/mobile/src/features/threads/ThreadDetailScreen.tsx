@@ -1807,7 +1807,8 @@ function ThreadDetailBody(
       );
       return false;
     }
-    composerEditorRef.current?.focus();
+    // The quote-choice sheet is a React child of the feed, which blurs the composer when its tap ends.
+    requestAnimationFrame(() => composerEditorRef.current?.focus());
     return true;
   });
 
