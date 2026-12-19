@@ -7588,7 +7588,6 @@
   "3191668c53a48a74": "Videoaufnahme beenden",
   "b3e9819921187846": "Die Kamera konnte nicht geöffnet werden.",
   "ee904ce2d9eb12e8": "Dieses Bild konnte nicht geladen werden.",
-  "3b4425712658dc07": "Erlaube T3 Code in den Einstellungen, Fotos hinzuzufügen.",
   "9cbfb8fc9be6b579": ["Pull Requests ", ["references"], " werden beobachtet"],
   "8aa9ad39cfb09049": "Das Relay begrenzt Agentenaktivitäts-Updates von dieser Umgebung.",
   "a00650204a67f954": "Nur eine Adresse, die T3 Connect gefunden hat, kann direkt gekoppelt werden.",
@@ -7698,11 +7697,9 @@
   "0bbbf11cb77ddc50": [
     ["status", "select", { "completed": "T3-Tools durchsucht", "declined": "Durchsuchen von T3-Tools abgelehnt", "failed": "T3-Tools konnten nicht durchsucht werden", "inProgress": "T3-Tools werden durchsucht", "other": "T3-Tools werden durchsucht", "stopped": "Durchsuchen von T3-Tools abgebrochen" }]
   ],
-  "5743338afcf5b9ca": "Bitte einen Agenten in T3 Code, ein Widget zu erstellen",
   "16c8e9fab922a117": "Dieses Widget wurde gelöscht",
   "78ec8705c8d14b46": "Aktualisiert {time}",
   "90edb9eecfedfd91": "Home-Bildschirm-Widgets",
-  "ae51556a21bc11d2": "Bitte einen Agenten um ein Widget, etwa „ein Widget mit meinen offenen PRs“. Füge dann das T3 Code-Widget zu deinem Home-Bildschirm hinzu und wähle es aus.",
   "c543325e531ea56f": "Die Verbindung wurde getrennt, bevor die Widgets geladen wurden.",
   "4d7489f5c0d58939": "Der Server dieser Umgebung unterstützt noch keine Home-Bildschirm-Widgets.",
   "1a6d5148c6afc7b2": "Widgets werden geladen…",
@@ -7732,9 +7729,7 @@
   "c9dfe145a351c5d0": "Home-Bildschirm-Widget",
   "2c8c9a369371dbc7": "Home-Bildschirm-Widgets werden in dieser App nicht unterstützt.",
   "6759f4c70136add9": "Zum Home-Bildschirm",
-  "24efeff49e81ac53": ["Halte eine freie Stelle auf deinem Home-Bildschirm gedrückt, tippe auf „Bearbeiten“ und dann auf „Widget hinzufügen“. Suche nach T3 Code und füge „Custom Widget“ hinzu. Halte es dann gedrückt, tippe auf „Widget bearbeiten“ und wähle „", ["title"], "“."],
   "4db0f99622091c2c": "Dieses Widget konnte nicht geladen werden. Prüfe, ob seine Umgebung verbunden ist.",
-  "443675ffe9650859": ["Halte eine freie Stelle auf deinem Startbildschirm gedrückt, tippe auf „Widgets“ und füge „Custom Widget“ von T3 Code hinzu. Wähle dann „", ["title"], "“."],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
   "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill.",
   "0a0aefcbfebac904": [["hop"], " · Fehlgeschlagen"],
@@ -7746,5 +7741,10 @@
   "55253b2649fa3c7a": "Die T3-Connect-Anmeldung dieses Geräts wurde nicht geladen",
   "c2ab471c74abf17c": "Lade T3 Code auf diesem Gerät neu oder starte es neu.",
   "9e2a4250338e7b0b": "Wenn sie dann immer noch nicht lädt, melde dich in den Einstellungen erneut bei T3 Connect an.",
-  "69b9a667f6add019": ["Referenz in ", ["source"]]
+  "69b9a667f6add019": ["Referenz in ", ["source"]],
+  "64e20d50cab03708": "Erlaube R3 Code in den Einstellungen, Fotos hinzuzufügen.",
+  "c9cd99e54ea77be6": "Bitte einen Agenten in R3 Code, ein Widget zu erstellen",
+  "7443865020e25cac": "Bitte einen Agenten um ein Widget, etwa „ein Widget mit meinen offenen PRs“. Füge dann das R3 Code-Widget zu deinem Home-Bildschirm hinzu und wähle es aus.",
+  "52a2083fcdc7e9a1": ["Halte eine freie Stelle auf deinem Home-Bildschirm gedrückt, tippe auf „Bearbeiten“ und dann auf „Widget hinzufügen“. Suche nach R3 Code und füge „Custom Widget“ hinzu. Halte es dann gedrückt, tippe auf „Widget bearbeiten“ und wähle „", ["title"], "“."],
+  "0544912753402b23": ["Halte eine freie Stelle auf deinem Startbildschirm gedrückt, tippe auf „Widgets“ und füge „Custom Widget“ von R3 Code hinzu. Wähle dann „", ["title"], "“."]
 }
