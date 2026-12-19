@@ -78,21 +78,21 @@ const VARIANT_CONFIG = {
     scheme: "r3code-dev",
     backgroundColor: "#347FF8",
     notificationColor: "#00639B",
-    identifier: "com.rudironsoni.r3code.dev",
+    identifier: "tech.ronsoni.r3code.dev",
   },
   preview: {
     appName: "R3 Code Preview",
     scheme: "r3code-preview",
     backgroundColor: "#111533",
     notificationColor: "#7565C7",
-    identifier: "com.rudironsoni.r3code.preview",
+    identifier: "tech.ronsoni.r3code.preview",
   },
   production: {
     appName: "R3 Code",
     scheme: "r3code",
     backgroundColor: "#000000",
     notificationColor: "#FFFFFF",
-    identifier: "com.rudironsoni.r3code",
+    identifier: "tech.ronsoni.r3code",
   },
 } as const;
 
