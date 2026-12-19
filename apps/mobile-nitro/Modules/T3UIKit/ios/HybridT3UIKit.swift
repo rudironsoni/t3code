@@ -1256,9 +1256,12 @@ final class ComposeTab: UIView, UITabBarDelegate {
   }
 
   /// Compose sits beside the tab bar wherever this bar draws: full width on phones, in the
-  /// sidebar on iPad and the unfolded Duo in portrait. The Duo's rail postures place it elsewhere.
+  /// sidebar on iPad, the unfolded Duo in portrait and a regular-width iPhone in landscape. The
+  /// Duo's rail postures place it elsewhere.
   private func wantsCompose(compact: Bool, posture: String) -> Bool {
-    compact ? !Self.isDuoDevice : posture == "duo-unfolded-portrait" || posture == "pad"
+    compact
+      ? !Self.isDuoDevice
+      : posture == "duo-unfolded-portrait" || posture == "pad" || posture == "phone"
   }
 
   /// The selected tab's sidebar column, which holds the bar on iPad and Duo unfolded portrait so
