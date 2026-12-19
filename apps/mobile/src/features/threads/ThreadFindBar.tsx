@@ -73,9 +73,11 @@ export function useThreadFind(
 export function ThreadFindBar({
   find,
   onClose,
+  onFocusChange,
 }: {
   readonly find: ReturnType<typeof useThreadFind>;
   readonly onClose: () => void;
+  readonly onFocusChange: (focused: boolean) => void;
 }) {
   const gt = useGT();
   const inputRef = useRef<TextInputInstance | null>(null);
@@ -101,6 +103,7 @@ export function ThreadFindBar({
           clearButtonMinimumSize={FIND_CONTROL_SIZE}
           value={find.query}
           onChangeText={find.setQuery}
+          onFocusChange={onFocusChange}
         />
         <IconButton
           icon="chevron.up"
