@@ -125,6 +125,22 @@ Release builds compile part of the JavaScript into the binary, so they are not s
     CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build
   ```
 
+- Personal Team or fork identity: the project derives every target's bundle id and display name
+  from `T3NITRO_BUNDLE_ID` and `T3NITRO_DISPLAY_NAME`, and picks entitlements with
+  `T3NITRO_ENTITLEMENTS_SUFFIX`. Their defaults keep the upstream identity. Override them as
+  xcodebuild settings:
+
+  ```sh
+  xcodebuild -project ios/ReactNitro.xcodeproj -scheme ReactNitro -configuration Release \
+    -destination generic/platform=iOS -allowProvisioningUpdates \
+    DEVELOPMENT_TEAM=<team> T3NITRO_BUNDLE_ID=com.example.t3nitro \
+    T3NITRO_DISPLAY_NAME="My Nitro" T3NITRO_ENTITLEMENTS_SUFFIX=.personal build
+  ```
+
+  The extensions get `.widget` and `.share` (Debug adds `.dev`). The `.personal` entitlements keep
+  only the app's Keychain group, so the build has no push, Sign in with Apple, universal links, or
+  App Group: widgets and the share extension cannot read the app's data.
+
 - Android: the modules have Kotlin implementations, but secure storage and Clerk are stubs.
 
 ## Running against a dev server on another machine
