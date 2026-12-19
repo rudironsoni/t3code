@@ -43,3 +43,19 @@ Paste the backend pairing URL into **Add environment → Address**.
   events arrive late during interactive dismissal.
 - For push notifications, enable the capability on the app ID and use a relay APNs key
   from the same team. The registered bundle ID is the topic.
+
+- Personal Team or fork identity: the project derives every target's bundle id and display name
+  from `T3NITRO_BUNDLE_ID` and `T3NITRO_DISPLAY_NAME`, and picks entitlements with
+  `T3NITRO_ENTITLEMENTS_SUFFIX`. Their defaults keep the upstream identity. Override them as
+  xcodebuild settings:
+
+  ```sh
+  xcodebuild -project ios/ReactNitro.xcodeproj -scheme ReactNitro -configuration Release \
+    -destination generic/platform=iOS -allowProvisioningUpdates \
+    DEVELOPMENT_TEAM=<team> T3NITRO_BUNDLE_ID=com.example.t3nitro \
+    T3NITRO_DISPLAY_NAME="My Nitro" T3NITRO_ENTITLEMENTS_SUFFIX=.personal build
+  ```
+
+  The extensions get `.widget` and `.share` (Debug adds `.dev`). The `.personal` entitlements keep
+  only the app's Keychain group, so the build has no push, Sign in with Apple, universal links, or
+  App Group: widgets and the share extension cannot read the app's data.
