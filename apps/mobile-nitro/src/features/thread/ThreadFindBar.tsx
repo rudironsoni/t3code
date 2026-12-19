@@ -78,7 +78,7 @@ export function ThreadFindBar(props: {
   readonly left: number;
   readonly right: number;
   readonly field: TextInputRef | null;
-  /** Receives the search field. Keep it stable. */
+  /** Receives the search field, which the screen's KeyboardInset yields to. Keep it stable. */
   readonly fieldRef: (field: TextInputRef | null) => void;
   /** The bar's drawn height, which pads the timeline so a match lands below the bar. */
   readonly onHeightChange: (height: number) => void;
