@@ -65,6 +65,10 @@ final class KeyboardInsetHostView: UIView {
     scrollToEnd.addAction(
       UIAction { [weak self] _ in self?.scrollToNewest() }, for: .primaryActionTriggered)
     addSubview(scrollToEnd)
+    for name in [UITextField.textDidBeginEditingNotification, UITextView.textDidBeginEditingNotification] {
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(inputBeganEditing(_:)), name: name, object: nil)
+    }
     keyboardLayoutGuide.usesBottomSafeArea = false
     NSLayoutConstraint.activate([
       tracker.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -260,11 +264,43 @@ final class KeyboardInsetHostView: UIView {
     if anchorsToEnd {
       // Keep scrolled-up chat history glued to the composer/keyboard, within the scrollable range.
       scrollView.contentOffset.y = min(max(scrollView.contentOffset.y + delta, minY), maxY)
+    } else if delta > 0 {
+      revealFocusedInput()
     } else if scrollView.contentOffset.y > maxY {
-      // Non-chat lists (forms, issue detail) let UIKit scroll focused inputs into view; only clamp
-      // if shrinking the inset leaves the offset past the new end.
+      // Only clamp if shrinking the inset leaves the offset past the new end.
       scrollView.contentOffset.y = maxY
     }
+  }
+
+  @objc private func inputBeganEditing(_ notification: Notification) {
+    guard let input = notification.object as? UIView, let scrollView = insetScrollView,
+      input.isDescendant(of: scrollView)
+    else { return }
+    revealFocusedInput()
+  }
+
+  /// UIKit does not scroll a form's focused field above this inset: not when the keyboard rises,
+  /// and not when focus moves to a field the keyboard already covers.
+  private func revealFocusedInput() {
+    guard !anchorsToEnd, tracker.frame.height - safeAreaInsets.bottom > 0,
+      let scrollView = insetScrollView, let input = Self.firstResponder(in: scrollView)
+    else { return }
+    var rect = input.convert(input.bounds, to: scrollView).insetBy(dx: 0, dy: -12)
+    // Show the field's whole block, such as the rest of its form, when it fits above the keyboard.
+    var block: UIView = input
+    while let parent = block.superview, parent !== scrollView { block = parent }
+    let visibleHeight =
+      scrollView.bounds.height - scrollView.adjustedContentInset.top - scrollView.adjustedContentInset.bottom
+    if block.frame.height <= visibleHeight { rect = rect.union(block.frame) }
+    scrollView.scrollRectToVisible(rect, animated: false)
+  }
+
+  private static func firstResponder(in view: UIView) -> UIView? {
+    if view.isFirstResponder { return view }
+    for subview in view.subviews {
+      if let responder = firstResponder(in: subview) { return responder }
+    }
+    return nil
   }
 
   // Interactive dismissal starts only once the finger reaches the keyboard, below the floating
