@@ -14,7 +14,9 @@ android {
   compileSdk = 36
   ndkVersion = "29.0.14206865"
   defaultConfig {
-    applicationId = "com.t3tools.nitrotrial"
+    // Forks pass -Pt3nitro.applicationId and -Pt3nitro.appName; namespace stays the Kotlin package.
+    applicationId = providers.gradleProperty("t3nitro.applicationId").orNull ?: "com.t3tools.nitrotrial"
+    resValue("string", "app_name", providers.gradleProperty("t3nitro.appName").orNull ?: "T3 Code")
     minSdk = 26
     targetSdk = 36
     versionCode = providers.gradleProperty("nitroVersionCode").orNull?.toInt() ?: 1
