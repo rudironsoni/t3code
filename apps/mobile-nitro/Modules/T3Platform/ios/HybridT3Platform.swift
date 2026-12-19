@@ -39,6 +39,20 @@ final class HybridT3Platform: HybridT3PlatformSpec {
     }
   }
 
+  private var fontScaleObserver: (any NSObjectProtocol)?
+
+  func setFontScaleListener(listener: (any Callback<(Double), Void>)?) throws {
+    if let fontScaleObserver { NotificationCenter.default.removeObserver(fontScaleObserver) }
+    fontScaleObserver = nil
+    guard let listener else { return }
+    fontScaleObserver = NotificationCenter.default.addObserver(
+      forName: UIContentSizeCategory.didChangeNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      guard let scale = try? self?.fontScale() else { return }
+      listener.callAndForget(scale)
+    }
+  }
+
   func takePrefetchedGetSync(url: String) throws -> PrefetchedHttpResponse? {
     T3StartupPrefetch.shared.takeIfReady(url: url)
   }

@@ -122,29 +122,42 @@ export const appearanceTypographyAtom = Atom.make((get): AppearanceTypography =>
   Atom.withLabel("nitro:appearance-typography"),
 );
 
-let systemFontScale: number | undefined;
+/** The system text size as a multiplier, kept current while the app runs. */
+const systemTextScaleAtom = Atom.make(t3Platform().fontScale()).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("nitro:system-text-scale"),
+);
 
-/** The system text size as a multiplier, read once per launch like a configuration. */
-export function systemTextScale(): number {
-  systemFontScale ??= t3Platform().fontScale();
-  return systemFontScale;
+t3Platform().setFontScaleListener((fontScale) => {
+  appAtomRegistry.set(systemTextScaleAtom, fontScale);
+});
+
+function applyTextScale(): void {
+  const typography = appAtomRegistry.get(appearanceTypographyAtom);
+  // Android's text applies the system font scale itself; iOS text needs it applied here.
+  setTextScale(
+    typography.appearance.baseFontSize / DEFAULT_BASE_FONT_SIZE,
+    Platform.OS === "ios" ? appAtomRegistry.get(systemTextScaleAtom) : 1,
+  );
 }
 
 // Every Text without its own `font` takes the app font, and every Text scales with the text size,
 // like apps/mobile's AppText and text variables. Runs before the first render, then again when the
-// saved preference loads or changes.
+// saved preference loads or changes, or the system text size changes.
 appAtomRegistry.subscribe(
   appearanceTypographyAtom,
   (typography) => {
     setDefaultTextFonts(typography.uiFonts);
-    // Android's text applies the system font scale itself; iOS text needs it applied here.
-    setTextScale(
-      typography.appearance.baseFontSize / DEFAULT_BASE_FONT_SIZE,
-      Platform.OS === "ios" ? systemTextScale() : 1,
-    );
+    applyTextScale();
   },
   { immediate: true },
 );
+appAtomRegistry.subscribe(systemTextScaleAtom, applyTextScale);
+
+/** The system text size as a multiplier, updated when the reader changes it. */
+export function useSystemTextScale(): number {
+  return useAtomValue(systemTextScaleAtom);
+}
 
 export function useAppearanceTypography(): AppearanceTypography {
   return useAtomValue(appearanceTypographyAtom);

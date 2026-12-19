@@ -31,7 +31,7 @@ import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme, type Theme } from "../../ui/theme.ts";
-import { useTextScale } from "../../ui/typography.ts";
+import { STACKED_TEXT_SCALE, useTextScale } from "../../ui/typography.ts";
 import { alert } from "../../ui/uikit.ts";
 import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet.tsx";
 import {
@@ -63,6 +63,7 @@ export function ShelfHeader(props: {
 }) {
   const theme = useTheme();
   const m = useMessages();
+  const textScale = useTextScale();
   const color = props.sidebarPane === true ? theme.drawerForegroundMuted : theme.muted;
   return (
     <Pressable
@@ -89,7 +90,11 @@ export function ShelfHeader(props: {
       <Text fontSize={13} color={color}>
         {String(props.count)}
       </Text>
-      <Icon name={props.expanded ? "chevron.down" : "chevron.right"} size={12} color={color} />
+      <Icon
+        name={props.expanded ? "chevron.down" : "chevron.right"}
+        size={12 * textScale}
+        color={color}
+      />
     </Pressable>
   );
 }
@@ -373,21 +378,36 @@ export function ThreadGroupHeader(props: {
           <View layout={groupChevronLayout(textScale)}>
             <Icon
               name={heading.collapsed ? "chevron.right" : "chevron.down"}
-              size={12}
+              size={12 * textScale}
               color={mutedColor}
             />
           </View>
           {heading.group.icon ? <ThreadGroupIcon icon={heading.group.icon} size={18} /> : null}
-          <Text
-            fontSize={14}
-            fontWeight="medium"
-            color={heading.active ? titleColor : inactiveNameColor}
-            numberOfLines={1}
-            iosRenderer="core-text"
-            layout={GROUP_TITLE_LAYOUT}
-          >
-            {heading.group.name}
-          </Text>
+          {textScale >= STACKED_TEXT_SCALE ? (
+            // core-text draws one line, and a Text keeps the renderer it was created with.
+            <Text
+              key="wrapped"
+              fontSize={14}
+              fontWeight="medium"
+              color={heading.active ? titleColor : inactiveNameColor}
+              numberOfLines={2}
+              layout={GROUP_TITLE_LAYOUT}
+            >
+              {heading.group.name}
+            </Text>
+          ) : (
+            <Text
+              key="line"
+              fontSize={14}
+              fontWeight="medium"
+              color={heading.active ? titleColor : inactiveNameColor}
+              numberOfLines={1}
+              iosRenderer="core-text"
+              layout={GROUP_TITLE_LAYOUT}
+            >
+              {heading.group.name}
+            </Text>
+          )}
           {heading.dot !== null ? (
             <View
               layout={GROUP_DOT_LAYOUT}
@@ -396,7 +416,7 @@ export function ThreadGroupHeader(props: {
           ) : null}
           {props.sharedWakeLabelText !== undefined ? (
             <View layout={GROUP_WAKE_LAYOUT}>
-              <Icon name="clock" size={11} color={theme.working} />
+              <Icon name="clock" size={11 * textScale} color={theme.working} />
               <Text fontSize={12} color={theme.working} numberOfLines={1} iosRenderer="core-text">
                 {props.sharedWakeLabelText}
               </Text>
@@ -404,7 +424,7 @@ export function ThreadGroupHeader(props: {
           ) : null}
           {heading.pullRequestCount > 0 ? (
             <View layout={GROUP_PR_LAYOUT}>
-              <Icon name="pull-request" size={11} color={mutedColor} />
+              <Icon name="pull-request" size={11 * textScale} color={mutedColor} />
               <Text fontSize={12} color={mutedColor} numberOfLines={1} iosRenderer="core-text">
                 {pullRequestLabel}
               </Text>
@@ -423,7 +443,7 @@ export function ThreadGroupHeader(props: {
         </Pressable>
       </ContextMenu>
       <View layout={GROUP_OVERFLOW_LAYOUT}>
-        <Icon name="ellipsis" size={14} color={mutedColor} />
+        <Icon name="ellipsis" size={14 * Math.min(textScale, 2)} color={mutedColor} />
         <MenuOverlay
           items={overflowMenuItems}
           onSelect={handleMenuAction}
@@ -445,6 +465,8 @@ export function ProjectFolderHeader(props: {
 }) {
   const theme = useTheme();
   const m = useMessages();
+  const textScale = useTextScale();
+  const chromeScale = Math.min(textScale, 2);
   const project = props.scope.representative;
   const sidebarPane = props.sidebarPane === true;
   const titleColor = sidebarPane ? theme.drawerForeground : theme.foreground;
@@ -483,7 +505,7 @@ export function ProjectFolderHeader(props: {
           fontSize={16}
           fontWeight="medium"
           color={titleColor}
-          numberOfLines={1}
+          numberOfLines={textScale >= STACKED_TEXT_SCALE ? 2 : 1}
           iosRenderer="label"
           layout={{ flex: 1 }}
         >
@@ -507,7 +529,7 @@ export function ProjectFolderHeader(props: {
           accessibilityTitle={m(msg`New thread in ${{ project: props.scope.title }}`)}
           layout={{ width: 32, height: 40, alignItems: "center", justifyContent: "center" }}
         >
-          <Icon name="plus" size={14} color={mutedColor} />
+          <Icon name="plus" size={14 * chromeScale} color={mutedColor} />
         </Pressable>
       )}
       <Pressable
@@ -521,7 +543,7 @@ export function ProjectFolderHeader(props: {
       >
         <Icon
           name={props.collapsed ? "chevron.right" : "chevron.down"}
-          size={12}
+          size={12 * chromeScale}
           color={mutedColor}
         />
       </Pressable>
@@ -536,6 +558,7 @@ export function ProjectFolderMoreRow(props: {
 }) {
   const theme = useTheme();
   const m = useMessages();
+  const textScale = useTextScale();
   const sidebarPane = props.sidebarPane === true;
   const color = sidebarPane ? theme.drawerForegroundMuted : theme.muted;
   const count = props.hiddenCount;
@@ -551,7 +574,11 @@ export function ProjectFolderMoreRow(props: {
         paddingRight: sidebarPane ? SIDEBAR_EDGE_INSET : 20,
       }}
     >
-      <Icon name={count === 0 ? "chevron.up" : "chevron.down"} size={13} color={color} />
+      <Icon
+        name={count === 0 ? "chevron.up" : "chevron.down"}
+        size={13 * textScale}
+        color={color}
+      />
       <Text fontSize={14} color={color} layout={{ flex: 1 }}>
         {count > 0
           ? m(
@@ -573,6 +600,7 @@ export function ShowMoreRow(props: {
 }) {
   const theme = useTheme();
   const m = useMessages();
+  const textScale = useTextScale();
   const color = props.sidebarPane === true ? theme.drawerForegroundMuted : theme.muted;
   const count = Math.min(props.hiddenCount, THREAD_LIST_SETTLED_PAGE_COUNT);
   return (
@@ -589,7 +617,7 @@ export function ShowMoreRow(props: {
         paddingRight: props.sidebarPane === true ? SIDEBAR_EDGE_INSET : 20,
       }}
     >
-      <Icon name="chevron.down" size={14} color={color} />
+      <Icon name="chevron.down" size={14 * textScale} color={color} />
       <Text fontSize={14} color={color} layout={{ flex: 1 }}>
         {props.state === "loading"
           ? m(msg({ context: "older threads are loading" })`Loading`)
