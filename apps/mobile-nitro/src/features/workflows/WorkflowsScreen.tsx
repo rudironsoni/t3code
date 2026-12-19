@@ -244,7 +244,7 @@ function EnvironmentRuns(props: {
 
 /** Workflows on/off and skipped-run retention live in Labs, as on desktop. */
 function openWorkflowSettings() {
-  openAppLink({ kind: "settings", screen: { name: "Labs" } });
+  openAppLink({ kind: "settings", screen: { name: "Labs", focus: "workflows" } });
 }
 
 /**

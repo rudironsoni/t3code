@@ -421,7 +421,8 @@ export type SettingsRoutes = {
   Licenses: undefined;
   LicenseDetail: { readonly entryKey: string };
   Legal: undefined;
-  Labs: undefined;
+  /** `focus: "workflows"` leads with the Workflows sections, for Workflow settings. */
+  Labs: { readonly focus?: "workflows" } | undefined;
   Archive: undefined;
   /** apps/mobile's ConnectOnboarding: the account's environments, after a T3 Connect sign-in. */
   ConnectOnboarding: undefined;
