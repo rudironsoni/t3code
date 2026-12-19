@@ -4,6 +4,7 @@ import {
   expandAssistantCitationsForProvider,
   splitsSurrogatePair,
 } from "@t3tools/shared/assistantCitations";
+import { assistantMarkdownProse } from "@t3tools/shared/markdownProseText";
 
 export function assistantCitationDraftWithinLimit(text: string): boolean {
   return (
@@ -18,20 +19,21 @@ export function selectedCitationPassage(text: string, anchor: number, focus: num
   return { text: text.slice(start, end), start, end };
 }
 
-/** Splits assistant markdown into clean plain-text passages that can be quoted accurately. */
-export function extractQuotablePassages(markdown: string): ReadonlyArray<{
-  readonly text: string;
-  readonly start: number;
-  readonly end: number;
-}> {
-  const normalized = markdown.replace(/\r\n/g, "\n");
-  const blocks: Array<{ readonly text: string; readonly start: number; readonly end: number }> = [];
-  let cursor = 0;
-  for (const chunk of normalized.split(/\n{2,}/)) {
-    const start = normalized.indexOf(chunk, cursor);
-    const end = start + chunk.length;
-    cursor = end;
-    const trimmed = chunk.trim();
+/** Splits a response into the passages a reader sees, with their offsets in its prose. */
+export function extractQuotablePassages(markdown: string): {
+  readonly prose: string;
+  readonly passages: ReadonlyArray<{
+    readonly text: string;
+    readonly start: number;
+    readonly end: number;
+  }>;
+} {
+  const { text: prose, blocks } = assistantMarkdownProse(markdown.replace(/\r\n/g, "\n"));
+  const passages: Array<{ readonly text: string; readonly start: number; readonly end: number }> =
+    [];
+  for (const block of blocks) {
+    const source = prose.slice(block.start, block.end);
+    const trimmed = source.trim();
     if (trimmed.length === 0) continue;
     const clampEnd =
       ASSISTANT_CITATION_MAX_TEXT_LENGTH -
@@ -40,9 +42,8 @@ export function extractQuotablePassages(markdown: string): ReadonlyArray<{
       trimmed.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH
         ? trimmed.slice(0, clampEnd).trimEnd()
         : trimmed;
-    const trimmedStart = normalized.indexOf(clamped, start);
-    if (trimmedStart < 0) continue;
-    blocks.push({ text: clamped, start: trimmedStart, end: trimmedStart + clamped.length });
+    const start = block.start + source.length - source.trimStart().length;
+    passages.push({ text: clamped, start, end: start + clamped.length });
   }
-  return blocks;
+  return { prose, passages };
 }
