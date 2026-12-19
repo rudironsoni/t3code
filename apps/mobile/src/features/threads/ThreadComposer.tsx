@@ -42,6 +42,7 @@ import {
   type RefObject,
 } from "react";
 import { Keyboard, Platform, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { composerImageGallery } from "../../lib/composerImageGallery";
 import { filePreviewGallery } from "../../lib/filePreviewGallery";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
@@ -942,7 +943,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       className="px-[12px]"
       style={{
         paddingTop: 6,
-        paddingBottom: (props.bottomInset ?? 0) + THREAD_COMPOSER_BOTTOM_GUTTER,
+        paddingBottom:
+          Platform.OS === "android" ? 0 : (props.bottomInset ?? 0) + THREAD_COMPOSER_BOTTOM_GUTTER,
         backgroundColor:
           Platform.OS === "android" ? themeColorWithAlpha(composerPanel, 1) : undefined,
       }}
@@ -1334,6 +1336,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         ) : null}
       </Animated.View>
 
+      {/* Android can move the navigation bar below the editor before JS receives the new insets. */}
+      {Platform.OS === "android" ? (
+        <SafeAreaView
+          edges={{ bottom: "maximum" }}
+          style={{ marginTop: THREAD_COMPOSER_BOTTOM_GUTTER, paddingBottom: props.bottomInset }}
+        />
+      ) : null}
       <VideoPreviewModal source={previewVideo} onRequestClose={closePreview} />
       <FilePreviewModal source={previewFile} onRequestClose={closePreview} />
     </Animated.View>
