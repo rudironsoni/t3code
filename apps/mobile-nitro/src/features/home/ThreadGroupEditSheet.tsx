@@ -1,4 +1,5 @@
 import {
+  draftIconColor,
   editedThreadGroup,
   groupIconColorLabels,
   groupIconNames,
@@ -52,6 +53,7 @@ export function ThreadGroupEditSheet() {
         ? m(msg("Emoji"))
         : m(msg("Letters"));
   const names = draft.mode === "lucide" ? groupIconNames(search) : [];
+  const selectedColor = draftIconColor(draft);
   const tileButton = (title: string, selected: boolean, onPress: () => void) => (
     <MenuOverlay
       items={[]}
@@ -103,7 +105,7 @@ export function ThreadGroupEditSheet() {
                   height: 32,
                   alignItems: "center",
                   justifyContent: "center",
-                  borderWidth: draft.color === color ? 2 : 0,
+                  borderWidth: selectedColor === color ? 2 : 0,
                 }}
                 style={{ borderColor: PROJECT_ICON_COLORS[color], cornerRadius: 16 }}
               >
@@ -112,7 +114,7 @@ export function ThreadGroupEditSheet() {
                   style={{ cornerRadius: 12, background: PROJECT_ICON_COLORS[color] }}
                 />
               </View>
-              {tileButton(m(groupIconColorLabels[color]), draft.color === color, () =>
+              {tileButton(m(groupIconColorLabels[color]), selectedColor === color, () =>
                 setDraft({ ...draft, color, iconName: draft.iconName ?? "folder-code" }),
               )}
             </View>
