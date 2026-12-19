@@ -2450,7 +2450,7 @@
   "e16a9dad2a2b646f": "Conecta un entorno para probar sus betas.",
   "115808deb6cce3ae": "Beta: Comentarios de agentes",
   "0679c5c182b11ff5": ["Beta: Comentarios de agentes · ", ["label"]],
-  "2e9a0d339c3466d9": "La barra inferior muestra las tres primeras secciones activadas junto con Ajustes. Las secciones restantes aparecen en la parte superior de Ajustes. Las secciones ocultas solo aparecen aquí. Ajustes siempre permanece al final. Guardado en este dispositivo.",
+  "4e4b3bd30c9a6faa": "La barra inferior muestra las cuatro primeras secciones activadas junto a Ajustes. Las demás aparecen al principio de Ajustes. Las secciones ocultas solo aparecen aquí. Ajustes siempre ocupa el último lugar. Se guarda en este dispositivo.",
   "55e1dbf06069a49a": "Orden de las pestañas",
   "2d1af586539c9b77": "Oculta",
   "4679260d9418bfce": ["Pestaña ", ["position"]],
@@ -13524,7 +13524,6 @@
     ]
   ],
   "627b14be9aa10437": "El dispositivo no pudo guardar tus vistas. Vuelve a intentarlo.",
-  "2e6d340986340a5d": [["list"], ", cambiar de lista"],
   "90ad2e9842897efe": "Hilos",
   "f90f0350d232b28f": "Filtrar hilos",
   "f1f93588e6aae8ba": "Opciones de la lista de hilos",

@@ -2341,7 +2341,7 @@
   "e16a9dad2a2b646f": "连接一个环境以试用其测试版功能。",
   "115808deb6cce3ae": "测试版：智能体反馈",
   "0679c5c182b11ff5": ["测试版：智能体反馈 · ", ["label"]],
-  "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
+  "4e4b3bd30c9a6faa": "底栏显示前四个已启用的分区和“设置”。其余分区显示在“设置”顶部。隐藏的分区仅在此处显示。“设置”始终排在最后。保存在此设备上。",
   "55e1dbf06069a49a": "标签顺序",
   "2d1af586539c9b77": "已隐藏",
   "4679260d9418bfce": ["标签 ", ["position"]],
@@ -12412,7 +12412,6 @@
     ]
   ],
   "627b14be9aa10437": "设备无法保存你的视图。请重试。",
-  "2e6d340986340a5d": [["list"], "，切换列表"],
   "90ad2e9842897efe": "会话",
   "f90f0350d232b28f": "筛选会话",
   "f1f93588e6aae8ba": "会话列表选项",

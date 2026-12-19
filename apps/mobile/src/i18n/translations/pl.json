@@ -2565,7 +2565,7 @@
   "e16a9dad2a2b646f": "Connect an environment to try its betas.",
   "115808deb6cce3ae": "Beta: Feedback agentów",
   "0679c5c182b11ff5": ["Beta: Feedback agentów · ", ["label"]],
-  "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
+  "4e4b3bd30c9a6faa": "Dolny pasek pokazuje cztery pierwsze włączone sekcje oraz Ustawienia. Pozostałe sekcje są u góry Ustawień. Ukryte sekcje widać tylko tutaj. Ustawienia są zawsze na końcu. Zapisano na tym urządzeniu.",
   "55e1dbf06069a49a": "Kolejność kart",
   "2d1af586539c9b77": "Ukryte",
   "4679260d9418bfce": ["Karta ", ["position"]],
@@ -14582,7 +14582,6 @@
     ]
   ],
   "627b14be9aa10437": "Urządzenie nie mogło zapisać Twoich widoków. Spróbuj ponownie.",
-  "2e6d340986340a5d": [["list"], ", przełącz listę"],
   "90ad2e9842897efe": "Wątki",
   "f90f0350d232b28f": "Filtruj wątki",
   "f1f93588e6aae8ba": "Opcje listy wątków",
