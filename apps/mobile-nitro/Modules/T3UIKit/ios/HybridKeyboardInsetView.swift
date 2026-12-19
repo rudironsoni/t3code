@@ -17,6 +17,11 @@ final class HybridKeyboardInsetView: HybridKeyboardInsetViewSpec {
   var contentRise: Double = 0 {
     didSet { view.contentRise = CGFloat(contentRise) }
   }
+
+  // Weak: the field's parentReference chain leads back here.
+  weak var yieldsTo: (any HybridViewSpec)? {
+    didSet { view.yieldsTo = yieldsTo.map { $0.view as UIView } }
+  }
 }
 
 /// Follows `keyboardLayoutGuide` through a hidden tracker view. UIKit lays the tracker out inside the
@@ -52,6 +57,39 @@ final class KeyboardInsetHostView: UIView {
 
   var contentRise: CGFloat = 0 {
     didSet { if contentRise != oldValue { setNeedsLayout() } }
+  }
+
+  /// The field that, while it edits, makes the last child and the scroll-to-end control step aside so
+  /// the list fills the space above the keyboard.
+  weak var yieldsTo: UIView? {
+    didSet {
+      stopObservingEditing()
+      if let yieldsTo {
+        let names = [
+          UITextField.textDidBeginEditingNotification, UITextField.textDidEndEditingNotification,
+          UITextView.textDidBeginEditingNotification, UITextView.textDidEndEditingNotification,
+        ]
+        let editingChanged: (Notification) -> Void = { [weak self] _ in self?.setNeedsLayout() }
+        editingObservers = names.map { name in
+          NotificationCenter.default.addObserver(
+            forName: name, object: yieldsTo, queue: nil, using: editingChanged)
+        }
+      }
+      setNeedsLayout()
+    }
+  }
+  /// Tokens, so stopping leaves this view's other notification observers in place.
+  private var editingObservers: [NSObjectProtocol] = []
+  private var yielding = false
+  private weak var steppedAsideChild: UIView?
+
+  private func stopObservingEditing() {
+    for observer in editingObservers { NotificationCenter.default.removeObserver(observer) }
+    editingObservers = []
+  }
+
+  deinit {
+    for observer in editingObservers { NotificationCenter.default.removeObserver(observer) }
   }
 
   override init(frame: CGRect) {
@@ -114,6 +152,17 @@ final class KeyboardInsetHostView: UIView {
     let overlap = max(0, tracker.frame.height - safeAreaInsets.bottom)
     let children = subviews.filter { $0 !== tracker && $0 !== scrollToEnd }
     let composer = children.last
+    let yields = yieldsTo?.isFirstResponder == true
+    let stepAside = yields ? composer : nil
+    if stepAside !== steppedAsideChild {
+      steppedAsideChild?.isHidden = false
+      stepAside?.isHidden = true
+      steppedAsideChild = stepAside
+    }
+    if yields != yielding {
+      yielding = yields
+      updateScrollToEnd()
+    }
     let targetTransform = CGAffineTransform(
       translationX: 0, y: railDrop(of: composer, overlap: overlap) - overlap)
     if let composer, composer.transform != targetTransform {
@@ -145,7 +194,8 @@ final class KeyboardInsetHostView: UIView {
     // Measure exact coverage from the composer's actual top edge (including its bottom margin,
     // any Duo railDrop, and keyboard overlap) above the scroll view's automatic bottom safe area.
     let totalInset: CGFloat
-    if let composer,
+    if !yielding,
+      let composer,
       composer.bounds.height > 0,
       composer.bounds.height < bounds.height * 0.9,
       composer.center.y + composer.bounds.height / 2 > bounds.height * 0.5
@@ -313,7 +363,8 @@ final class KeyboardInsetHostView: UIView {
   private func updateScrollToEnd() {
     guard anchorsToEnd, let scrollView = insetScrollView else { return }
     let end = scrollView.contentSize.height + scrollView.adjustedContentInset.bottom - scrollView.bounds.height
-    let show = end - scrollView.contentOffset.y > KeyboardInsetHostView.scrollToEndThreshold
+    let show =
+      !yielding && end - scrollView.contentOffset.y > KeyboardInsetHostView.scrollToEndThreshold
     guard show != scrollToEndShown else { return }
     scrollToEndShown = show
     if show { scrollToEnd.isHidden = false }

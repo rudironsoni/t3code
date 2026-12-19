@@ -1,11 +1,16 @@
 import { KeyboardInsetView } from "app-t3uikit";
 import { registerView, type SharedViewProps, viewPropsSetters } from "nitro-ui-renderer";
+import type { View } from "nitro-ui-renderer/hybrids";
 
 declare module "nitro-ui-renderer" {
   interface ViewDefinitionMap {
     KeyboardInsetView: {
       view: KeyboardInsetView;
-      props: SharedViewProps & { anchorsToEnd?: boolean; contentRise?: number };
+      props: SharedViewProps & {
+        anchorsToEnd?: boolean;
+        contentRise?: number;
+        yieldsTo?: View | undefined;
+      };
     };
   }
 }
@@ -21,5 +26,8 @@ export const KeyboardInset = registerView("KeyboardInsetView", () => new Keyboar
   },
   contentRise: (view, value) => {
     view.contentRise = value ?? 0;
+  },
+  yieldsTo: (view, value) => {
+    view.yieldsTo = value;
   },
 });
