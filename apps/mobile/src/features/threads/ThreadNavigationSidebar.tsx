@@ -695,6 +695,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             onUnsettleThread={unsettleThread}
             onSnoozeThread={snoozeThread}
             onUnsnoozeThread={unsnoozeThread}
+            onPinThreads={threadListActions.pinThreads}
+            onUnpinThreads={threadListActions.unpinThreads}
             onMoveThread={moveThread}
             workingShelfEnabled={workingShelfEnabled}
             heading={item.heading}

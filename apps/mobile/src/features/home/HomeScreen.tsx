@@ -719,6 +719,8 @@ export function HomeScreen(props: HomeScreenProps) {
           onUnsettleThread={handleUnsettleThread}
           onSnoozeThread={handleSnoozeThread}
           onUnsnoozeThread={handleUnsnoozeThread}
+          onPinThreads={props.bulkActions.pinThreads}
+          onUnpinThreads={props.bulkActions.unpinThreads}
           onMoveThread={handleMoveThread}
           workingShelfEnabled={workingShelfEnabled}
           heading={item.heading}

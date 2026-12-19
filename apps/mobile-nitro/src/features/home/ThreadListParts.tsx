@@ -182,6 +182,15 @@ export function ThreadGroupHeader(props: {
           },
         ]
       : []),
+    ...(section === "settled" || snoozed
+      ? []
+      : [
+          {
+            id: "pin",
+            title: section === "pinned" ? m(msg("Unpin group")) : m(msg("Pin group")),
+            disabled: !props.canEdit,
+          },
+        ]),
     {
       id: "settle",
       title: section === "settled" ? m(msg("Reopen group")) : m(msg("Settle group")),
@@ -222,6 +231,10 @@ export function ThreadGroupHeader(props: {
     if (!props.canEdit) return;
     if (id === GROUP_MENU_ACTION_IDS.edit) navigation.push("ThreadGroupEdit", heading.group);
     if (id === "up" || id === "down") void Actions.moveThread(members[0]!, id, heading.group.id);
+    if (id === "pin") {
+      if (section === "pinned") void Actions.unpinThreads(members);
+      else void Actions.pinThreads(members);
+    }
     if (id === "settle") {
       if (section === "settled") void Actions.unsettleThreads(members);
       else void Actions.settleThreads(members);
