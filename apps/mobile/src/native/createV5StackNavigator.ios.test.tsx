@@ -24,6 +24,7 @@ vi.mock("@react-navigation/native", () => ({
   NavigationContext: createContext(undefined),
   NavigationRouteContext: createContext(undefined),
   usePreventRemoveContext: () => ({ preventedRoutes: {} }),
+  useTheme: () => ({ colors: { background: "#fff" } }),
 }));
 vi.mock("@react-navigation/native-stack", () => ({ NativeStackView: () => null }));
 vi.mock("./V5StackHeader.ios", () => ({ V5StackHeader: () => null }));
