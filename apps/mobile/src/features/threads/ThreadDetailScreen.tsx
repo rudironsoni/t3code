@@ -1174,6 +1174,7 @@ function ThreadDetailBody(
         return (
           String(item.id) === String(jumpEntryId) &&
           (item.type === "proposed_plan" ||
+            item.type === "user_input_request" ||
             (item.type === "dynamic_tool" &&
               item.status === "completed" &&
               htmlRenderFromToolItem(item) !== undefined))
