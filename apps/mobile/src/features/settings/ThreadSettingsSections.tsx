@@ -10,7 +10,8 @@ import { AutoSettleDaysField } from "./components/AutoSettleDaysField";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import type { ComponentProps } from "react";
+import { Fragment, type ComponentProps } from "react";
+import type { StaticScreenProps } from "@react-navigation/native";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -31,7 +32,11 @@ import { planAutoSettleSettingsSync, type AutoSettleSettings } from "./autoSettl
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { managedSettingReason, resolveMobileSettingsTargets } from "./settings-scoped-server";
 
-export function SettingsLabsRouteScreen() {
+/** `focus: "workflows"`: opened from Workflow settings, so the Workflows sections lead the page. */
+export function SettingsLabsRouteScreen({
+  route,
+}: StaticScreenProps<{ readonly focus?: "workflows" } | undefined>) {
+  const workflowsFirst = route.params?.focus === "workflows";
   const m = useMessages();
   const gt = useGT();
   const insets = useSafeAreaInsets();
@@ -46,6 +51,18 @@ export function SettingsLabsRouteScreen() {
   // Preference load errors resolve to empty preferences, so this only waits out the first read.
   if (!AsyncResult.isSuccess(preferences))
     return <SettingsScreen title={gt`Labs`}>{null}</SettingsScreen>;
+
+  const workflowSections = (
+    <Fragment key="workflow-sections">
+      <MachineBetaSection
+        title={gt`Workflows`}
+        icon="point.3.connected.trianglepath.dotted"
+        setting="workflowsEnabled"
+        description={gt`While off, existing runs wait until you turn Workflows on again.`}
+      />
+      <WorkflowSkippedRunsSection />
+    </Fragment>
+  );
 
   return (
     <SettingsScreen title={gt`Labs`}>
@@ -66,6 +83,7 @@ export function SettingsLabsRouteScreen() {
             onDismiss={() => void savePreferences({ labsWarningAccepted: true })}
           />
         )}
+        {workflowsFirst ? workflowSections : null}
         <MachineBetaSection
           title={gt`Thread groups`}
           icon="square.grid.2x2"
@@ -80,13 +98,7 @@ export function SettingsLabsRouteScreen() {
           setting="deleteOldToolCalls"
           description={gt`Permanently delete outdated tool calls from old threads.`}
         />
-        <MachineBetaSection
-          title={gt`Workflows`}
-          icon="point.3.connected.trianglepath.dotted"
-          setting="workflowsEnabled"
-          description={gt`While off, existing runs wait until you turn Workflows on again.`}
-        />
-        <WorkflowSkippedRunsSection />
+        {workflowsFirst ? null : workflowSections}
         <MachineBetaSection
           title={gt`Background compaction`}
           icon="arrow.down.right.and.arrow.up.left"

@@ -97,6 +97,7 @@ export type SettingsLinkScreen =
   | { readonly name: "AddEnvironment"; readonly pairingUrl?: string }
   | { readonly name: "ServerSettings"; readonly page: ServerSettingsPage }
   | { readonly name: "ScheduledTaskNew"; readonly environmentId?: string }
+  | { readonly name: "Labs"; readonly focus?: "workflows" }
   | {
       readonly name: "SourceControlProvider";
       readonly environmentId: string;
@@ -139,6 +140,7 @@ export type SettingsLinkScreen =
         | "AddProviderSecret"
         | "AddProviderVariable"
         | "AddProviderSignIn"
+        | "Labs"
         | "SourceControlProvider"
         | "SourceControlHost"
         | "IssueTrackerOverview"
