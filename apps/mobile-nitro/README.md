@@ -44,10 +44,11 @@ Paste the backend pairing URL into **Add environment → Address**.
 - For push notifications, enable the capability on the app ID and use a relay APNs key
   from the same team. The registered bundle ID is the topic.
 
-- Personal Team or fork identity: the project derives every target's bundle id and display name
-  from `T3NITRO_BUNDLE_ID` and `T3NITRO_DISPLAY_NAME`, and picks entitlements with
-  `T3NITRO_ENTITLEMENTS_SUFFIX`. Their defaults keep the upstream identity. Override them as
-  xcodebuild settings:
+- Identity: builds are R3 Nitro by default, on team `ZQ3L7M567L`. The project derives every
+  target's bundle id and display name from `T3NITRO_BUNDLE_ID` (default `tech.ronsoni.r3code.nitro`)
+  and `T3NITRO_DISPLAY_NAME` (default "R3 Nitro"), and picks entitlements with
+  `T3NITRO_ENTITLEMENTS_SUFFIX` (default `.fork`). A plain build needs no overrides. To build
+  another identity, for example on a Personal Team, override them as xcodebuild settings:
 
   ```sh
   xcodebuild -project ios/ReactNitro.xcodeproj -scheme ReactNitro -configuration Release \
@@ -59,19 +60,20 @@ Paste the backend pairing URL into **Add environment → Address**.
   The extensions get `.widget` and `.share` (Debug adds `.dev`), and the App Group is
   `group.$(T3NITRO_BUNDLE_ID)`. Pick the entitlements for the team that signs:
 
-  - No suffix: upstream's full set, including universal links for `app.t3.codes`.
-  - `.fork`: the full set without upstream's universal-link domain, for a fork's own App IDs on a
-    paid team. The app's App ID needs Push Notifications and Sign in with Apple, and all three
-    App IDs need the App Group.
+  - `.fork` (default): push, Sign in with Apple, the App Group and the Keychain group, without
+    upstream's `app.t3.codes` universal-link domain. The app's App ID needs Push Notifications and
+    Sign in with Apple, and all three App IDs need the App Group.
+  - Empty (`T3NITRO_ENTITLEMENTS_SUFFIX=`): upstream's full set, including universal links for
+    `app.t3.codes`.
   - `.personal`: only the app's Keychain group, for a Personal Team. There is no push, Sign in with
     Apple, universal links, or App Group, so widgets and the share extension cannot read the app's
     data.
 
-  On Android, set the Gradle properties `t3nitro.applicationId` and `t3nitro.appName`, which default
-  to `com.t3tools.nitrotrial` and "T3 Code". Pass them as `-P` flags to `./gradlew`; `nitro-ui android`
-  does not forward `-P`, so put them in `~/.gradle/gradle.properties` for it. The Kotlin `namespace`
-  stays `com.t3tools.nitrotrial`: provider authorities follow the application id, and components
-  keep their classes in the namespace. Leave out `app/google-services.json` unless it has a client
-  for the fork's id, since a mismatched file fails the build (without it, push stays off). The
-  `app.t3.codes` link filter will not verify for a fork's signing key, so those links open in the
-  browser.
+  On Android, the Gradle properties `t3nitro.applicationId` and `t3nitro.appName` default to
+  `tech.ronsoni.r3code.nitro` and "R3 Nitro". To override them, pass `-P` flags to `./gradlew`;
+  `nitro-ui android` does not forward `-P`, so put them in `~/.gradle/gradle.properties` for it.
+  The Kotlin `namespace` stays `com.t3tools.nitrotrial`: provider authorities follow the
+  application id, and components keep their classes in the namespace. Leave out
+  `app/google-services.json` unless it has a client for the application id, since a mismatched file
+  fails the build (without it, push stays off). The `app.t3.codes` link filter will not verify for
+  this app's signing key, so those links open in the browser.
