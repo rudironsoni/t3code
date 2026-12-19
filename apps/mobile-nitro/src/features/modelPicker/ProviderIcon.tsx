@@ -103,8 +103,8 @@ export const ProviderIcon = memo(function ProviderIcon(props: {
 /**
  * apps/mobile's ProviderInstanceIcon: the provider's mark, with the instance's initials in its
  * accent color when several instances of a driver could be confused. The renderer scales the
- * initials with the text, so a badged icon scales whole to keep them in their tab; `scale` scales
- * one without a badge.
+ * initials with the text, so a badged icon scales whole to keep them in their tab. `scale` sets the
+ * scale instead, for a slot that does not grow with the text, and scales one without a badge.
  */
 export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   readonly driver: string;
@@ -133,6 +133,9 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
       />
     );
   }
+  const scale = props.scale ?? textScale;
+  // The renderer multiplies the initials by the text scale; this leaves them at `scale`.
+  const initialsScale = scale / textScale;
   const accentColor = normalizeProviderAccentColor(props.accentColor);
   const tagColors = accentColor
     ? providerAccentTagColors(accentColor, theme.appearance)
@@ -148,29 +151,29 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
         size={props.size}
         iconUrl={props.iconUrl}
         opacity={props.opacity}
-        scale={textScale}
+        scale={scale}
       />
       <View
         layout={{
-          height: (tab.height + tab.ring * 2) * textScale,
-          paddingLeft: tab.paddingHorizontal * textScale,
-          paddingRight: tab.paddingHorizontal * textScale,
-          borderWidth: tab.ring * textScale,
-          marginLeft: -tab.overlap * textScale,
-          marginBottom: -tab.drop * textScale,
+          height: (tab.height + tab.ring * 2) * scale,
+          paddingLeft: tab.paddingHorizontal * scale,
+          paddingRight: tab.paddingHorizontal * scale,
+          borderWidth: tab.ring * scale,
+          marginLeft: -tab.overlap * scale,
+          marginBottom: -tab.drop * scale,
           alignItems: "center",
           justifyContent: "center",
         }}
         style={{
           background: tagColors.fill,
           borderColor: props.surfaceColor ?? theme.screen,
-          cornerRadius: (tab.borderRadius + tab.ring) * textScale,
+          cornerRadius: (tab.borderRadius + tab.ring) * scale,
           ...(badgeDim ? { opacity: props.opacity } : {}),
         }}
       >
         <Text
-          fontSize={tab.fontSize}
-          lineHeight={tab.height}
+          fontSize={tab.fontSize * initialsScale}
+          lineHeight={tab.height * initialsScale}
           fontWeight="bold"
           color={tagColors.letters}
           numberOfLines={1}

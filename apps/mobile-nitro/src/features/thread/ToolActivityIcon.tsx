@@ -14,7 +14,6 @@ import { iconImageLoaderFor } from "../../ui/RemoteImage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 
 const SIZE = 16;
-const IMAGE_LAYOUT = { width: SIZE, height: SIZE, overflow: "hidden" } as const;
 const IMAGE_STYLE = { cornerRadius: 3 } as const;
 // apps/mobile dims a tool image in dark mode so it sits with the muted glyphs around it.
 const IMAGE_STYLE_DARK = { cornerRadius: 3, opacity: 0.7 } as const;
@@ -70,6 +69,7 @@ function ToolActivityImage(props: {
   readonly url: string | null;
   readonly fallback: string;
   readonly color: string;
+  readonly scale: number;
 }) {
   const theme = useTheme();
   const { url } = props;
@@ -94,11 +94,11 @@ function ToolActivityImage(props: {
     <Image
       image={image}
       resizeMode="contain"
-      layout={IMAGE_LAYOUT}
+      layout={{ width: SIZE * props.scale, height: SIZE * props.scale, overflow: "hidden" }}
       style={theme.appearance === "dark" ? IMAGE_STYLE_DARK : IMAGE_STYLE}
     />
   ) : (
-    <Icon name={props.fallback} size={14} color={props.color} />
+    <Icon name={props.fallback} size={14 * props.scale} color={props.color} />
   );
 }
 
@@ -107,20 +107,29 @@ function NativeAppToolActivityIcon(props: {
   readonly app: Extract<ToolActivityIcon, { readonly _tag: "native-app" }>["app"];
   readonly fallback: string;
   readonly color: string;
+  readonly scale: number;
 }) {
   const url = useAssetUrl(props.environmentId, { _tag: "native-app-icon", app: props.app });
-  return <ToolActivityImage url={url} fallback={props.fallback} color={props.color} />;
+  return (
+    <ToolActivityImage
+      url={url}
+      fallback={props.fallback}
+      color={props.color}
+      scale={props.scale}
+    />
+  );
 }
 
 /**
  * apps/mobile's ToolActivityIconView: the image a tool call names (a site's favicon, an app's
- * icon, an MCP server's logo), with the row's glyph until it has loaded.
+ * icon, an MCP server's logo), with the row's glyph until it has loaded. `scale` draws both larger.
  */
 export function ToolActivityIconView(props: {
   readonly environmentId: EnvironmentId;
   readonly icon: ToolActivityIcon;
   readonly fallback: string;
   readonly color: string;
+  readonly scale: number;
 }) {
   const theme = useTheme();
   const { icon } = props;
@@ -131,6 +140,7 @@ export function ToolActivityIconView(props: {
         app={icon.app}
         fallback={props.fallback}
         color={props.color}
+        scale={props.scale}
       />
     );
   }
@@ -140,5 +150,12 @@ export function ToolActivityIconView(props: {
       : theme.appearance === "dark"
         ? (icon.logoUrlDark ?? icon.logoUrl)
         : icon.logoUrl;
-  return <ToolActivityImage url={url} fallback={props.fallback} color={props.color} />;
+  return (
+    <ToolActivityImage
+      url={url}
+      fallback={props.fallback}
+      color={props.color}
+      scale={props.scale}
+    />
+  );
 }

@@ -23,7 +23,7 @@ import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { ProjectFavicon, type ProjectFaviconSource } from "../../ui/ProjectFavicon.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
-import { useTextScale } from "../../ui/typography.ts";
+import { STACKED_TEXT_SCALE, useTextScale } from "../../ui/typography.ts";
 import { ProviderIcon, ProviderInstanceIcon } from "../modelPicker/ProviderIcon.tsx";
 
 const TITLE_LINE_HEIGHT = 23;
@@ -230,6 +230,16 @@ function isTextItem(token: SidebarRowToken): boolean {
   );
 }
 
+const worktreeLayoutsBySize = new Map<number, ReturnType<typeof makeWorktreeLayouts>>();
+
+function makeWorktreeLayouts(size: number) {
+  const offset = -Math.round(size / 6);
+  return {
+    box: { width: size, height: size },
+    badge: { position: "absolute" as const, right: offset, bottom: offset },
+  };
+}
+
 /** apps/mobile's ThreadWorktreeSymbol: a folder with a branch badge, for a thread in a worktree. */
 function WorktreeIcon(props: {
   readonly size: number;
@@ -237,11 +247,15 @@ function WorktreeIcon(props: {
   readonly opacity: number;
 }) {
   const badgeSize = Math.max(7, Math.round((9 * props.size) / 16));
-  const offset = -Math.round(props.size / 6);
+  let layouts = worktreeLayoutsBySize.get(props.size);
+  if (layouts === undefined) {
+    layouts = makeWorktreeLayouts(props.size);
+    worktreeLayoutsBySize.set(props.size, layouts);
+  }
   return (
-    <View layout={{ width: props.size, height: props.size }}>
+    <View layout={layouts.box}>
       <Icon name="folder" size={props.size} color={props.color} opacity={props.opacity} />
-      <View layout={{ position: "absolute", right: offset, bottom: offset }}>
+      <View layout={layouts.badge}>
         <Icon
           name="arrow.triangle.branch"
           size={badgeSize}
@@ -330,11 +344,11 @@ export function renderThreadRowToken(
         ? MACHINE_SYMBOLS[content.environmentMachine]
         : "desktopcomputer";
       if (token.form === "compact") {
-        return <Icon name={iconName} size={13} color={tertiary} opacity={opacity} />;
+        return <Icon name={iconName} size={13 * textScale} color={tertiary} opacity={opacity} />;
       }
       return (
         <View layout={INLINE_ROW_LAYOUT}>
-          <Icon name={iconName} size={13} color={tertiary} opacity={opacity} />
+          <Icon name={iconName} size={13 * textScale} color={tertiary} opacity={opacity} />
           <Text
             fontSize={13}
             lineHeight={METADATA_LINE_HEIGHT}
@@ -354,9 +368,14 @@ export function renderThreadRowToken(
       const branchLabel = content.branch || (content.isWorktree ? m(msg("Detached HEAD")) : null);
       if (!branchLabel) return null;
       const branchIcon = content.isWorktree ? (
-        <WorktreeIcon size={13} color={tertiary} opacity={opacity} />
+        <WorktreeIcon size={13 * textScale} color={tertiary} opacity={opacity} />
       ) : (
-        <Icon name="arrow.triangle.branch" size={13} color={tertiary} opacity={opacity} />
+        <Icon
+          name="arrow.triangle.branch"
+          size={13 * textScale}
+          color={tertiary}
+          opacity={opacity}
+        />
       );
       if (token.form === "compact") return branchIcon;
       return (
@@ -382,7 +401,7 @@ export function renderThreadRowToken(
       const pr = content.pr;
       const badge = (
         <View layout={INLINE_ROW_LAYOUT}>
-          <Icon name={pr.icon} size={12} color={pr.color} opacity={opacity} />
+          <Icon name={pr.icon} size={12 * textScale} color={pr.color} opacity={opacity} />
           <Text fontSize={13} lineHeight={METADATA_LINE_HEIGHT} color={pr.color} style={dimStyle}>
             {pr.label}
           </Text>
@@ -396,7 +415,7 @@ export function renderThreadRowToken(
       if (!issues || !first) return null;
       const badge = (
         <View layout={INLINE_ROW_LAYOUT}>
-          <Icon name="git.issue" size={12} color={tertiary} opacity={opacity} />
+          <Icon name="git.issue" size={12 * textScale} color={tertiary} opacity={opacity} />
           <Text
             fontSize={13}
             lineHeight={METADATA_LINE_HEIGHT}
@@ -459,7 +478,7 @@ export function renderThreadRowToken(
       if (content.subagents <= 0) return null;
       return (
         <View layout={INLINE_ROW_LAYOUT}>
-          <Icon name="robot" size={12} color={tertiary} opacity={opacity} />
+          <Icon name="robot" size={12 * textScale} color={tertiary} opacity={opacity} />
           <Text fontSize={13} lineHeight={METADATA_LINE_HEIGHT} color={tertiary} style={dimStyle}>
             {String(content.subagents)}
           </Text>
@@ -500,6 +519,7 @@ export function ThreadRowLines(props: {
   const m = useMessages();
   const textScale = useTextScale();
   const scaled = scaledLayouts(textScale);
+  const stacked = textScale >= STACKED_TEXT_SCALE;
   const { content, layout } = props;
   const status = props.status ?? null;
   const titleLine =
@@ -590,6 +610,20 @@ export function ThreadRowLines(props: {
         const isTitleLine = line === titleLine;
         const shown =
           line === "top" && slotTime ? tokens.filter((token) => token !== slotTime) : tokens;
+        const showsTrailing = line === "top" && showsTopTrailing;
+        // At large text the items after the title take a line of their own under it.
+        const titleAt =
+          stacked && isTitleLine ? shown.findIndex((token) => token.id === "title") : -1;
+        const head = titleAt === -1 ? shown : shown.slice(0, titleAt + 1);
+        const tail = titleAt === -1 ? [] : shown.slice(titleAt + 1);
+        const trailingNode = showsTrailing ? (
+          <View
+            layout={isTitleLine && titleAt === -1 ? scaled.titleTrailing : scaled.metadataTrailing}
+          >
+            {props.topTrailing}
+            {trailing}
+          </View>
+        ) : null;
         return (
           <View key={line}>
             <View
@@ -619,15 +653,21 @@ export function ThreadRowLines(props: {
                   )}
                 </>
               ) : (
-                renderItems(shown, isTitleLine)
+                renderItems(head, isTitleLine)
               )}
-              {line === "top" && showsTopTrailing ? (
-                <View layout={isTitleLine ? scaled.titleTrailing : scaled.metadataTrailing}>
-                  {props.topTrailing}
-                  {trailing}
-                </View>
-              ) : null}
+              {titleAt === -1 ? trailingNode : null}
             </View>
+            {titleAt === -1 ||
+            (!showsTrailing &&
+              !tail.some((token) => token.id !== "spacer" && itemNode(token) !== null)) ? null : (
+              <View layout={lineLayout(false, false, hasLeadingProjectIcon, textScale)}>
+                {renderItems(tail, false)}
+                {showsTrailing && !tail.some((token) => token.id === "spacer") ? (
+                  <View layout={FLEX_GROW_LAYOUT} />
+                ) : null}
+                {trailingNode}
+              </View>
+            )}
             {isTitleLine && props.belowTitle ? (
               <View layout={hasLeadingProjectIcon ? scaled.belowTitleInset : undefined}>
                 {props.belowTitle}
