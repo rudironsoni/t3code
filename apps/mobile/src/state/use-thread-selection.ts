@@ -125,7 +125,7 @@ function threadDetailToShell(
   });
 }
 
-function useResolvedThreadSelection(params: ThreadSelectionRouteParams | undefined) {
+export function useResolvedThreadSelection(params: ThreadSelectionRouteParams | undefined) {
   const resolve = useMessages();
   const routeParams = params ?? {};
   const routeEnvironmentId = firstRouteParam(routeParams.environmentId);

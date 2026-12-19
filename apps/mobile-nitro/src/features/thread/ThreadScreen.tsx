@@ -66,7 +66,16 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import { msg, part, plural } from "gt-i18n";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  Activity,
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Platform } from "nitro-ui-core";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
 import {
@@ -80,6 +89,7 @@ import {
 
 import { type MessageResolver, m as mNow, useLocale, useMessages } from "../../i18n/messages.ts";
 import {
+  InspectorPaneContext,
   SplitInspector,
   type SplitInspectorConfig,
   useCanUseInspectorSheet,
@@ -126,6 +136,7 @@ import { useIOSChromePosture } from "../../ui/chromePosture.ts";
 import { appearanceTypographyAtom } from "../../ui/fonts.ts";
 import { KeyboardInset } from "../../ui/KeyboardInset.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
+import { FloatingBarInsetContext } from "../../ui/floatingBarInset.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { type Theme, useTheme } from "../../ui/theme.ts";
 import {
@@ -175,7 +186,8 @@ import {
   ThreadInspectorPreviewContext,
   type ThreadInspectorPreviewTarget,
 } from "./threadInspectorContext.ts";
-import { BackgroundWorkLines } from "./ThreadBackgroundWorkScreen.tsx";
+import { BackgroundWorkLines, ThreadBackgroundWorkScreen } from "./ThreadBackgroundWorkScreen.tsx";
+import { ThreadSideChatsPane } from "./ThreadSideChatsPane.tsx";
 import { ThreadGuestShareBar, useThreadGuestShare } from "./ThreadGuestShareBar.tsx";
 import { useCanShareWithGuest } from "./ThreadGuestShareScreen.tsx";
 import { ThreadHandoffCard } from "./ThreadHandoffCard.tsx";
@@ -215,6 +227,14 @@ import {
   worktreeSetupHandedOff,
 } from "./WorktreeSetupCard.tsx";
 import { resolveWorktreeSetupAnchorIndex } from "./worktreeSetupState.ts";
+import {
+  THREAD_SURFACE_DOCK_SPACE,
+  threadSurfaceDockBottom,
+  ThreadSurfaceDock,
+  type ThreadSurfaceDockEntries,
+  type ThreadSurfaceId,
+} from "./ThreadSurfaceDock.tsx";
+import { ThreadPullRequestsScreen } from "./ThreadPullRequestsScreen.tsx";
 
 // UIKit reuses a cell only for items of its type. One type per entry kind hands a scrolled-in
 // message a cell that already holds a message tree, so React updates it instead of rebuilding
@@ -449,6 +469,33 @@ function useSyncingMessages(threadRef: ScopedThreadRef, hasDetail: boolean) {
   return checkingIn && shown;
 }
 
+// iOS scrolls these lists under the floating dock, like the home tabs. The others stop above it.
+const DOCK_SCROLL_TABS: ReadonlySet<ThreadSurfaceId> = new Set([
+  "agents",
+  "side-chats",
+  "background",
+  "links",
+  "diffs",
+  "files",
+]);
+
+// Phones reach these as dock tabs instead.
+const DOCK_TAB_MENU_IDS: ReadonlySet<string> = new Set([
+  "thread-agents",
+  "thread-side-chats",
+  "thread-background-work",
+]);
+
+/** The inspector pane each in-place tab shows. */
+const DOCK_TAB_PANES: Partial<Record<ThreadSurfaceId, string>> = {
+  agents: "agents",
+  diffs: "git",
+  files: "files",
+  browser: "browser",
+  devices: "device",
+  terminal: "terminal",
+};
+
 export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspectorPreviewProps }) {
   const theme = useTheme();
   const insets = useSafeArea("bottom");
@@ -462,6 +509,21 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const canUseInspectorColumn = useCanUseSplitInspector() && inspectorPreview === undefined;
   const canUseInspector = useCanUseInspectorSheet() && inspectorPreview === undefined;
   const split = useOptionalSplitView();
+  const [findOpen, setFindOpen] = useState(false);
+  const [dockTab, setDockTab] = useState<ThreadSurfaceId>("chat");
+  const [openedDockTabs, setOpenedDockTabs] = useState<ReadonlySet<ThreadSurfaceId>>(
+    () => new Set(),
+  );
+  const selectDockTab = useCallback((tab: ThreadSurfaceId) => {
+    setDockTab(tab);
+    if (tab === "chat") return;
+    setFindOpen(false);
+    setOpenedDockTabs((opened) => (opened.has(tab) ? opened : new Set([...opened, tab])));
+  }, []);
+  const hideInspectorSurface = () => {
+    if (usesDockTabs) selectDockTab("chat");
+    else split?.hideInspector();
+  };
   const [chosenInspectorMode, setChosenInspectorMode] = useState<ThreadInspectorMode | null>(null);
   const [inspectorTerminalId, setInspectorTerminalId] = useState<string | undefined>(undefined);
   const [previewTarget, setPreviewTarget] = useState<ThreadInspectorPreviewTarget | null>(null);
@@ -519,7 +581,6 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       serverEnvironment.configValueAtom(environmentId),
       (config) => config?.threadFind === true,
     ) && inspectorPreview === undefined;
-  const [findOpen, setFindOpen] = useState(false);
   const findVisible = canFindInThread && findOpen;
   const find = useThreadFind(findVisible ? threadRef : null);
   const findBarHeight = useThreadFindBarHeight();
@@ -567,6 +628,13 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const promptSuggestion = usePromptSuggestion(environmentId, shell, projection?.runs ?? []);
   const isProviderSubagent = shell !== null && isProviderNativeSubagentThread(shell.source);
   const handoffClosesComposer = shell !== null && threadHandoffClosesComposer(shell.handoff);
+  // Phones show the inspector's panes as the thread's tabs, in place over the conversation. The
+  // dock rides the composer, so threads without one (provider subagents, closing handoffs) don't.
+  const usesDockTabs =
+    !canUseInspectorColumn &&
+    inspectorPreview === undefined &&
+    !isProviderSubagent &&
+    !handoffClosesComposer;
   const canMoveThreads = useCanMoveThreads(environmentId);
   const canMoveWorkspace =
     useCanMoveThreadWorkspace(environmentId) &&
@@ -681,8 +749,16 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const hasSubagents = useThreadHasSubagents(threadRef);
   const openAgents = useCallback(() => {
     if (canUseInspectorColumn) toggleInspectorMode("agents");
+    else if (usesDockTabs) selectDockTab("agents");
     else navigation.push("ThreadAgents", threadRef);
-  }, [canUseInspectorColumn, navigation, threadRef, toggleInspectorMode]);
+  }, [
+    canUseInspectorColumn,
+    navigation,
+    selectDockTab,
+    threadRef,
+    toggleInspectorMode,
+    usesDockTabs,
+  ]);
   const m = useMessages();
   const hasDevin = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
@@ -886,228 +962,292 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const shouldMountInspector =
     canUseInspector &&
     (canUseInspectorColumn || chosenInspectorMode !== null || split?.isInspectorVisible === true);
+  const inspectorPanes: SplitInspectorConfig["panes"] = [
+    ...(cwd === null
+      ? []
+      : [
+          {
+            key: "files",
+            title: m(msg({ context: "screen title, workspace files" })`Files`),
+            render: () => (
+              <ThreadFilesInspectorPane
+                environmentId={environmentId}
+                threadId={threadId}
+                onSelectFile={(path) =>
+                  navigation.push("ThreadFile", { environmentId, threadId, path })
+                }
+              />
+            ),
+          },
+        ]),
+    {
+      key: "git",
+      title: m(msg({ context: "screen title" })`Git`),
+      render: () => (
+        <GitOverviewScreen
+          inspector={{
+            environmentId,
+            threadId,
+            onReviewChanges: () => {
+              if (canUseInspectorColumn) {
+                openInspectorMode("review");
+              } else {
+                navigation.push("ThreadReview", { environmentId, threadId });
+              }
+            },
+          }}
+        />
+      ),
+    },
+    {
+      key: "review",
+      title: m(msg({ context: "screen title, thread code review" })`Review`),
+      render: () => (
+        <ThreadReviewScreen
+          inspector={{
+            environmentId,
+            threadId,
+            onMaximize: () => {
+              navigation.push("ThreadReview", { environmentId, threadId });
+            },
+          }}
+        />
+      ),
+    },
+    {
+      key: "terminal",
+      title: m(msg({ context: "screen title" })`Terminal`),
+      render: () => (
+        <ThreadTerminalScreen
+          inspector={{
+            environmentId,
+            threadId,
+            terminalId: inspectorTerminalId,
+            onSelectTerminalId: setInspectorTerminalId,
+            onMaximize: (activeTerminalId) => {
+              navigation.push("ThreadTerminal", {
+                environmentId,
+                threadId,
+                terminalId: activeTerminalId,
+              });
+            },
+            onClose: hideInspectorSurface,
+          }}
+        />
+      ),
+    },
+    {
+      key: "agents",
+      title: m(msg("Agents")),
+      render: () => (
+        <ThreadInspectorPreviewContext.Provider
+          value={canUseInspectorColumn ? openInspectorPreview : null}
+        >
+          <ThreadAgentsScreen
+            key={`${environmentId}:${threadId}`}
+            inspector={{ environmentId, threadId }}
+          />
+        </ThreadInspectorPreviewContext.Provider>
+      ),
+    },
+    {
+      key: "browser",
+      title: m(msg({ context: "screen title" })`Browser`),
+      headerShown: false,
+      render: () => (
+        <BrowserPreviewScreen
+          inspector={{
+            environmentId,
+            threadId,
+            onClose: hideInspectorSurface,
+            onMaximize: (tabId) => {
+              navigation.push("ThreadBrowserPreview", {
+                environmentId,
+                threadId,
+                ...(tabId === null ? {} : { tabId }),
+              });
+            },
+          }}
+        />
+      ),
+    },
+    {
+      key: "device",
+      title: m(msg({ context: "screen title" })`Devices`),
+      headerShown: false,
+      render: () => (
+        <DevicePreviewScreen
+          inspector={{
+            environmentId,
+            threadId,
+            onClose: hideInspectorSurface,
+            onMaximize: (deviceKey) => {
+              navigation.push("ThreadDevicePreview", {
+                environmentId,
+                threadId,
+                ...(deviceKey === null ? {} : { deviceKey }),
+              });
+            },
+          }}
+        />
+      ),
+    },
+    ...(previewTarget === null
+      ? []
+      : [
+          {
+            key: "preview",
+            title:
+              previewTarget.type === "localPreview"
+                ? m(msg({ context: "screen title" })`Browser`)
+                : (previewTarget.title ?? m(msg("Thread"))),
+            headerShown: previewTarget.type !== "localPreview",
+            render: () => {
+              if (previewTarget.type === "localPreview") {
+                return (
+                  <LocalPreviewScreen
+                    key={`${previewTarget.environmentId}:${previewTarget.url}`}
+                    inspector={{
+                      environmentId: previewTarget.environmentId,
+                      url: previewTarget.url,
+                      onClose: () => split?.hideInspector(),
+                      onMaximize: (url) => {
+                        navigation.push("ThreadLocalPreview", {
+                          environmentId: previewTarget.environmentId,
+                          url,
+                        });
+                      },
+                    }}
+                  />
+                );
+              }
+              if (previewTarget.type === "linkedThread") {
+                return (
+                  <LinkedThreadScreen
+                    key={`${previewTarget.viaEnvironmentId}:${previewTarget.environmentId}:${previewTarget.threadId}`}
+                    inspector={{
+                      viaEnvironmentId: previewTarget.viaEnvironmentId,
+                      environmentId: previewTarget.environmentId,
+                      threadId: previewTarget.threadId,
+                      label: previewTarget.label,
+                      ...(previewTarget.title === undefined ? {} : { title: previewTarget.title }),
+                      ...(previewTarget.fromAgents
+                        ? { onBackToAgents: () => openInspectorMode("agents") }
+                        : {}),
+                      onMaximize: () => {
+                        navigation.push("LinkedThread", {
+                          viaEnvironmentId: previewTarget.viaEnvironmentId,
+                          environmentId: previewTarget.environmentId,
+                          threadId: previewTarget.threadId,
+                          label: previewTarget.label,
+                          ...(previewTarget.title === undefined
+                            ? {}
+                            : { title: previewTarget.title }),
+                        });
+                      },
+                    }}
+                  />
+                );
+              }
+              return (
+                <ThreadScreen
+                  key={`${previewTarget.environmentId}:${previewTarget.threadId}`}
+                  inspectorPreview={{
+                    environmentId: previewTarget.environmentId,
+                    threadId: previewTarget.threadId,
+                    title: previewTarget.title,
+                    subtitle: "",
+                    ...(previewTarget.fromAgents
+                      ? { onBackToAgents: () => openInspectorMode("agents") }
+                      : {}),
+                    onMaximize: () => {
+                      navigation.push("Thread", {
+                        environmentId: previewTarget.environmentId,
+                        threadId: previewTarget.threadId,
+                        title: previewTarget.title,
+                        subtitle: "",
+                      });
+                    },
+                  }}
+                />
+              );
+            },
+          },
+        ]),
+  ];
   const inspectorConfig: SplitInspectorConfig | null = !shouldMountInspector
     ? null
     : {
         active: activeInspectorMode,
         revision: `${cwd ?? ""}|${inspectorTerminalId ?? ""}|${previewRevision}`,
-        panes: [
-          ...(cwd === null
-            ? []
-            : [
-                {
-                  key: "files",
-                  title: m(msg({ context: "screen title, workspace files" })`Files`),
-                  render: () => (
-                    <ThreadFilesInspectorPane
-                      environmentId={environmentId}
-                      threadId={threadId}
-                      onSelectFile={(path) =>
-                        navigation.push("ThreadFile", { environmentId, threadId, path })
-                      }
-                    />
-                  ),
-                },
-              ]),
-          {
-            key: "git",
-            title: m(msg({ context: "screen title" })`Git`),
-            render: () => (
-              <GitOverviewScreen
-                inspector={{
-                  environmentId,
-                  threadId,
-                  onReviewChanges: () => {
-                    if (canUseInspectorColumn) {
-                      openInspectorMode("review");
-                    } else {
-                      navigation.push("ThreadReview", { environmentId, threadId });
-                    }
-                  },
-                }}
-              />
-            ),
-          },
-          {
-            key: "review",
-            title: m(msg({ context: "screen title, thread code review" })`Review`),
-            render: () => (
-              <ThreadReviewScreen
-                inspector={{
-                  environmentId,
-                  threadId,
-                  onMaximize: () => {
-                    navigation.push("ThreadReview", { environmentId, threadId });
-                  },
-                }}
-              />
-            ),
-          },
-          {
-            key: "terminal",
-            title: m(msg({ context: "screen title" })`Terminal`),
-            render: () => (
-              <ThreadTerminalScreen
-                inspector={{
-                  environmentId,
-                  threadId,
-                  terminalId: inspectorTerminalId,
-                  onSelectTerminalId: setInspectorTerminalId,
-                  onMaximize: (activeTerminalId) => {
-                    navigation.push("ThreadTerminal", {
-                      environmentId,
-                      threadId,
-                      terminalId: activeTerminalId,
-                    });
-                  },
-                  onClose: () => split?.hideInspector(),
-                }}
-              />
-            ),
-          },
-          {
-            key: "agents",
-            title: m(msg("Agents")),
-            render: () => (
-              <ThreadInspectorPreviewContext.Provider
-                value={canUseInspectorColumn ? openInspectorPreview : null}
-              >
-                <ThreadAgentsScreen
-                  key={`${environmentId}:${threadId}`}
-                  inspector={{ environmentId, threadId }}
-                />
-              </ThreadInspectorPreviewContext.Provider>
-            ),
-          },
-          {
-            key: "browser",
-            title: m(msg({ context: "screen title" })`Browser`),
-            headerShown: false,
-            render: () => (
-              <BrowserPreviewScreen
-                inspector={{
-                  environmentId,
-                  threadId,
-                  onClose: () => split?.hideInspector(),
-                  onMaximize: (tabId) => {
-                    navigation.push("ThreadBrowserPreview", {
-                      environmentId,
-                      threadId,
-                      ...(tabId === null ? {} : { tabId }),
-                    });
-                  },
-                }}
-              />
-            ),
-          },
-          {
-            key: "device",
-            title: m(msg({ context: "screen title" })`Devices`),
-            headerShown: false,
-            render: () => (
-              <DevicePreviewScreen
-                inspector={{
-                  environmentId,
-                  threadId,
-                  onClose: () => split?.hideInspector(),
-                  onMaximize: (deviceKey) => {
-                    navigation.push("ThreadDevicePreview", {
-                      environmentId,
-                      threadId,
-                      ...(deviceKey === null ? {} : { deviceKey }),
-                    });
-                  },
-                }}
-              />
-            ),
-          },
-          ...(previewTarget === null
-            ? []
-            : [
-                {
-                  key: "preview",
-                  title:
-                    previewTarget.type === "localPreview"
-                      ? m(msg({ context: "screen title" })`Browser`)
-                      : (previewTarget.title ?? m(msg("Thread"))),
-                  headerShown: previewTarget.type !== "localPreview",
-                  render: () => {
-                    if (previewTarget.type === "localPreview") {
-                      return (
-                        <LocalPreviewScreen
-                          key={`${previewTarget.environmentId}:${previewTarget.url}`}
-                          inspector={{
-                            environmentId: previewTarget.environmentId,
-                            url: previewTarget.url,
-                            onClose: () => split?.hideInspector(),
-                            onMaximize: (url) => {
-                              navigation.push("ThreadLocalPreview", {
-                                environmentId: previewTarget.environmentId,
-                                url,
-                              });
-                            },
-                          }}
-                        />
-                      );
-                    }
-                    if (previewTarget.type === "linkedThread") {
-                      return (
-                        <LinkedThreadScreen
-                          key={`${previewTarget.viaEnvironmentId}:${previewTarget.environmentId}:${previewTarget.threadId}`}
-                          inspector={{
-                            viaEnvironmentId: previewTarget.viaEnvironmentId,
-                            environmentId: previewTarget.environmentId,
-                            threadId: previewTarget.threadId,
-                            label: previewTarget.label,
-                            ...(previewTarget.title === undefined
-                              ? {}
-                              : { title: previewTarget.title }),
-                            ...(previewTarget.fromAgents
-                              ? { onBackToAgents: () => openInspectorMode("agents") }
-                              : {}),
-                            onMaximize: () => {
-                              navigation.push("LinkedThread", {
-                                viaEnvironmentId: previewTarget.viaEnvironmentId,
-                                environmentId: previewTarget.environmentId,
-                                threadId: previewTarget.threadId,
-                                label: previewTarget.label,
-                                ...(previewTarget.title === undefined
-                                  ? {}
-                                  : { title: previewTarget.title }),
-                              });
-                            },
-                          }}
-                        />
-                      );
-                    }
-                    return (
-                      <ThreadScreen
-                        key={`${previewTarget.environmentId}:${previewTarget.threadId}`}
-                        inspectorPreview={{
-                          environmentId: previewTarget.environmentId,
-                          threadId: previewTarget.threadId,
-                          title: previewTarget.title,
-                          subtitle: "",
-                          ...(previewTarget.fromAgents
-                            ? { onBackToAgents: () => openInspectorMode("agents") }
-                            : {}),
-                          onMaximize: () => {
-                            navigation.push("Thread", {
-                              environmentId: previewTarget.environmentId,
-                              threadId: previewTarget.threadId,
-                              title: previewTarget.title,
-                              subtitle: "",
-                            });
-                          },
-                        }}
-                      />
-                    );
-                  },
-                },
-              ]),
-        ],
+        panes: inspectorPanes,
       };
 
+  // Phones get apps/mobile's surface dock as tabs; wider layouts keep the header and column.
+  const surfaceDock: ThreadSurfaceDockEntries | null =
+    !usesDockTabs || shell === null
+      ? null
+      : (() => {
+          const linkCount = (shell.pullRequests?.length ?? 0) + (shell.issues?.length ?? 0);
+          return {
+            chat: { onPress: () => selectDockTab("chat") },
+            agents: { onPress: () => selectDockTab("agents") },
+            ...(sideChats.length > 0
+              ? {
+                  "side-chats": {
+                    badge: pendingSideChats.length,
+                    onPress: () => selectDockTab("side-chats"),
+                  },
+                }
+              : {}),
+            ...(backgroundTasks.length > 0
+              ? {
+                  background: {
+                    badge: backgroundTasks.length,
+                    onPress: () => selectDockTab("background"),
+                  },
+                }
+              : {}),
+            ...(linkCount > 0
+              ? {
+                  links: { badge: linkCount, onPress: () => selectDockTab("links") },
+                }
+              : {}),
+            ...(cwd === null
+              ? {}
+              : {
+                  diffs: {
+                    badge: gitMenu.changedFileCount,
+                    onPress: () => selectDockTab("diffs"),
+                  },
+                  files: { onPress: () => selectDockTab("files") },
+                }),
+            // The browser closes itself with no tabs, so the dock offers it only once one is open.
+            ...(serverBrowserEnabled && browserTabCount > 0
+              ? { browser: { badge: browserTabCount, onPress: () => selectDockTab("browser") } }
+              : {}),
+            ...(deviceSupportEnabled
+              ? {
+                  devices: { badge: devicePreviewCount, onPress: () => selectDockTab("devices") },
+                }
+              : {}),
+            ...(terminalMenuItems.length > 0
+              ? {
+                  terminal: { onPress: () => selectDockTab("terminal") },
+                }
+              : {}),
+          };
+        })();
+  // A tab whose surface went away (its last side chat or task ended), or whose dock did (a widened
+  // window), returns to the chat.
+  if (
+    dockTab !== "chat" &&
+    (!usesDockTabs || (surfaceDock !== null && surfaceDock[dockTab] === undefined))
+  ) {
+    setDockTab("chat");
+  }
+  const dockedActionIds: ReadonlySet<string> =
+    surfaceDock === null ? new Set() : new Set(["devices", "browser", "files", "git", "terminal"]);
   // apps/mobile shows these beside its floating working control; here they are header buttons.
   const headerActions = [
     ...(inspectorPreview?.onBackToAgents === undefined
@@ -1184,7 +1324,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     ...(canUseInspectorColumn && cwd === null
       ? [{ id: "inspector", title: m(msg("Toggle inspector")), systemImage: "sidebar.right" }]
       : []),
-  ];
+  ].filter((action) => !dockedActionIds.has(action.id));
 
   const { latestRun, runlessWorkStartedAt, activeWorkStartedAt, providerSubagentStatus } =
     useMemo(() => {
@@ -1229,13 +1369,24 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       : environmentLabel !== undefined
         ? `${projectTitle} · ${environmentLabel}`
         : projectTitle);
+  // Merge back lives only in the Git menu, so it stays in the header when the dock replaces that menu.
+  const dockMenuItems = [
+    ...threadMenuItems.filter((item) => !DOCK_TAB_MENU_IDS.has(item.id)),
+    ...gitMenu.items.filter((item) => item.id === "git-merge-back"),
+  ];
+  const headerMenuCount =
+    inspectorPreview !== undefined
+      ? 1
+      : surfaceDock !== null
+        ? Number(dockMenuItems.length > 0)
+        : 1 + Number(terminalMenuItems.length > 0);
   const header =
     titleMenu && Platform.OS === "ios" && !posture.startsWith("duo")
       ? iosThreadMenuTitle(
           title,
           subtitle,
           contentSides.contentWidth,
-          headerActions.length + 1 + Number(terminalMenuItems.length > 0),
+          headerActions.length + headerMenuCount,
         )
       : { title, subtitle };
 
@@ -1255,8 +1406,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   useLayoutEffect(() => {
     runHandlersRef.current = { stop, resume };
   });
-  const stableStop = useCallback(() => runHandlersRef.current.stop(), []);
-  const stableResume = useCallback(() => runHandlersRef.current.resume(), []);
+  const stableStop = useCallback(() => runHandlersRef.current.stop(), [runHandlersRef]);
+  const stableResume = useCallback(() => runHandlersRef.current.resume(), [runHandlersRef]);
   const composerApprovals =
     userInput === null ? (requests?.approvals ?? NO_APPROVALS) : NO_APPROVALS;
   const composerRun = useMemo(
@@ -1348,6 +1499,16 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     ],
   );
 
+  const dockReserve = threadSurfaceDockBottom(insets.bottom) + THREAD_SURFACE_DOCK_SPACE;
+  // Browser and Devices panes hide their header, so the thread's bar stays for them.
+  const dockPaneDrawsBar =
+    usesDockTabs &&
+    dockTab !== "chat" &&
+    (dockTab === "links" ||
+      dockTab === "side-chats" ||
+      dockTab === "background" ||
+      inspectorPanes.find((pane) => pane.key === DOCK_TAB_PANES[dockTab])?.headerShown !== false);
+
   return (
     <ThreadInspectorPreviewContext.Provider
       value={canUseInspectorColumn ? openInspectorPreview : null}
@@ -1355,69 +1516,77 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       {shouldMountInspector ? <SplitInspector config={inspectorConfig} /> : null}
       {/* Native keyboard avoidance: the composer (last child) rides the keyboard, the list gains inset. */}
       <KeyboardInset anchorsToEnd layout={{ flex: 1 }} style={{ background: theme.screen }}>
-        <NavigationBar
-          minimization="automatic"
-          title={{
-            text: header.title,
-            subtitle: header.subtitle,
-            ...(titleMenu ? { menu: titleMenu } : {}),
-          }}
-          {...(inspectorPreview !== undefined
-            ? { menu: { title: m(msg("More actions")), items: activityMenuItems } }
-            : {
-                menus: [
-                  {
-                    id: "git",
-                    title: gitMenu.title,
-                    icon: "point.topleft.down.curvedto.point.bottomright.up",
-                    items: [...gitMenu.items, ...threadMenuItems],
+        {/* A tab's pane draws the bar while it is on screen; two bars would both claim it. */}
+        {dockPaneDrawsBar ? null : (
+          <NavigationBar
+            minimization="automatic"
+            title={{
+              text: header.title,
+              subtitle: header.subtitle,
+              ...(titleMenu ? { menu: titleMenu } : {}),
+            }}
+            {...(inspectorPreview !== undefined
+              ? { menu: { title: m(msg("More actions")), items: activityMenuItems } }
+              : surfaceDock !== null
+                ? dockMenuItems.length === 0
+                  ? {}
+                  : { menu: { title: m(msg("More actions")), items: dockMenuItems } }
+                : {
+                    menus: [
+                      {
+                        id: "git",
+                        title: gitMenu.title,
+                        icon: "point.topleft.down.curvedto.point.bottomright.up",
+                        items: [...gitMenu.items, ...threadMenuItems],
+                      },
+                      ...(terminalMenuItems.length === 0
+                        ? []
+                        : [
+                            {
+                              id: "terminal",
+                              title: m(msg("Terminal")),
+                              icon: "terminal",
+                              items: terminalMenuItems,
+                            },
+                          ]),
+                    ],
+                  })}
+            {...(headerActions.length === 0
+              ? {}
+              : {
+                  actions: {
+                    items: headerActions,
+                    onSelect: (id) => {
+                      if (id === "back-to-agents") {
+                        inspectorPreview?.onBackToAgents?.();
+                      } else if (id === "maximize") {
+                        inspectorPreview?.onMaximize();
+                      } else if (id === "host-pressure" && hostPressure !== null) {
+                        showThreadHostPressureNote(hostPressure);
+                      } else if (id === "devices") {
+                        openDevicePreview();
+                      } else if (id === "browser") {
+                        openBrowserPreview();
+                      } else if (id === "find") {
+                        if (usesDockTabs) selectDockTab("chat");
+                        setFindOpen(true);
+                      } else if (id === "git") {
+                        if (canUseInspector) toggleInspectorMode("git");
+                        else navigation.push("GitOverview", { environmentId, threadId });
+                      } else if (id === "terminal") {
+                        if (canUseInspectorColumn) toggleInspectorMode("terminal");
+                        else navigation.push("ThreadTerminal", { environmentId, threadId });
+                      } else if (id === "inspector") {
+                        toggleInspectorMode(activeInspectorMode);
+                      } else if (id === "files") {
+                        if (canUseInspector) toggleInspectorMode("files");
+                        else navigation.push("ThreadFiles", { environmentId, threadId });
+                      }
+                    },
                   },
-                  ...(terminalMenuItems.length === 0
-                    ? []
-                    : [
-                        {
-                          id: "terminal",
-                          title: m(msg("Terminal")),
-                          icon: "terminal",
-                          items: terminalMenuItems,
-                        },
-                      ]),
-                ],
-              })}
-          {...(headerActions.length === 0
-            ? {}
-            : {
-                actions: {
-                  items: headerActions,
-                  onSelect: (id) => {
-                    if (id === "back-to-agents") {
-                      inspectorPreview?.onBackToAgents?.();
-                    } else if (id === "maximize") {
-                      inspectorPreview?.onMaximize();
-                    } else if (id === "host-pressure" && hostPressure !== null) {
-                      showThreadHostPressureNote(hostPressure);
-                    } else if (id === "devices") {
-                      openDevicePreview();
-                    } else if (id === "browser") {
-                      openBrowserPreview();
-                    } else if (id === "find") {
-                      setFindOpen(true);
-                    } else if (id === "git") {
-                      if (canUseInspector) toggleInspectorMode("git");
-                      else navigation.push("GitOverview", { environmentId, threadId });
-                    } else if (id === "terminal") {
-                      if (canUseInspectorColumn) toggleInspectorMode("terminal");
-                      else navigation.push("ThreadTerminal", { environmentId, threadId });
-                    } else if (id === "inspector") {
-                      toggleInspectorMode(activeInspectorMode);
-                    } else if (id === "files") {
-                      if (canUseInspector) toggleInspectorMode("files");
-                      else navigation.push("ThreadFiles", { environmentId, threadId });
-                    }
-                  },
-                },
-              })}
-        />
+                })}
+          />
+        )}
         <ThreadTimelinePane
           threadRef={threadRef}
           projection={projection}
@@ -1445,6 +1614,61 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             enabled={serverBrowserEnabled}
             onOpen={openBrowserPreview}
           />
+        ) : null}
+        {surfaceDock !== null && openedDockTabs.size > 0 ? (
+          <Activity mode={dockTab === "chat" ? "hidden" : "visible"}>
+            <View
+              layout={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: Platform.OS === "ios" ? 0 : dockReserve,
+              }}
+              style={{ background: theme.screen }}
+            >
+              {[...openedDockTabs].map((tab) => {
+                const pane =
+                  tab === "links"
+                    ? { render: () => <ThreadPullRequestsScreen inspector={threadRef} /> }
+                    : tab === "side-chats"
+                      ? { render: () => <ThreadSideChatsPane sideChats={sideChats} /> }
+                      : tab === "background"
+                        ? { render: () => <ThreadBackgroundWorkScreen inspector={threadRef} /> }
+                        : inspectorPanes.find((candidate) => candidate.key === DOCK_TAB_PANES[tab]);
+                if (pane === undefined) return null;
+                const active = tab === dockTab;
+                return (
+                  <Activity key={tab} mode={active ? "visible" : "hidden"}>
+                    <InspectorPaneContext.Provider
+                      value={{
+                        active,
+                        presentedInSheet: false,
+                        overBottomBar: true,
+                        close: hideInspectorSurface,
+                        closeAndRun: (then) => {
+                          selectDockTab("chat");
+                          then();
+                        },
+                      }}
+                    >
+                      {Platform.OS !== "ios" ? (
+                        <View layout={{ flex: 1 }}>{pane.render()}</View>
+                      ) : DOCK_SCROLL_TABS.has(tab) ? (
+                        <FloatingBarInsetContext.Provider value={dockReserve - insets.bottom}>
+                          <View layout={{ flex: 1 }}>{pane.render()}</View>
+                        </FloatingBarInsetContext.Provider>
+                      ) : (
+                        <View layout={{ flex: 1, paddingBottom: dockReserve }}>
+                          {pane.render()}
+                        </View>
+                      )}
+                    </InspectorPaneContext.Provider>
+                  </Activity>
+                );
+              })}
+            </View>
+          </Activity>
         ) : null}
         {/* After the other overlays, so they never take the bar's taps. */}
         {findVisible ? (
@@ -1516,14 +1740,36 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             <ThreadHandoffCard thread={shell} />
           </View>
         ) : (
-          <Composer
-            threadRef={threadRef}
-            bottomInset={insets.bottom}
-            workspaceMissing={missingWorkspace !== null}
-            rewinding={rewinding}
-            run={composerRun}
-            accessory={composerAccessory}
-          />
+          <>
+            <Activity mode={dockTab === "chat" ? "visible" : "hidden"}>
+              <Composer
+                threadRef={threadRef}
+                bottomInset={insets.bottom}
+                footerBottom={threadSurfaceDockBottom(insets.bottom)}
+                workspaceMissing={missingWorkspace !== null}
+                rewinding={rewinding}
+                run={composerRun}
+                accessory={composerAccessory}
+                footer={
+                  surfaceDock === null || findVisible ? undefined : (
+                    <ThreadSurfaceDock active="chat" entries={surfaceDock} />
+                  )
+                }
+              />
+            </Activity>
+            {surfaceDock !== null && dockTab !== "chat" ? (
+              <View
+                layout={{
+                  position: "absolute",
+                  left: 0,
+                  right: 0,
+                  bottom: threadSurfaceDockBottom(insets.bottom),
+                }}
+              >
+                <ThreadSurfaceDock active={dockTab} entries={surfaceDock} />
+              </View>
+            ) : null}
+          </>
         )}
       </KeyboardInset>
     </ThreadInspectorPreviewContext.Provider>

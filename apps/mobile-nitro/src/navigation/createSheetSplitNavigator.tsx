@@ -747,7 +747,7 @@ function SheetSplitNavigator({
             <PresentedGroup
               key={`inspector-sheet:${focusedDescriptor.route.key}`}
               presentation="inspectorSheet"
-              detents={Platform.OS === "ios" ? [0.6, 1] : [0.6, 0.95]}
+              detents={Platform.OS === "ios" ? [1] : [0.95]}
               onDismiss={hideInspector}
             >
               <InspectorSheetStack
