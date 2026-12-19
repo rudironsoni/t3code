@@ -626,34 +626,19 @@ export function buildThreadListRowItems(input: {
   const section = (start: number, end: number, sections: ReadonlyArray<ThreadListSection>) =>
     withThreadGroupHeadings(threadItems, start, end, headings, sections, toGroupItem);
   const folders = input.projectFolders;
-  const byFolder = new Map<string, ThreadListGroupHeadingPlacement[]>();
-  for (const placement of headings) {
-    const key = placement.heading.folderKey;
-    if (key === undefined) continue;
-    const entries = byFolder.get(key) ?? [];
-    entries.push(placement);
-    byFolder.set(key, entries);
-  }
   const pinnedEnd = folders?.[0]?.startIndex ?? activeEnd;
   const result: ThreadListRowItem[] = [
     ...pendingItems,
     ...(folders != null
       ? [
           ...section(0, pinnedEnd, ["pinned"]),
-          ...spliceProjectFolderListItems<ThreadListRowItem>(
+          ...spliceProjectFolderListItems(
             threadItems,
             activeEnd,
             folders,
             shelfDisabled,
-            (folder) =>
-              withThreadGroupHeadings(
-                threadItems,
-                folder.startIndex,
-                folder.startIndex + folder.rowCount,
-                byFolder.get(folder.key) ?? [],
-                ["active"],
-                toGroupItem,
-              ),
+            headings,
+            toGroupItem,
           ).slice(pinnedEnd),
         ]
       : section(0, activeEnd, ["pinned", "active"])),
