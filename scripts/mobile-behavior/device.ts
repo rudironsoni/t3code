@@ -30,7 +30,7 @@ export class DeviceError extends Schema.TaggedError<DeviceError>()("DeviceError"
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
-export const APP_ID = "com.rudironsoni.r3code.dev";
+export const APP_ID = "tech.ronsoni.r3code.dev";
 export const SCHEME = "r3code-dev";
 
 export interface ProbeState {
