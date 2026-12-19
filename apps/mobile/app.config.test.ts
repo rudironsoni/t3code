@@ -19,6 +19,22 @@ async function loadConfig(variant: string | undefined) {
   return (await import("./app.config.ts")).default;
 }
 
+it.each(["development", "preview", "production"])(
+  "selects the Android launcher artwork for %s",
+  async (variant) => {
+    const config = await loadConfig(variant);
+    const production = variant === "production";
+    expect(config.android?.adaptiveIcon).toMatchObject({
+      foregroundImage: production
+        ? "./assets/android-icon-production.png"
+        : "./assets/android-icon-foreground.png",
+      monochromeImage: production
+        ? "./assets/android-icon-production.png"
+        : "./assets/android-icon-mark.png",
+    });
+  },
+);
+
 it.each(["prod"])("rejects APP_VARIANT=%j before selecting production IDs", async (value) => {
   await expect(loadConfig(value)).rejects.toThrow(
     "APP_VARIANT must be development, preview, or production.",
