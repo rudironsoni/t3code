@@ -1,8 +1,10 @@
 package com.margelo.nitro.app.t3uikit
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -23,8 +25,11 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewTreeObserver
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.webkit.MimeTypeMap
 import android.widget.EditText
@@ -185,6 +190,7 @@ private constructor(
   private var onPasteText: Callback<(text: String, state: ComposerEditorState) -> Unit>? = null
   private var onChipPress: Callback<(source: String, start: Double, end: Double) -> Unit>? = null
   private var onContentSizeChange: Callback<(width: Double, height: Double, viewWidth: Double) -> Unit>? = null
+  private var restoresFocusAfterRecreate = false
   private var lastHeight = -1.0
   private var lastLineWidth = -1.0
   private var lastViewWidth = -1.0
@@ -206,6 +212,11 @@ private constructor(
       onPasteImages?.callAndForget(urls.toTypedArray(), false, providerFailed)
     }
     editor.setOnFocusChangeListener { _, focused ->
+      // A rotation recreates the Activity, which detaches the retained views and so clears focus.
+      if (!focused && editor.context.hostActivity()?.isChangingConfigurations == true) {
+        restoresFocusAfterRecreate = true
+        return@setOnFocusChangeListener
+      }
       onFocusChange?.callAndForget(focused)
       if (focused) {
         editor.post {
@@ -222,6 +233,21 @@ private constructor(
         input?.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
       }
     }
+    editor.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+      override fun onViewAttachedToWindow(view: View) {
+        if (!restoresFocusAfterRecreate) return
+        restoresFocusAfterRecreate = false
+        if (!editable) {
+          onFocusChange?.callAndForget(false)
+          return
+        }
+        // Taking view focus now lets another recreation before the window focuses arm the restore again.
+        editor.requestFocus()
+        showKeyboardWhenWindowFocused()
+      }
+
+      override fun onViewDetachedFromWindow(view: View) {}
+    })
     editor.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> reportContentSize() }
     editor.setOnKeyListener { _, keyCode, event ->
       if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ENTER) {
@@ -319,7 +345,22 @@ private constructor(
     input?.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
   }
 
+  // The new Activity's window takes focus after the views attach, and the IME ignores requests before that.
+  private fun showKeyboardWhenWindowFocused() {
+    if (editor.hasWindowFocus()) return focusEditor()
+    val observer = editor.viewTreeObserver
+    observer.addOnWindowFocusChangeListener(object : ViewTreeObserver.OnWindowFocusChangeListener {
+      override fun onWindowFocusChanged(hasFocus: Boolean) {
+        if (!hasFocus) return
+        if (observer.isAlive) observer.removeOnWindowFocusChangeListener(this)
+        // A blur while waiting for window focus cancels the keyboard.
+        if (editor.isFocused) focusEditor()
+      }
+    })
+  }
+
   override fun blurEditor() {
+    restoresFocusAfterRecreate = false
     editor.clearFocus()
     val input = editor.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
     input?.hideSoftInputFromWindow(editor.windowToken, 0)
@@ -388,6 +429,9 @@ private constructor(
       }
   }
 }
+
+private fun Context.hostActivity(): Activity? =
+  generateSequence(this) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()
 
 internal class ComposerChipSpan(
   val chip: ComposerChip,
@@ -625,6 +669,13 @@ class ComposerEditText(context: Context) : EditText(context) {
       }
     }
     onSelection?.invoke()
+  }
+
+  override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
+    val connection = super.onCreateInputConnection(outAttrs) ?: return null
+    // NO_EXTRACT_UI alone still lets a landscape IME take the whole screen over the composer.
+    outAttrs.imeOptions = outAttrs.imeOptions or EditorInfo.IME_FLAG_NO_FULLSCREEN
+    return connection
   }
 
   override fun onTouchEvent(event: MotionEvent): Boolean {
