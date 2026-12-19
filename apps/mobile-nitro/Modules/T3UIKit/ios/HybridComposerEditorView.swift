@@ -67,6 +67,7 @@ final class HybridComposerEditorView: HybridComposerEditorViewSpec {
   }
 
   func blurEditor() throws {
+    view.restoresFocusAfterRotation = false
     view.textView.resignFirstResponder()
   }
 
@@ -658,6 +659,7 @@ final class ComposerEditorHostView: UIView, UITextViewDelegate, UITextDropDelega
   private var needsSelectionReveal = false
   /// Chips that arrived during an IME composition; applied once it commits.
   private var deferredChips: (text: String, chips: [ComposerChip])?
+  var restoresFocusAfterRotation = false
 
   var onChange: (any Callback<(ComposerEditorState), Void>)?
   var onSelectionChange: (any Callback<(ComposerEditorState), Void>)?
@@ -716,6 +718,24 @@ final class ComposerEditorHostView: UIView, UITextViewDelegate, UITextDropDelega
 
   required init?(coder: NSCoder) {
     fatalError("init(coder:) has not been implemented")
+  }
+
+  override func willMove(toWindow newWindow: UIWindow?) {
+    super.willMove(toWindow: newWindow)
+    let rotation = window?.rootViewController?.transitionCoordinator
+    // UIKit resigns an editor that leaves its window; a split column re-host mid-rotation is not a dismissal.
+    guard newWindow == nil, textView.isFirstResponder, let rotation,
+      !rotation.targetTransform.isIdentity
+    else { return }
+    restoresFocusAfterRotation = true
+    rotation.animate(alongsideTransition: nil) { [weak self] _ in
+      guard let self, self.restoresFocusAfterRotation else { return }
+      self.restoresFocusAfterRotation = false
+      guard let window = self.window, window.rootViewController?.presentedViewController == nil,
+        self.textView.isEditable
+      else { return }
+      self.textView.becomeFirstResponder()
+    }
   }
 
   // MARK: Props
@@ -1075,6 +1095,7 @@ final class ComposerEditorHostView: UIView, UITextViewDelegate, UITextDropDelega
   }
 
   func textViewDidBeginEditing(_ textView: UITextView) {
+    restoresFocusAfterRotation = false
     revealSelectionAfterLayout()
     onFocusChange?.callAndForget(true)
   }
