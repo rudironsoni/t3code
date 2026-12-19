@@ -529,15 +529,17 @@ function QuoteAssistantMessageContent(props: {
 }) {
   const theme = useTheme();
   const m = useMessages();
-  const normalized = props.markdown.replace(/\r\n/g, "\n");
-  const passages = extractQuotablePassages(normalized);
+  const { prose, passages } = useMemo(
+    () => extractQuotablePassages(props.markdown),
+    [props.markdown],
+  );
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [comment, setComment] = useState("");
   const chosen = passages[selectedIndex] ?? passages[0] ?? null;
 
   const confirmQuote = () => {
     if (chosen === null) return;
-    const base = passageCitation(props, normalized, chosen);
+    const base = passageCitation(props, prose, chosen);
     if (!base) return;
     const trimmedComment = comment.trim();
     props.onCite(trimmedComment ? withAssistantCitationComment(base, trimmedComment) : base);
