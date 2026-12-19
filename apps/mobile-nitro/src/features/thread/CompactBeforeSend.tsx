@@ -91,6 +91,7 @@ export function CompactBeforeSendControl(props: {
   readonly tokens: number;
   readonly keepFullHistory: boolean;
   readonly enabled: boolean;
+  readonly glyphScale: number;
 }) {
   const theme = useTheme();
   const label = formatTokens(props.tokens);
@@ -114,7 +115,7 @@ export function CompactBeforeSendControl(props: {
     >
       <Icon
         name="arrow.down.right.and.arrow.up.left"
-        size={14}
+        size={14 * props.glyphScale}
         color={compacts ? theme.foreground : theme.iconSubtle}
       />
       <Text fontSize={13} fontWeight="medium" color={color} numberOfLines={1} iosRenderer="label">
