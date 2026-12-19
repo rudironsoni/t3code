@@ -147,6 +147,21 @@ function sortKeys(
     : new Map(rows.map((row) => [row, storedKey(row, section)]));
 }
 
+function groupStep(rows: readonly OrderRow[], groupId: string, direction: ThreadMoveDestination) {
+  if (typeof direction !== "string") return null;
+  const members = rows.filter((row) => row.group?.id === groupId);
+  if (!members.length) return null;
+  const rest = rows.filter((row) => row.group?.id !== groupId);
+  let index = rows.indexOf(members[0]!);
+  const neighbor = rest[direction === "up" ? index - 1 : index];
+  if (!neighbor) return null;
+  const other = neighbor.group?.id;
+  const width = other ? rest.filter((row) => row.group?.id === other).length : 1;
+  index += direction === "up" ? -width : width;
+  rest.splice(index, 0, ...members);
+  return { orderedIds: rest.map(rowId), members: members.map(rowId), index };
+}
+
 export function createThreadMovePlanner(input: {
   readonly ordered: readonly OrderRow[];
   readonly allThreads?: readonly OrderRow[];
@@ -168,7 +183,37 @@ export function createThreadMovePlanner(input: {
       .filter((row) => input.reorderableEnvironmentIds.has(row.environmentId))
       .map(rowId),
   );
-  return (movedId: string, direction: ThreadMoveDestination) => {
+  return (movedId: string, direction: ThreadMoveDestination, groupId?: string) => {
+    if (groupId !== undefined) {
+      const move = groupStep(input.ordered, groupId, direction);
+      if (
+        !move ||
+        !move.members.includes(movedId) ||
+        move.members.some((id) => !writableIds.has(id))
+      )
+        return null;
+      const { index, members, orderedIds: next } = move;
+      const before = next[index - 1];
+      const after = next[index + members.length];
+      let lower = before ? (keysById.get(before) ?? null) : null;
+      const upper = after ? (keysById.get(after) ?? null) : null;
+      const reserved = new Set(keysById.values());
+      const assignments = [];
+      for (const id of members) {
+        let key = pinOrderKeyBetween(lower, upper);
+        while (key !== null && reserved.has(key)) key = pinOrderKeyBetween(key, upper);
+        if (!key || (before && !lower) || (after && !upper)) {
+          if (next.some((key) => !writableIds.has(key))) return null;
+          const keys = generateSpreadPinOrderKeys(next.length + reserved.size).filter(
+            (key) => !reserved.has(key),
+          );
+          return next.map((id, i) => ({ id, orderKey: keys[i]! }));
+        }
+        assignments.push({ id, orderKey: key });
+        lower = key;
+      }
+      return assignments;
+    }
     if (!writableIds.has(movedId)) return null;
     const step = resolveStep(input.ordered, movedId, direction);
     if (step === null) return null;
@@ -314,11 +359,14 @@ export function createPendingThreadOrder(input: {
   readonly ordered: readonly OrderRow[];
   readonly movedId: string;
   readonly direction: ThreadMoveDestination;
+  readonly groupId?: string | undefined;
   readonly assignments: readonly { readonly id: string; readonly orderKey: string }[];
 }): PendingThreadOrder {
   const step = resolveStep(input.ordered, input.movedId, input.direction);
   const orderedIds =
-    step && threadOrderAfterMove(input.ordered.map(rowId), step.movedId, step.destination);
+    input.groupId !== undefined
+      ? groupStep(input.ordered, input.groupId, input.direction)?.orderedIds
+      : step && threadOrderAfterMove(input.ordered.map(rowId), step.movedId, step.destination);
   if (!orderedIds) throw new Error("Cannot begin an invalid thread move");
   return {
     section: input.section,

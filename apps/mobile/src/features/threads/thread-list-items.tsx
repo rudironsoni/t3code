@@ -752,6 +752,20 @@ const GROUP_MENU_ACTION_IDS = { edit: "group:edit", ungroup: "group:ungroup" } a
 /** A thread group's heading: toggles its rows, and long press or ⋯ renames or ungroups it. */
 export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: {
   readonly heading: ThreadListGroupHeading;
+  readonly workingShelfEnabled: boolean;
+  readonly now: string;
+  readonly presets: ReadonlyArray<SnoozePresetSetting> | undefined;
+  readonly onSettleThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
+  readonly onUnsettleThread: (thread: EnvironmentThreadShell) => void;
+  readonly onSnoozeThread: (thread: EnvironmentThreadShell, until: string) => Promise<boolean>;
+  readonly onUnsnoozeThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
+  readonly onPinThreads: (threads: ReadonlyArray<EnvironmentThreadShell>) => Promise<number>;
+  readonly onUnpinThreads: (threads: ReadonlyArray<EnvironmentThreadShell>) => Promise<number>;
+  readonly onMoveThread: (
+    thread: EnvironmentThreadShell,
+    direction: "up" | "down",
+    options: { readonly groupId: string },
+  ) => Promise<boolean>;
   readonly sharedWakeLabelText: string | undefined;
   /** Every machine under the heading lets this connection change its threads. */
   readonly canEdit: boolean;
@@ -776,7 +790,71 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   );
   const countLabel = `${heading.count}${heading.partial ? "+" : ""}`;
   const pullRequestLabel = `${heading.pullRequestCount}${heading.partial ? "+" : ""}`;
+  const [custom, setCustom] = useState<string | null>(null);
+  const { members, section } = heading;
+  const snoozable =
+    section !== "snoozed" && members.every((thread) => canSnooze(thread, { now: props.now }));
+  const presets = resolveThreadListSnoozePresets(
+    {
+      secondary: snoozable ? "snooze" : null,
+      now: props.now,
+      presets: props.presets,
+    },
+    m,
+  );
+  const snooze = (until: string) => {
+    for (const thread of members) void props.onSnoozeThread(thread, until);
+  };
+  const movable =
+    section === "pinned" ||
+    (section === "active" && !props.workingShelfEnabled && heading.folderKey === undefined);
   const menuActions: MenuAction[] = [
+    ...(movable
+      ? [
+          {
+            id: "up",
+            title: gt`Move up`,
+            image: "arrow.up",
+            attributes: { disabled: !props.canEdit || !heading.canMoveUp },
+          },
+          {
+            id: "down",
+            title: gt`Move down`,
+            image: "arrow.down",
+            attributes: { disabled: !props.canEdit || !heading.canMoveDown },
+          },
+        ]
+      : []),
+    ...(section === "settled" || section === "snoozed"
+      ? []
+      : [
+          {
+            id: "pin",
+            title: section === "pinned" ? gt`Unpin group` : gt`Pin group`,
+            image: section === "pinned" ? "pin.slash" : "pin",
+            attributes: { disabled: !props.canEdit },
+          },
+        ]),
+    {
+      id: "settle",
+      title: section === "settled" ? gt`Reopen group` : gt`Settle group`,
+      attributes: { disabled: !props.canEdit },
+    },
+    section === "snoozed"
+      ? { id: "wake", title: gt`Wake group`, attributes: { disabled: !props.canEdit } }
+      : {
+          id: "snooze",
+          title: gt`Snooze group`,
+          attributes: { disabled: !props.canEdit || !snoozable },
+          subactions: [
+            ...presets.map((preset) => ({
+              id: `snooze:${preset.id}`,
+              title: preset.label,
+              subtitle: preset.whenLabel,
+            })),
+            { id: "snooze:custom", title: gt({ context: "custom snooze time" })`Custom…` },
+          ],
+        },
     {
       id: GROUP_MENU_ACTION_IDS.edit,
       title: gt`Edit group`,
@@ -791,8 +869,40 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
     },
   ];
   const onMenuAction = ({ nativeEvent }: { readonly nativeEvent: { readonly event: string } }) => {
-    if (nativeEvent.event === GROUP_MENU_ACTION_IDS.edit)
-      navigation.navigate("ThreadGroupEdit", heading.group);
+    if (!props.canEdit) return;
+    const { event } = nativeEvent;
+    if (event === GROUP_MENU_ACTION_IDS.edit) navigation.navigate("ThreadGroupEdit", heading.group);
+    if (event === "up" || event === "down")
+      void props.onMoveThread(members[0]!, event, { groupId: heading.group.id });
+    if (event === "pin") {
+      if (section === "pinned") void props.onUnpinThreads(members);
+      else void props.onPinThreads(members);
+    }
+    if (event === "settle") {
+      for (const thread of members) {
+        if (section === "settled") props.onUnsettleThread(thread);
+        else void props.onSettleThread(thread);
+      }
+    }
+    if (event === "wake") for (const thread of members) void props.onUnsnoozeThread(thread);
+    if (event === "snooze:custom") setCustom(heading.key);
+    else if (event.startsWith("snooze:")) {
+      const choice = resolveThreadListSnoozeMenuSelection(
+        {
+          event,
+          displayedPresets: presets,
+          now: new Date(),
+          presets: props.presets,
+        },
+        m,
+      );
+      if (choice._tag === "selected") snooze(choice.preset.snoozedUntil);
+      else if (choice._tag === "expired")
+        Dialog.alert(
+          gt`Could not snooze thread`,
+          gt`That snooze time has passed. Choose another time.`,
+        );
+    }
     if (nativeEvent.event === GROUP_MENU_ACTION_IDS.ungroup) ungroupThreadGroup(heading.group, m);
   };
   const accessibilityLabel = [
@@ -825,6 +935,9 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
           end={heading.collapsed && !heading.active}
         />
       ) : null}
+      {custom === heading.key && (
+        <CustomSnoozeSheet onClose={() => setCustom(null)} onSnooze={snooze} />
+      )}
       <Menu
         accessibilityLabel={accessibilityLabel}
         actions={menuActions}
@@ -2518,6 +2631,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         {...rowPress(close)}
         style={slimStyle}
       >
+        {grouped ? (
+          <ThreadGroupRail
+            end={props.groupEnd === true}
+            active={props.groupActive === true}
+            sidebarPane={sidebarPane}
+          />
+        ) : null}
         <View
           style={syncDimmed ? SYNC_DIMMED_STYLE : undefined}
           className={cn(

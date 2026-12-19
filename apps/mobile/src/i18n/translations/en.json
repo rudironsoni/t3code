@@ -14449,5 +14449,11 @@
   "eda253da04e29074": "Could not add reply",
   "2e140f753ada3de8": "Remove a context item from the draft and try again.",
   "6e597eeb80483dda": "Edit from here",
-  "11fc20f20336b19a": "Reply to this response"
+  "11fc20f20336b19a": "Reply to this response",
+  "11808094777900f8": "Reopen group",
+  "6e8a03b314b28718": "Settle group",
+  "dabce79473702a2b": "Wake group",
+  "7a5fe3b80532692e": "Snooze group",
+  "41a56c46e2dd681d": "Unpin group",
+  "4da8560a17b4d404": "Pin group"
 }

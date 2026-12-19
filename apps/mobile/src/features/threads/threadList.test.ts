@@ -885,6 +885,40 @@ describe("pending mobile thread moves", () => {
     expect(layout(settled, pending)).toEqual(layout(settled, null));
   });
 
+  it("moves a whole pinned group past another group in pending and saved order", () => {
+    const rows = ["a", "b", "c", "d"].map((id, index) =>
+      makeThread({
+        modelSelection: makeRawThreadShell({}).modelSelection,
+        id: ThreadId.make(id),
+        title: id,
+        pinnedAt: NOW,
+        pinOrderKey: id,
+        group: index < 2 ? { id: "one", name: "One" } : { id: "two", name: "Two" },
+      }),
+    );
+    const movedId = `${environmentId}:a`;
+    const assignments = createThreadMovePlanner({
+      ordered: rows,
+      section: "pinned",
+      reorderableEnvironmentIds: new Set([environmentId]),
+    })(movedId, "down", "one")!;
+    const pending = createPendingThreadOrder({
+      ordered: rows,
+      section: "pinned",
+      direction: "down",
+      movedId,
+      groupId: "one",
+      assignments,
+    });
+    const saved = rows.map((row) => ({
+      ...row,
+      pinOrderKey:
+        assignments.find((a) => a.id === `${environmentId}:${row.id}`)?.orderKey ?? row.pinOrderKey,
+    }));
+    expect(layout(rows, pending)).toEqual(["c", "d", "a", "b"]);
+    expect(layout(saved, null)).toEqual(["c", "d", "a", "b"]);
+  });
+
   it("moves a pinned group member up past the visible row above it", () => {
     const group = { id: "g", name: "Group" };
     const modelSelection = makeRawThreadShell({}).modelSelection;
@@ -1589,5 +1623,48 @@ describe("thread multi-select state and bulk action planning", () => {
       "queued",
       "legacy",
     ]);
+  });
+});
+
+describe("thread groups in project folders", () => {
+  it("keeps collapsed headings in their folders and shows the selected member", () => {
+    const threads = ["a", "b"].map((id) =>
+      makeThread({
+        modelSelection: makeRawThreadShell({}).modelSelection,
+        id: ThreadId.make(id),
+        title: id,
+        projectId: ProjectId.make(id),
+        group: { id: "shared", name: "Shared" },
+      }),
+    );
+    const layout = buildThreadListItems({
+      threads,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      toggledGroupKeys: new Set(["shared"]),
+      selectedThreadKey: `${environmentId}:b`,
+      projectFolders: {
+        groups: threads.map(({ projectId }) => ({
+          key: projectId,
+          memberProjectRefs: [{ environmentId, projectId }],
+        })),
+        collapsedKeys: new Set(),
+        showAllKeys: new Set(),
+      },
+    });
+    const items = buildThreadListRowItems({
+      ...layout,
+      pendingTasks: [],
+    });
+    expect(items.map((item) => item.type)).toEqual([
+      "list-project-folder",
+      "list-group",
+      "list-project-folder",
+      "list-group",
+      "list-thread",
+    ]);
+    expect(new Set(items.map((item) => item.key)).size).toBe(items.length);
+    expect(layout.items.map((item) => item.thread.id)).toEqual(["b"]);
   });
 });

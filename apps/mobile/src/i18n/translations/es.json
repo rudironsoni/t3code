@@ -14682,5 +14682,11 @@
   "eda253da04e29074": "No se pudo añadir la respuesta",
   "2e140f753ada3de8": "Elimina un elemento de contexto del borrador y vuelve a intentarlo.",
   "6e597eeb80483dda": "Editar desde aquí",
-  "11fc20f20336b19a": "Responder a esta respuesta"
+  "11fc20f20336b19a": "Responder a esta respuesta",
+  "11808094777900f8": "Reabrir grupo",
+  "6e8a03b314b28718": "Finalizar grupo",
+  "dabce79473702a2b": "Reactivar grupo",
+  "7a5fe3b80532692e": "Posponer grupo",
+  "41a56c46e2dd681d": "Desfijar grupo",
+  "4da8560a17b4d404": "Fijar grupo"
 }

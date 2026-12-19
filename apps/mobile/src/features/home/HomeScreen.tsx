@@ -186,6 +186,7 @@ interface HomeScreenProps {
   readonly onMoveThread: (
     thread: EnvironmentThreadShell,
     direction: ThreadMoveDestination,
+    options?: { readonly groupId: string },
   ) => Promise<boolean>;
   readonly onRenameThread: (thread: EnvironmentThreadShell) => void;
   readonly onRegenerateThreadTitle: (thread: EnvironmentThreadShell) => Promise<boolean>;
@@ -713,6 +714,16 @@ export function HomeScreen(props: HomeScreenProps) {
     if (item.type === "list-group") {
       return (
         <ThreadListGroupHeader
+          now={now}
+          presets={snoozePresetsByEnvironmentId.get(item.heading.members[0]!.environmentId)}
+          onSettleThread={handleSettleThread}
+          onUnsettleThread={handleUnsettleThread}
+          onSnoozeThread={handleSnoozeThread}
+          onUnsnoozeThread={handleUnsnoozeThread}
+          onPinThreads={props.bulkActions.pinThreads}
+          onUnpinThreads={props.bulkActions.unpinThreads}
+          onMoveThread={handleMoveThread}
+          workingShelfEnabled={workingShelfEnabled}
           heading={item.heading}
           sharedWakeLabelText={item.sharedWakeLabelText}
           canEdit={item.heading.environmentIds.every(
