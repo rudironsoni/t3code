@@ -1143,6 +1143,8 @@ function ThreadDetailBody(
   // The match, not its result: a reconnect refetches the result and must not scroll back to it.
   const [landedFindMatch, setLandedFindMatch] = useState<typeof foundMatch>(null);
   const [findBarHeight, setFindBarHeight] = useState(0);
+  const [findFocused, setFindFocused] = useState(false);
+  if (!props.findOpen && findFocused) setFindFocused(false);
   if (find.result === null && landedFindMatch !== null) setLandedFindMatch(null);
   const findMatch = foundMatch !== landedFindMatch ? foundMatch : null;
   const jumpEntryId = jumpMessageId ?? findMatch?.entryId ?? null;
@@ -1266,6 +1268,9 @@ function ThreadDetailBody(
   } | null>(null);
   const activeUserInputRequestId = props.activePendingUserInput?.requestId ?? null;
   const questionInFlow = Platform.OS === "android" && activeUserInputRequestId !== null;
+  // While find has the keyboard, the floating composer and its scroll-to-latest control step aside
+  // so the match keeps the space between the find bar and the keyboard.
+  const composerStepsAside = findFocused && !questionInFlow;
   const composerSlotHidden =
     activeUserInputRequestId !== null ||
     props.creationState?.kind === "failed" ||
@@ -1984,7 +1989,9 @@ function ThreadDetailBody(
       {showContent ? (
         <KeyboardStickyView
           enabled={keyboardStickyEnabled}
-          pointerEvents="box-none"
+          pointerEvents={composerStepsAside ? "none" : "box-none"}
+          accessibilityElementsHidden={composerStepsAside}
+          importantForAccessibility={composerStepsAside ? "no-hide-descendants" : "auto"}
           style={
             questionInFlow
               ? {
@@ -1992,7 +1999,14 @@ function ThreadDetailBody(
                   marginRight: controlInsets.right,
                   marginBottom: controlInsets.bottom,
                 }
-              : { position: "absolute", bottom: 0, left: 0, right: 0, top: 0 }
+              : {
+                  position: "absolute",
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  opacity: composerStepsAside ? 0 : 1,
+                }
           }
           offset={{ closed: 0, opened: composerKeyboardOffset }}
         >
@@ -2440,6 +2454,7 @@ function ThreadDetailBody(
         >
           <ThreadFindBar
             find={find}
+            onFocusChange={setFindFocused}
             onClose={() => {
               Keyboard.dismiss();
               props.onCloseFind?.();
