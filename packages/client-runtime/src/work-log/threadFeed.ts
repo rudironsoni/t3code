@@ -1470,7 +1470,9 @@ export function threadFeedEntryMatchesSource(
   if (entry.type !== "activity-group") return false;
   return (
     entry.activities?.some(
-      ({ projectedItem: { item } }) => item.type === "proposed_plan" && item.id === sourceId,
+      ({ projectedItem: { item } }) =>
+        (item.type === "proposed_plan" || item.type === "user_input_request") &&
+        item.id === sourceId,
     ) ?? false
   );
 }
