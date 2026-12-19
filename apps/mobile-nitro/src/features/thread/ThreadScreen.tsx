@@ -1352,8 +1352,14 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       value={canUseInspectorColumn ? openInspectorPreview : null}
     >
       {shouldMountInspector ? <SplitInspector config={inspectorConfig} /> : null}
-      {/* Native keyboard avoidance: the composer (last child) rides the keyboard, the list gains inset. */}
-      <KeyboardInset anchorsToEnd layout={{ flex: 1 }} style={{ background: theme.screen }}>
+      {/* Native keyboard avoidance: the composer (last child) rides the keyboard, the list gains inset.
+          While find has the keyboard, the composer and scroll-to-latest step aside for the match. */}
+      <KeyboardInset
+        anchorsToEnd
+        yieldsTo={findField ?? undefined}
+        layout={{ flex: 1 }}
+        style={{ background: theme.screen }}
+      >
         <NavigationBar
           minimization="automatic"
           title={{
