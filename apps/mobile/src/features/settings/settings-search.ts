@@ -308,6 +308,8 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`beta`,
     msg({ context: "settings search keyword" })`background compaction`,
     msg("Delete old tool calls"),
+    msg("Workflows"),
+    msg("Skipped runs kept"),
   ],
   SettingsEnvironmentMaintenance: [
     msg({ context: "settings search keyword" })`updates`,

@@ -5,9 +5,12 @@ import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import { msg } from "gt-i18n";
+import { useRoute } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
+import { Fragment } from "react";
 
 import { useMessages } from "../../i18n/messages.ts";
+import type { SettingsRoutes } from "../../routes.ts";
 import { environmentPresentations } from "../../state/environments.ts";
 import {
   preferencesAtom,
@@ -54,6 +57,9 @@ function useConnectedEnvironments(): ReadonlyArray<LabsEnvironment> {
 /** apps/mobile's Labs page: per-machine betas, each machine's own setting deciding. */
 export function LabsScreen() {
   const m = useMessages();
+  const params = useRoute().params as SettingsRoutes["Labs"];
+  // Opened from Workflows, so its sections lead the page instead of sitting below the fold.
+  const workflowsFirst = params?.focus === "workflows";
   const preferencesLoaded = useAtomValue(preferencesLoadedAtom);
   const noticeDismissed = useAtomValue(preferencesAtom, (prefs) => prefs.labsWarningAccepted);
   const environments = useConnectedEnvironments();
@@ -64,54 +70,8 @@ export function LabsScreen() {
     (entry) => entry.config.environment.capabilities.deleteOldToolCalls === true,
   );
   const runningWorkflows = environments.filter((entry) => entry.config.settings.workflowsEnabled);
-  return (
-    <SettingsPage>
-      {preferencesLoaded && !noticeDismissed ? <LabsNotice key="labs-notice" /> : null}
-      {threadGroups.length === 0 ? null : (
-        <GroupedSection
-          key="groups"
-          title={m(msg`Beta: ${{ feature: m(msg("Thread groups")) }}`)}
-          footer={m(msg("Group related threads together by long-pressing any thread."))}
-        >
-          {threadGroups.map((entry) => (
-            <MachineBetaRow
-              key={entry.environmentId}
-              environment={entry}
-              setting="threadGroupsEnabled"
-            />
-          ))}
-        </GroupedSection>
-      )}
-      {oldToolCalls.length === 0 ? null : (
-        <GroupedSection
-          key="old-tool-calls"
-          title={m(msg`Beta: ${{ feature: m(msg("Delete old tool calls")) }}`)}
-          footer={m(msg("Permanently delete outdated tool calls from old threads."))}
-        >
-          {oldToolCalls.map((entry) => (
-            <MachineBetaRow
-              key={entry.environmentId}
-              environment={entry}
-              setting="deleteOldToolCalls"
-            />
-          ))}
-        </GroupedSection>
-      )}
-      {environments.length === 0 ? null : (
-        <GroupedSection
-          key="compaction"
-          title={m(msg`Beta: ${{ feature: m(msg("Background compaction")) }}`)}
-          footer={m(backgroundCompactionDescription)}
-        >
-          {environments.map((entry) => (
-            <MachineBetaRow
-              key={entry.environmentId}
-              environment={entry}
-              setting="backgroundCompactionEnabled"
-            />
-          ))}
-        </GroupedSection>
-      )}
+  const workflowSections = (
+    <Fragment key="workflow-sections">
       {environments.length === 0 ? null : (
         <GroupedSection
           key="workflows"
@@ -143,6 +103,58 @@ export function LabsScreen() {
               environmentId={entry.environmentId}
               label={entry.label}
               config={entry.config}
+            />
+          ))}
+        </GroupedSection>
+      )}
+    </Fragment>
+  );
+  return (
+    <SettingsPage>
+      {preferencesLoaded && !noticeDismissed ? <LabsNotice key="labs-notice" /> : null}
+      {workflowsFirst ? workflowSections : null}
+      {threadGroups.length === 0 ? null : (
+        <GroupedSection
+          key="groups"
+          title={m(msg`Beta: ${{ feature: m(msg("Thread groups")) }}`)}
+          footer={m(msg("Group related threads together by long-pressing any thread."))}
+        >
+          {threadGroups.map((entry) => (
+            <MachineBetaRow
+              key={entry.environmentId}
+              environment={entry}
+              setting="threadGroupsEnabled"
+            />
+          ))}
+        </GroupedSection>
+      )}
+      {oldToolCalls.length === 0 ? null : (
+        <GroupedSection
+          key="old-tool-calls"
+          title={m(msg`Beta: ${{ feature: m(msg("Delete old tool calls")) }}`)}
+          footer={m(msg("Permanently delete outdated tool calls from old threads."))}
+        >
+          {oldToolCalls.map((entry) => (
+            <MachineBetaRow
+              key={entry.environmentId}
+              environment={entry}
+              setting="deleteOldToolCalls"
+            />
+          ))}
+        </GroupedSection>
+      )}
+      {workflowsFirst ? null : workflowSections}
+      {environments.length === 0 ? null : (
+        <GroupedSection
+          key="compaction"
+          title={m(msg`Beta: ${{ feature: m(msg("Background compaction")) }}`)}
+          footer={m(backgroundCompactionDescription)}
+        >
+          {environments.map((entry) => (
+            <MachineBetaRow
+              key={entry.environmentId}
+              environment={entry}
+              setting="backgroundCompactionEnabled"
             />
           ))}
         </GroupedSection>
