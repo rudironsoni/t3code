@@ -14,7 +14,7 @@ test(
     await screen.getByText("Terminal work", { exact: false }).first().waitFor({ timeout: 120_000 });
 
     const openSettings = async (page: string) => {
-      await device.openLink(`r3code-dev://settings/${page}`, { app: "com.rudironsoni.r3code.dev" });
+      await device.openLink(`r3code-dev://settings/${page}`, { app: "tech.ronsoni.r3code.dev" });
       await device.alert("accept").catch(() => {});
     };
     await openSettings("language");
