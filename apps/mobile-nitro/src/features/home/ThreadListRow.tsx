@@ -87,6 +87,7 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { type SwipeActionSpec, SwipeActions } from "../../ui/SwipeActions.tsx";
 import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
+import { STACKED_TEXT_SCALE } from "../../ui/typography.ts";
 import { alert, chooseOption, copyText } from "../../ui/uikit.ts";
 import { ProviderIcon, ProviderInstanceIcon } from "../modelPicker/ProviderIcon.tsx";
 import {
@@ -244,6 +245,14 @@ function makeTitleLineLayouts(scale: number) {
       minHeight: METADATA_LINE_HEIGHT * scale,
       paddingLeft: titleInset,
     },
+    stackedStatusRow: {
+      marginTop: 4,
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      justifyContent: "flex-end" as const,
+      gap: 6,
+      paddingLeft: titleInset,
+    },
     selectionIconCheckbox: {
       width: iconSize,
       height: iconSize,
@@ -303,6 +312,11 @@ const SUB_ROW_FLUSH_LAYOUT = {
   alignItems: "center" as const,
   minHeight: METADATA_LINE_HEIGHT,
   paddingLeft: 0,
+};
+const STACKED_STATUS_FLUSH_LAYOUT = {
+  ...SUB_ROW_FLUSH_LAYOUT,
+  justifyContent: "flex-end" as const,
+  gap: 6,
 };
 const SEARCH_FLUSH_LAYOUT = { marginTop: 4, paddingLeft: 0 } as const;
 const PROVIDER_NAME_LAYOUT = { marginLeft: 6, maxWidth: 140 } as const;
@@ -557,32 +571,40 @@ const DONE_STATUS: StatusEntry = {
   color: (theme) => theme.done,
 };
 
-const preloadedTones = new WeakSet<ThreadRowTone>();
+const preloadedTones = new WeakMap<ThreadRowTone, Set<number>>();
 
-/** Draws every symbol a row can show in `tone` once, before a row needs one inside its bind. */
-function preloadRowIcons(theme: Theme, tone: ThreadRowTone) {
-  if (preloadedTones.has(tone)) return;
-  preloadedTones.add(tone);
+/**
+ * Draws every symbol a row can show in `tone` at the text `scale` once, before a row needs one
+ * inside its bind.
+ */
+function preloadRowIcons(theme: Theme, tone: ThreadRowTone, scale: number) {
+  let scales = preloadedTones.get(tone);
+  if (scales === undefined) {
+    scales = new Set();
+    preloadedTones.set(tone, scales);
+  }
+  if (scales.has(scale)) return;
+  scales.add(scale);
   const attention = tone.status ?? theme.warningForeground;
   preloadIcons([
     ...[...Object.values(STATUS_BY_STATUS), GOAL_STATUS, DONE_STATUS].map((entry) => ({
       name: entry.icon,
-      size: 13,
+      size: 13 * scale,
       color: tone.status ?? entry.color(theme),
     })),
-    { name: "alarm.fill", size: 13, color: tone.status ?? theme.working },
-    { name: "alarm", size: 12, color: tone.status === null ? theme.working : tone.muted },
-    { name: "exclamationmark.triangle", size: 11, color: attention },
-    { name: "tray.and.arrow.up", size: 12, color: tone.muted },
-    { name: "pin", size: 11, color: tone.muted },
+    { name: "alarm.fill", size: 13 * scale, color: tone.status ?? theme.working },
+    { name: "alarm", size: 12 * scale, color: tone.status === null ? theme.working : tone.muted },
+    { name: "exclamationmark.triangle", size: 11 * scale, color: attention },
+    { name: "tray.and.arrow.up", size: 12 * scale, color: tone.muted },
+    { name: "pin", size: 11 * scale, color: tone.muted },
     ...[theme.muted, theme.online, theme.closed, theme.merged].map((color) => ({
       name: "square.3.layers.3d",
-      size: 12,
+      size: 12 * scale,
       color,
     })),
     ...Object.values(MACHINE_SYMBOLS).map((name) => ({
       name,
-      size: 13,
+      size: 13 * scale,
       color: tone.tertiary,
     })),
   ]);
@@ -853,6 +875,7 @@ function threadCardError(
  */
 export function threadCardLines(props: ThreadCardProps, theme: Theme, m: MessageResolver) {
   const { thread, context, live } = props;
+  const textScale = context.textScale ?? 1;
   const card = threadCardStatus(thread, props.wokeAt, context);
   const pr = threadPrBadge(thread);
   const outline = props.outline;
@@ -920,7 +943,7 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
           >
             <Icon
               name={card.showsWoke ? "alarm.fill" : card.entry!.icon}
-              size={13}
+              size={13 * textScale}
               color={statusColor}
               opacity={fadeOpacity}
             />
@@ -952,15 +975,21 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
         props.hasQueuedMessages || props.pinned || hostPressure !== null ? (
           <>
             {props.hasQueuedMessages ? (
-              <Icon name="tray.and.arrow.up" size={12} color={tone.muted} opacity={fadeOpacity} />
+              <Icon
+                name="tray.and.arrow.up"
+                size={12 * textScale}
+                color={tone.muted}
+                opacity={fadeOpacity}
+              />
             ) : null}
             {props.pinned ? (
-              <Icon name="pin" size={11} color={tone.muted} opacity={fadeOpacity} />
+              <Icon name="pin" size={11 * textScale} color={tone.muted} opacity={fadeOpacity} />
             ) : null}
             {hostPressure === null ? null : (
               <ThreadHostPressureIcon
                 note={hostPressure}
                 opacity={fadeOpacity}
+                scale={textScale}
                 {...(tone.status === null ? {} : { color: tone.status })}
               />
             )}
@@ -995,6 +1024,7 @@ function renderStatusControl(input: {
   readonly card: ReturnType<typeof threadCardStatus>;
   readonly environmentId: EnvironmentId;
   readonly timeLabel: string;
+  readonly textScale: number;
   readonly tone: ThreadRowTone;
   readonly theme: Theme;
   readonly m: MessageResolver;
@@ -1016,7 +1046,7 @@ function renderStatusControl(input: {
     >
       <Icon
         name={card.showsWoke ? "alarm.fill" : (card.entry?.icon ?? "")}
-        size={hasStatus ? 13 : 0}
+        size={hasStatus ? 13 * input.textScale : 0}
         color={color}
         opacity={fadeOpacity}
       />
@@ -1057,6 +1087,7 @@ function defaultThreadCard(
   m: MessageResolver,
 ) {
   const { thread, context, live } = props;
+  const textScale = context.textScale ?? 1;
   const card = threadCardStatus(thread, props.wokeAt, context);
   const cardTitleParts = searchTitleParts(thread.title, context.titleQuery);
   const pr = threadPrBadge(thread);
@@ -1066,6 +1097,40 @@ function defaultThreadCard(
   const project = context.project;
   const tone = props.tone ?? themeRowStyles(theme).screenTone;
   const error = threadCardError(thread, card.status, theme, tone);
+  const stacked = textScale >= STACKED_TEXT_SCALE;
+  const statusItems = (
+    <>
+      {props.hasQueuedMessages ? (
+        <Icon
+          name="tray.and.arrow.up"
+          size={12 * textScale}
+          color={tone.muted}
+          opacity={fadeOpacity}
+        />
+      ) : null}
+      {props.pinned ? (
+        <Icon name="pin" size={11 * textScale} color={tone.muted} opacity={fadeOpacity} />
+      ) : null}
+      {live.hostPressure === null ? null : (
+        <ThreadHostPressureIcon
+          note={live.hostPressure}
+          opacity={fadeOpacity}
+          scale={textScale}
+          {...(tone.status === null ? {} : { color: tone.status })}
+        />
+      )}
+      {renderStatusControl({
+        card,
+        environmentId: thread.environmentId,
+        timeLabel: props.timeLabel,
+        textScale,
+        tone,
+        theme,
+        m,
+        onAcknowledgeWoke: live.onAcknowledgeWoke,
+      })}
+    </>
+  );
   return (
     <>
       <View layout={titleLineLayouts(context.textScale).topRow}>
@@ -1114,31 +1179,21 @@ function defaultThreadCard(
             />
           </View>
         )}
-        <View layout={titleLineLayouts(context.textScale).statusCluster}>
-          {props.hasQueuedMessages ? (
-            <Icon name="tray.and.arrow.up" size={12} color={tone.muted} opacity={fadeOpacity} />
-          ) : null}
-          {props.pinned ? (
-            <Icon name="pin" size={11} color={tone.muted} opacity={fadeOpacity} />
-          ) : null}
-          {live.hostPressure === null ? null : (
-            <ThreadHostPressureIcon
-              note={live.hostPressure}
-              opacity={fadeOpacity}
-              {...(tone.status === null ? {} : { color: tone.status })}
-            />
-          )}
-          {renderStatusControl({
-            card,
-            environmentId: thread.environmentId,
-            timeLabel: props.timeLabel,
-            tone,
-            theme,
-            m,
-            onAcknowledgeWoke: live.onAcknowledgeWoke,
-          })}
-        </View>
+        {stacked ? null : (
+          <View layout={titleLineLayouts(context.textScale).statusCluster}>{statusItems}</View>
+        )}
       </View>
+      {stacked ? (
+        <View
+          layout={
+            project === null
+              ? STACKED_STATUS_FLUSH_LAYOUT
+              : titleLineLayouts(context.textScale).stackedStatusRow
+          }
+        >
+          {statusItems}
+        </View>
+      ) : null}
       {context.searchMatch === undefined ? null : (
         <View
           layout={
@@ -1175,7 +1230,7 @@ function defaultThreadCard(
             {context.machine === undefined ? null : (
               <Icon
                 name={MACHINE_SYMBOLS[context.machine]}
-                size={13}
+                size={13 * textScale}
                 color={tone.tertiary}
                 opacity={fadeOpacity}
               />
@@ -1203,7 +1258,7 @@ function defaultThreadCard(
         >
           <Icon
             name={pr === null ? "" : pr.icon}
-            size={pr === null ? 0 : 12}
+            size={pr === null ? 0 : 12 * textScale}
             color={pr === null ? theme.muted : prColor(theme, pr)}
             opacity={fadeOpacity}
           />
@@ -1228,7 +1283,7 @@ function defaultThreadCard(
                   driver={driver}
                   size={12}
                   opacity={0.3 * fadeOpacity}
-                  scale={context.textScale ?? 1}
+                  scale={textScale}
                 />
               </View>
             ))}
@@ -1240,7 +1295,7 @@ function defaultThreadCard(
               accentColor={provider.instance.accentColor}
               showBadge={provider.instance.showBadge}
               opacity={fadeOpacity}
-              scale={context.textScale ?? 1}
+              scale={textScale}
             />
             {provider.nameLabel === null ? null : (
               <Text
@@ -1626,7 +1681,13 @@ function ThreadListRowView(props: ThreadRowData) {
           borderColor: multiSelected ? theme.primary : theme.variables["--color-secondary-border"],
         }}
       >
-        {multiSelected ? <Icon name="checkmark" size={12} color={theme.primaryForeground} /> : null}
+        {multiSelected ? (
+          <Icon
+            name="checkmark"
+            size={matchProjectIcon ? 12 * (context.textScale ?? 1) : 12}
+            color={theme.primaryForeground}
+          />
+        ) : null}
       </View>
     ) : null;
 
@@ -1702,7 +1763,7 @@ function ThreadListRowView(props: ThreadRowData) {
     : rowSelected
       ? rowStyles.sidebarSelectedTone
       : rowStyles.sidebarTone;
-  preloadRowIcons(theme, tone);
+  preloadRowIcons(theme, tone, context.textScale ?? 1);
   const inFolder = variant === "folder";
   const folderCard = inFolder ? threadCardStatus(thread, item.item.wokeAt, context) : null;
   const syncDimmed =
@@ -1852,6 +1913,7 @@ function ThreadListRowView(props: ThreadRowData) {
         {hostPressure === null ? null : (
           <ThreadHostPressureIcon
             note={hostPressure}
+            scale={context.textScale ?? 1}
             {...(tone.status === null ? {} : { color: tone.status })}
           />
         )}
@@ -1860,16 +1922,18 @@ function ThreadListRowView(props: ThreadRowData) {
               SLIM_ISSUES_TOKEN,
               slimIssuesContent(thread, openIssues, tone),
               theme,
+              context.textScale,
             )
           : null}
         {item.hasQueuedMessages ? (
-          <Icon name="tray.and.arrow.up" size={12} color={tone.muted} />
+          <Icon name="tray.and.arrow.up" size={12 * (context.textScale ?? 1)} color={tone.muted} />
         ) : null}
         {folderCard !== null ? (
           renderStatusControl({
             card: folderCard,
             environmentId: thread.environmentId,
             timeLabel: item.timeLabel,
+            textScale: context.textScale ?? 1,
             tone,
             theme,
             m,
@@ -1879,7 +1943,7 @@ function ThreadListRowView(props: ThreadRowData) {
           <View layout={SLIM_WAKE_LAYOUT}>
             <Icon
               name="alarm"
-              size={12}
+              size={12 * (context.textScale ?? 1)}
               color={tone.status === null ? theme.working : tone.muted}
             />
             <Text fontSize={14} color={tone.status === null ? theme.working : tone.muted}>

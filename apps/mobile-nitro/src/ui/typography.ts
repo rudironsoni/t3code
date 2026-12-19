@@ -1,7 +1,7 @@
 import { Platform } from "nitro-ui-core";
 
 import { DEFAULT_BASE_FONT_SIZE } from "../state/preferences.logic.ts";
-import { systemTextScale, useAppearanceTypography } from "./fonts.ts";
+import { useAppearanceTypography, useSystemTextScale } from "./fonts.ts";
 
 /** apps/mobile's MOBILE_TYPOGRAPHY: the text roles at the default 16 pt base size. */
 const TEXT_ROLES = {
@@ -27,8 +27,11 @@ export function useTextRoles(): (role: TextRole) => number {
  */
 export function useTextScale(): number {
   const { appearance } = useAppearanceTypography();
-  return (appearance.baseFontSize / DEFAULT_BASE_FONT_SIZE) * systemTextScale();
+  return (appearance.baseFontSize / DEFAULT_BASE_FONT_SIZE) * useSystemTextScale();
 }
+
+/** From this text scale a row's title takes a line of its own; iOS's largest non-accessibility size is 1.35. */
+export const STACKED_TEXT_SCALE = 1.5;
 
 /**
  * The text scale for a native text view the renderer does not size, like the composer's editor.
@@ -36,8 +39,9 @@ export function useTextScale(): number {
  */
 export function useNativeTextScale(): number {
   const { appearance } = useAppearanceTypography();
+  const system = useSystemTextScale();
   const app = appearance.baseFontSize / DEFAULT_BASE_FONT_SIZE;
-  return Platform.OS === "ios" ? app * systemTextScale() : app;
+  return Platform.OS === "ios" ? app * system : app;
 }
 
 /**

@@ -18,6 +18,7 @@ import { MenuOverlay } from "./MenuButton.tsx";
 import type { FilterGroup } from "./NavigationBar.tsx";
 import { Pressable } from "./Pressable.tsx";
 import { type Theme, useTheme } from "./theme.ts";
+import { useTextScale } from "./typography.ts";
 
 // apps/mobile's Chip: a 32 pt pill, footnote medium in the muted foreground.
 const CHIP_HEIGHT = 32;
@@ -31,33 +32,38 @@ const CHIP_LAYOUT = {
   borderWidth: 1,
 };
 
-const chipStyles = new WeakMap<Theme, ReturnType<typeof buildChipStyles>>();
+const chipStyles = new WeakMap<Theme, Map<number, ReturnType<typeof buildChipStyles>>>();
 
 /**
  * apps/mobile draws idle chips as glass. This is the theme's glass fallback with a rim: it stays
  * visible on a split view's drawer, where the grouped-card fill is the drawer's own color, and
  * costs no backdrop pass in a list's first cell.
  */
-function buildChipStyles(theme: Theme) {
+function buildChipStyles(theme: Theme, height: number) {
   return {
     active: {
       background: theme.primary,
       borderColor: theme.primary,
-      cornerRadius: CHIP_HEIGHT / 2,
+      cornerRadius: height / 2,
     },
     idle: {
       background: theme.glassFallback,
       borderColor: theme.inputBorder,
-      cornerRadius: CHIP_HEIGHT / 2,
+      cornerRadius: height / 2,
     },
   };
 }
 
-function chipStyle(theme: Theme, active: boolean) {
-  let styles = chipStyles.get(theme);
+function chipStyle(theme: Theme, active: boolean, height: number) {
+  let byHeight = chipStyles.get(theme);
+  if (byHeight === undefined) {
+    byHeight = new Map();
+    chipStyles.set(theme, byHeight);
+  }
+  let styles = byHeight.get(height);
   if (styles === undefined) {
-    styles = buildChipStyles(theme);
-    chipStyles.set(theme, styles);
+    styles = buildChipStyles(theme, height);
+    byHeight.set(height, styles);
   }
   return active ? styles.active : styles.idle;
 }
@@ -76,13 +82,14 @@ export function FilterMenuChip(props: {
   readonly selectionIcon?: string;
 }) {
   const theme = useTheme();
+  const metrics = useChipMetrics();
   const active = props.active === true;
   const tint = active ? theme.primaryForeground : theme.iconMuted;
   const icon = props.icon ? "line.3.horizontal.decrease" : props.selectionIcon;
   const { onSelect } = props;
   return (
-    <View layout={CHIP_LAYOUT} style={chipStyle(theme, active)}>
-      {icon ? <Icon name={icon} size={15} color={tint} /> : null}
+    <View layout={metrics.chip} style={chipStyle(theme, active, metrics.height)}>
+      {icon ? <Icon name={icon} size={15 * metrics.scale} color={tint} /> : null}
       <Text
         fontSize={13}
         fontWeight="medium"
@@ -92,7 +99,9 @@ export function FilterMenuChip(props: {
       >
         {props.label}
       </Text>
-      {props.icon === true ? null : <Icon name="chevron.down" size={11} color={tint} />}
+      {props.icon === true ? null : (
+        <Icon name="chevron.down" size={11 * metrics.scale} color={tint} />
+      )}
       <MenuOverlay
         items={props.items}
         accessibilityTitle={props.accessibilityTitle}
@@ -135,14 +144,19 @@ export interface ChipButton {
 
 export function ButtonChip(props: { readonly chip: ChipButton }) {
   const theme = useTheme();
+  const metrics = useChipMetrics();
   const active = props.chip.active === true;
   const hasLeadingIcon = props.chip.icon !== undefined;
   return (
-    <Pressable onPress={props.chip.onPress} layout={CHIP_LAYOUT} style={chipStyle(theme, active)}>
+    <Pressable
+      onPress={props.chip.onPress}
+      layout={metrics.chip}
+      style={chipStyle(theme, active, metrics.height)}
+    >
       {props.chip.icon ? (
         <Icon
           name={props.chip.icon}
-          size={14}
+          size={14 * metrics.scale}
           color={active ? theme.primaryForeground : theme.iconMuted}
         />
       ) : null}
@@ -158,7 +172,7 @@ export function ButtonChip(props: { readonly chip: ChipButton }) {
       {hasLeadingIcon && !props.chip.dismisses ? null : (
         <Icon
           name={props.chip.dismisses === true ? "xmark" : "chevron.down"}
-          size={11}
+          size={11 * metrics.scale}
           color={active ? theme.primaryForeground : theme.iconMuted}
         />
       )}
@@ -174,6 +188,24 @@ const CHIP_ROW_LAYOUT = {
   marginTop: Platform.OS === "android" ? 12 : 2,
   marginBottom: 10,
 };
+
+const chipMetricsByScale = new Map<number, ReturnType<typeof makeChipMetrics>>();
+
+function makeChipMetrics(scale: number) {
+  const height = CHIP_HEIGHT * scale;
+  return { scale, height, chip: { ...CHIP_LAYOUT, height }, row: { ...CHIP_ROW_LAYOUT, height } };
+}
+
+/** Chips grow with their text up to twice their size, so the row above a list stays compact. */
+function useChipMetrics() {
+  const scale = Math.min(useTextScale(), 2);
+  let metrics = chipMetricsByScale.get(scale);
+  if (metrics === undefined) {
+    metrics = makeChipMetrics(scale);
+    chipMetricsByScale.set(scale, metrics);
+  }
+  return metrics;
+}
 
 type ChipRows = {
   chip: { readonly chipKey: string; readonly gap: number };
@@ -208,6 +240,7 @@ function flattenChipChildren(children: ReactNode, prefix = ""): ReactNode[] {
  */
 export function ChipRow(props: { readonly children: ReactNode; readonly inset?: number }) {
   const inset = props.inset ?? 16;
+  const metrics = useChipMetrics();
   const items = flattenChipChildren(props.children);
   const entries = items.map((node, index) => ({
     key: isValidElement(node) && node.key !== null ? String(node.key) : String(index),
@@ -248,7 +281,7 @@ export function ChipRow(props: { readonly children: ReactNode; readonly inset?: 
         renderers={chipRenderers}
         estimatedItemSize={96}
         contentPadding={{ left: inset, right: inset }}
-        layout={CHIP_ROW_LAYOUT}
+        layout={metrics.row}
       />
     </ChipNodesContext.Provider>
   );

@@ -51,6 +51,7 @@ const SECRET_MENU_ITEM = {
 /** apps/mobile's ComposerAttachmentButton: Camera / Photo Library / Choose Files / Add Secret. */
 export function AttachButton(props: {
   readonly size: number;
+  readonly glyphScale: number;
   readonly enabled: boolean;
   /** Without server config only photos can be offered. */
   readonly supportsFiles: boolean;
@@ -74,7 +75,11 @@ export function AttachButton(props: {
         alignItems: "center",
       }}
     >
-      <Icon name="plus" size={20} color={props.enabled ? theme.foreground : theme.tertiary} />
+      <Icon
+        name="plus"
+        size={20 * props.glyphScale}
+        color={props.enabled ? theme.foreground : theme.tertiary}
+      />
       {props.enabled ? (
         <MenuOverlay
           accessibilityTitle={m(msg("Add attachment"))}

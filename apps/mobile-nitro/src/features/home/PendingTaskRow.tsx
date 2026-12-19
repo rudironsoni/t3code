@@ -234,7 +234,7 @@ export function PendingTaskRow(props: {
                 minHeight: TITLE_LINE_HEIGHT * textScale,
               }}
             >
-              <Icon name="exclamationmark.circle.fill" size={13} color={theme.danger} />
+              <Icon name="exclamationmark.circle.fill" size={13 * textScale} color={theme.danger} />
               <Text fontSize={13} fontWeight="bold" color={theme.danger}>
                 {m(msg({ context: "thread status" })`Failed`)}
               </Text>
@@ -260,7 +260,11 @@ export function PendingTaskRow(props: {
             }}
           >
             {props.environmentLabel !== null && props.machine !== undefined ? (
-              <Icon name={MACHINE_SYMBOLS[props.machine]} size={13} color={tone.tertiary} />
+              <Icon
+                name={MACHINE_SYMBOLS[props.machine]}
+                size={13 * textScale}
+                color={tone.tertiary}
+              />
             ) : null}
             <Text
               fontSize={13}
