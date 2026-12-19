@@ -6,13 +6,17 @@ import {
   type PreviewStreamFileChooser,
   type PreviewStreamInput,
 } from "@t3tools/client-runtime/preview/server-browser-stream";
-import type { EnvironmentId, PreviewStreamHostSetup } from "@t3tools/contracts";
+import type {
+  ElementContextDetails,
+  EnvironmentId,
+  PreviewStreamHostSetup,
+} from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { Text, View } from "nitro-ui-renderer";
 
 import { m, m as resolveNow, useMessages } from "../../i18n/messages.ts";
-import { copyText, t3Platform } from "../../platform/native.ts";
+import { copyText, randomUUID, t3Platform } from "../../platform/native.ts";
 import { usePreviewStreamAccess } from "../../state/preview.ts";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { Button } from "../../ui/Button.tsx";
@@ -25,6 +29,7 @@ import {
   previewStreamDocument,
   previewStreamMessage,
   type PreviewStreamConfiguration,
+  type PreviewViewerCommand,
 } from "./previewStreamDocument.ts";
 import { previewPromptText } from "./previewPromptText.ts";
 
@@ -34,6 +39,8 @@ import { previewPromptText } from "./previewPromptText.ts";
 export interface PreviewStreamRef {
   readonly command: (input: PreviewStreamInput) => void;
   readonly paste: () => void;
+  readonly inspect: () => void;
+  readonly capture: () => void;
   readonly togglePictureInPicture: () => void;
 }
 
@@ -49,6 +56,8 @@ type StreamBridge = {
   /** The direction a drag scrolls the page, every few dozen pixels of it. */
   readonly onScrollDirection?: (direction: "up" | "down") => void;
   readonly onControl?: (control: PreviewStreamControl | null) => void;
+  readonly onAttachElement?: (element: ElementContextDetails) => void;
+  readonly onCapture?: (dataUrl: string | null) => void;
   readonly onPictureInPicture?: (state: PreviewPictureInPictureState, detail?: string) => void;
   /** True while frames show, so commands reach the page. */
   readonly onStreamingChange?: (streaming: boolean) => void;
@@ -213,6 +222,10 @@ function PreviewStreamDocumentView(
   const [gone, setGone] = useState(false);
   const [hostSetup, setHostSetup] = useState<PreviewStreamHostSetup | null>(null);
   const [control, setControl] = useState<PreviewStreamControl | null>(null);
+  const [inspection, setInspection] = useState<{
+    readonly id: string;
+    readonly element?: ElementContextDetails | null;
+  } | null>(null);
   const dialogRef = useRef<PreviewStreamControl["dialog"]>(null);
   const promptDraft = useRef("");
   const handlers = useRef(props);
@@ -220,8 +233,17 @@ function PreviewStreamDocumentView(
     handlers.current = props;
   });
   // The calls run synchronously in the page, so picture in picture keeps the tap's activation.
-  const command = (input: PreviewStreamInput) =>
+  const viewerCommand = (input: PreviewViewerCommand) =>
     run.current?.(`window.T3PreviewStream?.command(${JSON.stringify(input)});`);
+  const cancelInspection = () => {
+    if (inspection === null) return;
+    setInspection(null);
+    viewerCommand({ type: "selectElement", id: null });
+  };
+  const command = (input: PreviewStreamInput) => {
+    cancelInspection();
+    viewerCommand(input);
+  };
   // Reads here rather than in the screen: a tab switch during the iOS paste prompt unmounts
   // this view, so the text can never type into another tab.
   const paste = () =>
@@ -245,6 +267,7 @@ function PreviewStreamDocumentView(
     run.current?.("window.T3PreviewStream?.stop();");
     handlers.current.onStreamingChange?.(false);
     setControl(null);
+    setInspection(null);
     handlers.current.onControl?.(null);
     setError(message);
     setStatus("error");
@@ -280,6 +303,23 @@ function PreviewStreamDocumentView(
   useImperativeHandle(ref, () => ({
     command,
     paste,
+    inspect: () => {
+      if (
+        status !== "streaming" ||
+        control?.controller !== "you" ||
+        !control.supportsInspection ||
+        control.dialog
+      )
+        return;
+      const id = randomUUID();
+      setInspection({ id });
+      viewerCommand({ type: "selectElement", id });
+    },
+    capture: () => {
+      if (status !== "streaming" || control?.controller !== "you" || control.dialog) return;
+      cancelInspection();
+      viewerCommand({ type: "captureFrame" });
+    },
     togglePictureInPicture: () => run.current?.("window.T3PreviewStream?.pictureInPicture();"),
   }));
   const processTerminated = () => {
@@ -346,6 +386,7 @@ function PreviewStreamDocumentView(
     switch (message.type) {
       case "control": {
         setControl(message);
+        if (message.controller !== "you" || message.dialog) cancelInspection();
         const previousDialog = dialogRef.current;
         dialogRef.current = message.dialog;
         promptDraft.current = previewPromptText(
@@ -401,6 +442,14 @@ function PreviewStreamDocumentView(
         });
         return;
       }
+      case "inspection":
+        setInspection((pending) =>
+          pending?.id === message.id ? { id: message.id, element: message.element } : pending,
+        );
+        return;
+      case "capture":
+        current.onCapture?.(message.dataUrl);
+        return;
       case "pictureInPicture":
         current.onPictureInPicture?.(message, message.detail);
         return;
@@ -415,6 +464,7 @@ function PreviewStreamDocumentView(
           // Dialogs may have closed and reopened while this viewer was disconnected.
           dialogRef.current = null;
           setControl(null);
+          setInspection(null);
           current.onControl?.(null);
         }
         current.onStreamingChange?.(message.status === "streaming");
@@ -476,6 +526,42 @@ function PreviewStreamDocumentView(
           </View>
         ) : null}
       </View>
+      {props.onAttachElement && inspection && control?.controller === "you" && !control.dialog ? (
+        <View
+          layout={{
+            position: "absolute",
+            left: 12,
+            right: 12,
+            bottom: 12,
+            gap: 8,
+            padding: 12,
+            borderWidth: 1,
+          }}
+          style={{ background: theme.secondaryFill, borderColor: theme.border, cornerRadius: 12 }}
+        >
+          <Text fontSize={14} color={theme.secondaryFillForeground} numberOfLines={2}>
+            {inspection.element === undefined
+              ? m(msg("Tap an element to inspect it."))
+              : inspection.element === null
+                ? m(msg("Could not inspect this element."))
+                : m(msg`Selected ${{ element: inspection.element.tagName }}`)}
+          </Text>
+          <View layout={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
+            <Button label={m(msg("Cancel"))} tone="text" compact onPress={cancelInspection} />
+            {inspection.element ? (
+              <Button
+                label={m(msg("Attach element"))}
+                tone="secondary"
+                compact
+                onPress={() => {
+                  const element = inspection.element;
+                  if (element) props.onAttachElement?.(element);
+                }}
+              />
+            ) : null}
+          </View>
+        </View>
+      ) : null}
       {status !== "streaming" ? (
         <View
           layout={{

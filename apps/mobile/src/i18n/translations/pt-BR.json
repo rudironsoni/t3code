@@ -14597,5 +14597,12 @@
   "d725033c80fa1a30": "Remover o gerador de texto?",
   "302e0389a4e90eec": "configuração do provedor",
   "f217ad036423f17a": "modelos personalizados",
-  "6dc27602649dcf1c": "geradores de texto"
+  "6dc27602649dcf1c": "geradores de texto",
+  "1011bed18e781abc": "Não foi possível inspecionar este elemento.",
+  "5fbb0c4aa0187270": "Anexar captura de tela",
+  "948e55075dcb4c18": "Anexar elemento",
+  "b7c494a23aadbf6e": "Toque em um elemento para inspecioná-lo.",
+  "ba74e391e0b107cb": "Não foi possível fazer a captura de tela",
+  "cd663c777e47df47": ["Elemento selecionado: ", ["element"]],
+  "e64c93044ac166cc": "Inspecionar elemento"
 }

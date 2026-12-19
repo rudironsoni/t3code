@@ -10,6 +10,7 @@ import { Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
 import {
+  addBrowserScreenshot,
   addPastedTextAttachment,
   clearDraftAttachments,
   draftImportsPending,
@@ -20,15 +21,21 @@ import {
 } from "./composerAttachments.ts";
 import { readComposerDraft, setNewChatTarget } from "./composerDrafts.ts";
 
-const { registry, phaseAtoms, configAtoms, runAttachmentUploadCycle, uploadCacheFile } = vi.hoisted(
-  () => ({
-    registry: { current: undefined as unknown },
-    phaseAtoms: new Map<string, unknown>(),
-    configAtoms: new Map<string, unknown>(),
-    runAttachmentUploadCycle: vi.fn(),
-    uploadCacheFile: vi.fn(),
-  }),
-);
+const {
+  registry,
+  phaseAtoms,
+  configAtoms,
+  runAttachmentUploadCycle,
+  uploadCacheFile,
+  writeCacheFileBytes,
+} = vi.hoisted(() => ({
+  registry: { current: undefined as unknown },
+  phaseAtoms: new Map<string, unknown>(),
+  configAtoms: new Map<string, unknown>(),
+  runAttachmentUploadCycle: vi.fn(),
+  uploadCacheFile: vi.fn(),
+  writeCacheFileBytes: vi.fn(async () => {}),
+}));
 
 vi.mock("app-t3uikit", () => ({ T3UIKit: vi.fn() }));
 vi.mock("./preferences.ts", () => ({
@@ -39,9 +46,10 @@ vi.mock("../platform/native.ts", () => ({
   t3Platform: () => ({
     readCacheFile: async () => undefined,
     writeCacheFile: async () => {},
+    writeCacheFileBytes,
+    removeCacheFiles: async () => {},
     uploadCacheFile,
     cancelUpload: () => {},
-    removeCacheFiles: async () => {},
   }),
 }));
 vi.mock("../ui/uikit.ts", () => ({ showAlert: async () => {} }));
@@ -270,4 +278,42 @@ it("keeps a late paste saved with the draft while the outbox takes it", async ()
     runtimeMode: "approval-required",
     attachments,
   });
+});
+
+it("adds a browser screenshot to the draft as a JPEG image, and refuses a frame it cannot read", async () => {
+  const { environmentId } = environment("screenshot", "reconnecting", {
+    environment: { capabilities: {} },
+  });
+
+  await expect(
+    addBrowserScreenshot({ key: "screenshot-draft", environmentId, dataUrl: null }),
+  ).resolves.toBe(false);
+  await expect(
+    addBrowserScreenshot({
+      key: "screenshot-draft",
+      environmentId,
+      dataUrl: "data:image/png;base64,/9j/4AA=",
+    }),
+  ).resolves.toBe(false);
+  expect(writeCacheFileBytes).not.toHaveBeenCalled();
+
+  await expect(
+    addBrowserScreenshot({
+      key: "screenshot-draft",
+      environmentId,
+      dataUrl: "data:image/jpeg;base64,/9j/4AA=",
+    }),
+  ).resolves.toBe(true);
+  expect(writeCacheFileBytes).toHaveBeenCalledWith(
+    "composer-attachments/id-browser-screenshot.jpg",
+    expect.any(ArrayBuffer),
+  );
+  expect(readDraftAttachments("screenshot-draft")).toEqual([
+    expect.objectContaining({
+      kind: "image",
+      name: "browser-screenshot.jpg",
+      mimeType: "image/jpeg",
+      sizeBytes: 5,
+    }),
+  ]);
 });
