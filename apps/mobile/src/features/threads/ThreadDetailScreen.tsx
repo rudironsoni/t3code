@@ -1766,7 +1766,8 @@ function ThreadDetailBody(
       return;
     }
     insertComposerDraftText(props.composerDraftKey, value, target);
-    composerEditorRef.current?.focus();
+    // The quote-choice sheet is a React child of the feed, which blurs the composer when its tap ends.
+    requestAnimationFrame(() => composerEditorRef.current?.focus());
   });
 
   const handleReplyToResponse = useStableCallback(
