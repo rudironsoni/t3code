@@ -56,6 +56,13 @@ Paste the backend pairing URL into **Add environment → Address**.
     T3NITRO_DISPLAY_NAME="My Nitro" T3NITRO_ENTITLEMENTS_SUFFIX=.personal build
   ```
 
-  The extensions get `.widget` and `.share` (Debug adds `.dev`). The `.personal` entitlements keep
-  only the app's Keychain group, so the build has no push, Sign in with Apple, universal links, or
-  App Group: widgets and the share extension cannot read the app's data.
+  The extensions get `.widget` and `.share` (Debug adds `.dev`), and the App Group is
+  `group.$(T3NITRO_BUNDLE_ID)`. Pick the entitlements for the team that signs:
+
+  - No suffix: upstream's full set, including universal links for `app.t3.codes`.
+  - `.fork`: the full set without upstream's universal-link domain, for a fork's own App IDs on a
+    paid team. The app's App ID needs Push Notifications and Sign in with Apple, and all three
+    App IDs need the App Group.
+  - `.personal`: only the app's Keychain group, for a Personal Team. There is no push, Sign in with
+    Apple, universal links, or App Group, so widgets and the share extension cannot read the app's
+    data.
