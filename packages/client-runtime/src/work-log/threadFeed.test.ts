@@ -880,6 +880,8 @@ describe("buildThreadFeed", () => {
     expect(formatItemCopyText(projected(question, 0), question)).toBe(copied);
     expect(feed[0]?.type === "activity-group" && feed[0].activities[0]?.getCopyText()).toBe(copied);
     expect(buildThreadFeed([projected(reply, 0)])[0]?.type).toBe("message");
+    // Find in thread returns an answered card's item id as its match.
+    expect(feed.some((entry) => threadFeedEntryMatchesSource(entry, question.id))).toBe(true);
   });
 
   it.each([false, true])(
