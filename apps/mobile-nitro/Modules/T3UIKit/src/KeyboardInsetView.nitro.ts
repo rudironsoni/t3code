@@ -22,4 +22,10 @@ export declare class KeyboardInsetView extends View {
    * content placed part-way down the full height keeps that place in the space left. 0 leaves them.
    */
   contentRise: number;
+  /**
+   * A field inside this view, such as find in thread's. While it has the keyboard, the last child and
+   * the scroll-to-latest button hide, so the list fills the space above the keyboard. Typing in any
+   * other field leaves them. Not retained.
+   */
+  yieldsTo?: View;
 }
