@@ -15,6 +15,7 @@ export interface SearchFieldProps {
   readonly onChangeText: (value: string) => void;
   readonly onSubmit?: () => void;
   readonly onClear?: () => void;
+  readonly onFocusChange?: (focused: boolean) => void;
 }
 
 export function SearchField({
@@ -28,6 +29,7 @@ export function SearchField({
   onChangeText,
   onSubmit,
   onClear,
+  onFocusChange,
 }: SearchFieldProps) {
   const { scale, mediumIconSize } = useAndroidControlSizing();
   // The owner's query can reach this field several commits after a keystroke. Show the native
@@ -76,6 +78,8 @@ export function SearchField({
         value={field.text}
         onChangeText={changeText}
         onSubmitEditing={onSubmit}
+        onFocus={onFocusChange ? () => onFocusChange(true) : undefined}
+        onBlur={onFocusChange ? () => onFocusChange(false) : undefined}
       />
       {field.text.length > 0 ? (
         <Pressable
