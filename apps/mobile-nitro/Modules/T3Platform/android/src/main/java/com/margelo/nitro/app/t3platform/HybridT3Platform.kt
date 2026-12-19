@@ -101,6 +101,9 @@ class HybridT3Platform : HybridT3PlatformSpec() {
     Log.i(STARTUP_TAG, "phase=$phase t=${SystemClock.elapsedRealtime()}")
   }
 
+  override fun fontScale(): Double =
+    AndroidHost.context.resources.configuration.fontScale.toDouble()
+
   override fun markLiveThreadShellSubmitted() {
     Trace.beginSection("Live thread shell submitted")
     Trace.endSection()

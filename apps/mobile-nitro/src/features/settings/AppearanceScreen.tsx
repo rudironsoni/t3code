@@ -18,6 +18,7 @@ import {
   savePreferences,
 } from "../../state/preferences.ts";
 import {
+  DEFAULT_BASE_FONT_SIZE,
   BASE_FONT_SIZE_STEP,
   CODE_FONT_SIZE_STEP,
   MAX_BASE_FONT_SIZE,
@@ -657,7 +658,7 @@ export function AppearanceScreen() {
             key="text"
             title={m(msg({ context: "settings section for text size" })`Text`)}
           >
-            <TextPreview fontSize={appearance.baseFontSize} />
+            <TextPreview fontSize={DEFAULT_BASE_FONT_SIZE} />
             <FontSizeSliderRow
               icon="textformat.size"
               label={m(msg("Text size"))}

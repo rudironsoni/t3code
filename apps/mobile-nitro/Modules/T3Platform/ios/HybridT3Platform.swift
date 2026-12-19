@@ -21,6 +21,24 @@ final class HybridT3Platform: HybridT3PlatformSpec {
     os_signpost(.event, log: Self.launchLog, name: "Live thread shell submitted")
   }
 
+  func fontScale() throws -> Double {
+    // React Native's RCTFontSizeMultiplier values, so text matches the apps built on it.
+    switch MainActor.assumeIsolated({ UIApplication.shared.preferredContentSizeCategory }) {
+    case .extraSmall: return 0.823
+    case .small: return 0.882
+    case .medium: return 0.941
+    case .extraLarge: return 1.118
+    case .extraExtraLarge: return 1.235
+    case .extraExtraExtraLarge: return 1.353
+    case .accessibilityMedium: return 1.786
+    case .accessibilityLarge: return 2.143
+    case .accessibilityExtraLarge: return 2.643
+    case .accessibilityExtraExtraLarge: return 3.143
+    case .accessibilityExtraExtraExtraLarge: return 3.571
+    default: return 1
+    }
+  }
+
   func takePrefetchedGetSync(url: String) throws -> PrefetchedHttpResponse? {
     T3StartupPrefetch.shared.takeIfReady(url: url)
   }
