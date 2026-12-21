@@ -136,6 +136,9 @@ export function ThreadFindBar(props: {
           defaultValue={find.query}
           placeholder={m(msg("Find in thread"))}
           onTextChanged={(change) => find.setQuery(change.text)}
+          autoCorrect={false}
+          returnKeyType="search"
+          blurOnSubmit
           layout={{ flex: 1, marginLeft: 6 }}
         />
         {find.query.length === 0 ? null : (
