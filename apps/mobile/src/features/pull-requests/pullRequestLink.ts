@@ -14,6 +14,10 @@ export function copyPullRequestLink(pr: PullRequestLink) {
   });
 }
 
+export function copyPullRequestNumber(number: number) {
+  copyTextWithHaptic(`#${number}`, { target: "pull request number" });
+}
+
 export function sharePullRequestLink(pr: PullRequestLink) {
   // Android ignores `url`; iOS turns a `message` URL into plain text instead of a link preview.
   Share.share(
