@@ -7905,6 +7905,7 @@
   ],
   "3d1fbdefaca61bc6": ["Hace rebase de las ramas remotas de abajo arriba sobre ", ["base"], ". Esto reescribe el historial de las ramas y puede reiniciar las comprobaciones. Si una capa falla, las actualizaciones anteriores se mantienen."],
   "801cd3f59a6edbbd": "Corregir",
+  "663bcafd7d4f9228": "¿Descartar comentario?",
   "592716dc71c8f2b6": "Corregir",
   "b49050ab2461b353": "Preguntar al agente",
   "0288142ab8609450": "Petición sobre estas líneas",
