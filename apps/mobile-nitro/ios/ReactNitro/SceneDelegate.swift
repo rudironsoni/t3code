@@ -9,6 +9,7 @@ final class SceneDelegate: NitroUISceneDelegate {
     options connectionOptions: UIScene.ConnectionOptions
   ) {
     AppDelegate.markStartupPhase("Scene connecting")
+    T3CutoutSideInsets.install()
     super.scene(scene, willConnectTo: session, options: connectionOptions)
     // Matches the launch screen, so nothing flashes white before the first screen draws.
     let background = UIColor(named: "LaunchBackground")
