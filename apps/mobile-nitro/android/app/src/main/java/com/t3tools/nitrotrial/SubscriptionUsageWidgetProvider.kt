@@ -116,14 +116,17 @@ class SubscriptionUsageWidgetProvider : AppWidgetProvider() {
 
     views.removeAllViews(R.id.widget_rows)
     for (line in shown) {
-      val rowView = RemoteViews(context.packageName, R.layout.widget_subscription_usage_row)
+      val layout = when (line) {
+        is WidgetLine.Note -> R.layout.widget_subscription_usage_note
+        is WidgetLine.Window -> R.layout.widget_subscription_usage_row
+      }
+      val rowView = RemoteViews(context.packageName, layout)
       when (line) {
         is WidgetLine.Note -> {
           rowView.setTextViewText(R.id.row_label, line.provider)
           rowView.setTextColor(R.id.row_label, foregroundColor)
           rowView.setTextViewText(R.id.row_value, line.message)
           rowView.setTextColor(R.id.row_value, secondaryColor)
-          rowView.setViewVisibility(R.id.row_progress, View.GONE)
         }
         is WidgetLine.Window -> {
           rowView.setTextViewText(R.id.row_label, line.label)
@@ -164,6 +167,7 @@ class SubscriptionUsageWidgetProvider : AppWidgetProvider() {
     }
     views.setTextViewText(R.id.widget_footer, footer)
     views.setTextColor(R.id.widget_footer, secondaryColor)
+    views.setInt(R.id.widget_footer, "setMaxLines", if (checkedAt > 0L) 1 else 2)
 
     val url = snapshot?.optString("url")?.takeIf { it.isNotBlank() }
       ?: "t3nitro://settings/usage?tab=limits"
