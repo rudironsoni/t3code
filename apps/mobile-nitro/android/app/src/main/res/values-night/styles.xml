@@ -5,6 +5,8 @@
     <item name="android:statusBarColor">@android:color/transparent</item>
     <item name="android:navigationBarColor">@android:color/transparent</item>
     <item name="android:enforceNavigationBarContrast">false</item>
+    <!-- Fields sit in their own rounded boxes; the platform underline would show inside them. -->
+    <item name="android:editTextBackground">@null</item>
     <item name="android:windowBackground">#141414</item>
     <item name="android:colorBackground">#0A0A0A</item>
     <item name="colorPrimary">#346BF1</item>
