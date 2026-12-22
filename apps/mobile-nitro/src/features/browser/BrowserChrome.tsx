@@ -1,9 +1,9 @@
 import { isDarkThemeColor, themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { msg } from "gt-i18n";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";
 import { LiquidGlassView } from "nitro-ui-glass";
-import { Text, TextInput, View } from "nitro-ui-renderer";
+import { Text, TextInput, type TextInputRef, useKeyboardInset, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
 import { Icon } from "../../ui/Icon.tsx";
@@ -56,10 +56,15 @@ export function BrowserChrome(props: {
 function BrowserBar(
   props: BrowserBarProps & { readonly surface: string; readonly topInset: number },
 ) {
-  const m = useMessages();
   const dark = isDarkThemeColor(props.surface);
   const ink = dark ? "#ffffff" : "#000000";
   const scheme = dark ? "dark" : "light";
+  // Bumping it remounts the address field, which leaves editing.
+  const [fieldRound, setFieldRound] = useState(0);
+  const leaveField = (action: () => void) => () => {
+    setFieldRound((round) => round + 1);
+    action();
+  };
   return (
     <View
       layout={{
@@ -73,9 +78,14 @@ function BrowserBar(
       }}
       style={{ background: props.surface }}
     >
-      <RoundButton icon="xmark" ink={ink} scheme={scheme} onPress={props.onClose} />
+      <RoundButton icon="xmark" ink={ink} scheme={scheme} onPress={leaveField(props.onClose)} />
       {props.canGoBack ? (
-        <RoundButton icon="chevron.left" ink={ink} scheme={scheme} onPress={props.onBack} />
+        <RoundButton
+          icon="chevron.left"
+          ink={ink}
+          scheme={scheme}
+          onPress={leaveField(props.onBack)}
+        />
       ) : null}
       <LiquidGlassView
         interactive
@@ -99,35 +109,19 @@ function BrowserBar(
           paddingLeft: 14,
         }}
       >
-        {props.editable ? (
-          <TextInput
-            // A new page resets what the field shows; typing keeps its draft until then.
-            key={props.url}
-            multiline
-            defaultValue={props.url}
-            placeholder={m(msg("Enter a URL"))}
-            // Return submits instead of adding a line.
-            onBeforeTextChange={(edit) => {
-              if (!edit.proposedText.includes("\n")) return edit.proposedText;
-              props.onSubmit(edit.text);
-              return edit.text;
-            }}
-            layout={{ flex: 1, height: FIELD_HEIGHT, paddingTop: 12, paddingBottom: 10 }}
-          />
-        ) : (
-          <Text
-            fontSize={15}
-            color={themeColorWithAlpha(ink, props.url ? 0.85 : 0.45)}
-            numberOfLines={1}
-            iosRenderer="label"
-            layout={{ flex: 1 }}
-          >
-            {hostOf(props.url) || m(msg("Enter a URL"))}
-          </Text>
-        )}
+        <AddressField
+          // A new page leaves editing and shows its host.
+          key={`${fieldRound}:${props.url}`}
+          url={props.url}
+          editable={props.editable}
+          ink={ink}
+          onSubmit={props.onSubmit}
+        />
         <Pressable
           onPress={() => {
-            if (props.editable) props.onReload();
+            if (!props.editable) return;
+            setFieldRound((round) => round + 1);
+            props.onReload();
           }}
           layout={{
             width: 36,
@@ -145,6 +139,79 @@ function BrowserBar(
       </LiquidGlassView>
       {props.trailing}
     </View>
+  );
+}
+
+/** The host until tapped, like Safari; editing starts from the full URL on one line. */
+function AddressField(props: {
+  readonly url: string;
+  readonly editable: boolean;
+  readonly ink: string;
+  readonly onSubmit: (value: string) => void;
+}) {
+  const m = useMessages();
+  const [editing, setEditing] = useState(false);
+  const field = useRef<TextInputRef | null>(null);
+  const hadFocus = useRef(false);
+  // Android reports no blur for a tap elsewhere, so a docked keyboard closing ends the edit.
+  // A full-screen landscape keyboard reports no inset; Go, Back, Reload or a new page end it.
+  const keyboardInset = useKeyboardInset();
+  const [keyboardSeen, setKeyboardSeen] = useState(false);
+  if (editing && keyboardInset > 0 && !keyboardSeen) setKeyboardSeen(true);
+  if (editing && keyboardInset === 0 && keyboardSeen) {
+    setKeyboardSeen(false);
+    setEditing(false);
+  }
+  if (editing && props.editable) {
+    return (
+      <TextInput
+        defaultValue={props.url}
+        placeholder={m(msg("Enter a URL"))}
+        autoCorrect={false}
+        returnKeyType="go"
+        blurOnSubmit
+        // Re-renders reattach this callback; only a newly mounted input takes focus.
+        ref={(input) => {
+          if (input === null || input === field.current) return;
+          field.current = input;
+          input.focus();
+        }}
+        onSubmitEditing={(change) => {
+          setKeyboardSeen(false);
+          setEditing(false);
+          props.onSubmit(change.text);
+        }}
+        // Where losing focus reports a selection change, that ends the edit too. One can
+        // arrive before focus lands, so "not focused" means blurred only after it had focus.
+        onSelectionChanged={() => {
+          const input = field.current;
+          if (input === null) return;
+          if (input.isFocused) hadFocus.current = true;
+          else if (hadFocus.current) setEditing(false);
+        }}
+        layout={{ flex: 1, minWidth: 0, height: FIELD_HEIGHT }}
+      />
+    );
+  }
+  return (
+    <Pressable
+      onPress={() => {
+        if (!props.editable) return;
+        field.current = null;
+        hadFocus.current = false;
+        setEditing(true);
+      }}
+      layout={{ flex: 1, minWidth: 0, height: FIELD_HEIGHT, justifyContent: "center" }}
+    >
+      <Text
+        fontSize={15}
+        color={themeColorWithAlpha(props.ink, props.url ? 0.85 : 0.45)}
+        numberOfLines={1}
+        iosRenderer="label"
+      >
+        {hostOf(props.url) || m(msg("Enter a URL"))}
+      </Text>
+    </Pressable>
   );
 }
 

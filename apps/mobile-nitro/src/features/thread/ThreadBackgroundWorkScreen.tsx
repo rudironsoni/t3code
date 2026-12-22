@@ -538,11 +538,17 @@ function WatchedPullRequests(props: {
 }
 
 /** apps/mobile's ThreadBackgroundWorkSheet: what the thread still runs after its turn ended. */
-export function ThreadBackgroundWorkScreen() {
+export function ThreadBackgroundWorkScreen(props?: {
+  /** The phone's Background work tab, over the thread: what it opens stacks on the thread. */
+  readonly inspector?: ScopedThreadRef;
+}) {
   const theme = useTheme();
   const m = useMessages();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
-  const params = useRoute().params as DetailRoutes["ThreadBackgroundWork"];
+  const routeParams = useRoute().params as DetailRoutes["ThreadBackgroundWork"];
+  const params = props?.inspector ?? routeParams;
+  const open: typeof navigation.push = (...route) =>
+    props?.inspector === undefined ? navigation.replace(...route) : navigation.push(...route);
   const [threadRef] = useState<ScopedThreadRef>(() => ({
     environmentId: params.environmentId,
     threadId: params.threadId,
@@ -585,7 +591,7 @@ export function ThreadBackgroundWorkScreen() {
 
   const openThread = (target: SubagentThreadTarget, title: string) => {
     if (target.linked !== undefined) {
-      navigation.replace("LinkedThread", {
+      open("LinkedThread", {
         viaEnvironmentId: target.linked.viaEnvironmentId,
         environmentId: target.environmentId,
         threadId: target.threadId,
@@ -594,7 +600,7 @@ export function ThreadBackgroundWorkScreen() {
       });
       return;
     }
-    navigation.replace("Thread", {
+    open("Thread", {
       environmentId: target.environmentId,
       threadId: target.threadId,
       title,
@@ -604,7 +610,7 @@ export function ThreadBackgroundWorkScreen() {
   const openPullRequest = useCallback(
     (link: ThreadPullRequestLink) => {
       if (projectId === undefined) return;
-      navigation.replace("PullRequest", {
+      open("PullRequest", {
         environmentId,
         projectId,
         fromLinkedList: true,
@@ -614,13 +620,18 @@ export function ThreadBackgroundWorkScreen() {
         title: link.snapshot?.title ?? `#${link.number}`,
       });
     },
-    [environmentId, navigation, projectId],
+    [environmentId, open, projectId],
   );
 
   return (
     <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
       <NavigationBar title={{ text: m(msg("Background work")) }} />
-      <ScrollPage paddingHorizontal={20} paddingTop={8} paddingBottom={24}>
+      <ScrollPage
+        paddingHorizontal={20}
+        paddingTop={8}
+        paddingBottom={24}
+        lazy={props?.inspector !== undefined}
+      >
         {empty ? (
           <Text
             key="empty"

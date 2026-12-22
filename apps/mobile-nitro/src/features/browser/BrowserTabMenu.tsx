@@ -61,10 +61,12 @@ export function BrowserTabMenu(props: {
   readonly ink: string;
   readonly scheme: "light" | "dark";
   readonly onOpenOnDevice: (url: string) => void;
+  /** In the side panel: opens the browser full screen. */
+  readonly onExpand?: () => void;
   readonly onPaste?: () => void;
   readonly onReleaseControl?: () => void;
 }) {
-  const { environmentId, tab, streaming, onPaste, onReleaseControl } = props;
+  const { environmentId, tab, streaming, onExpand, onPaste, onReleaseControl } = props;
   const m = useMessages();
   const tunnelOff = useEnvironmentPreviewTunnelOff(environmentId);
   const canClose = useAtomValue(previewEnvironment.close.permissionAtom(environmentId));
@@ -96,9 +98,18 @@ export function BrowserTabMenu(props: {
     disabled: !canClose,
   });
   // The device preview has its own webview and tunnel, so it doesn't wait for the stream.
-  const openOnDevice = deviceUrl
-    ? [item("", "open-on-device", m(msg("Open on this device")), { systemImage: "iphone" })]
-    : [];
+  const openOnDevice = [
+    ...(onExpand
+      ? [
+          item("", "expand", m(msg("Expand")), {
+            systemImage: "arrow.up.left.and.arrow.down.right",
+          }),
+        ]
+      : []),
+    ...(deviceUrl
+      ? [item("", "open-on-device", m(msg("Open on this device")), { systemImage: "iphone" })]
+      : []),
+  ];
   const appearanceGroup = m(msg("Appearance"));
   const zoomGroup = m(msg`Zoom (${{ percent: Math.round(zoomFactor * 100) }}%)`);
   const viewportGroup = m(msg("Viewport"));
@@ -155,6 +166,7 @@ export function BrowserTabMenu(props: {
       });
       return;
     }
+    if (id === "expand") return onExpand?.();
     if (id === "open-on-device" && deviceUrl) return props.onOpenOnDevice(deviceUrl);
     if (id === "paste") return onPaste?.();
     if (id === "release-control") return onReleaseControl?.();

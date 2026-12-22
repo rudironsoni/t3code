@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import { Platform } from "nitro-ui-core";
 import { type EdgeInsets, useRootContext } from "nitro-ui-renderer";
 
@@ -90,10 +90,18 @@ export function useSafeArea(...edges: ReadonlyArray<Exclude<Edge, "bottom">>): E
   return useSafeAreaEdges(edges);
 }
 
+/**
+ * The edges a surrounding view already keeps clear of, like the thread's side panel, which sits
+ * inside the screen's sides and below its top: content there reads 0 for them, or it would be
+ * pushed in from edges it doesn't touch.
+ */
+export const ClearedEdgesContext = createContext<ReadonlyArray<Exclude<Edge, "bottom">>>([]);
+
 /** Only for ./bottomInsets.ts. */
 export function useSafeAreaEdges(edges: ReadonlyArray<Edge>): EdgeInsets {
   const viewController = useRootContext();
-  const key = edges.join(",");
+  const cleared = useContext(ClearedEdgesContext);
+  const key = edges.filter((edge) => !(cleared as ReadonlyArray<Edge>).includes(edge)).join(",");
   const store = useMemo(
     () => createSafeAreaStore(viewController, key === "" ? [] : (key.split(",") as Edge[])),
     [viewController, key],

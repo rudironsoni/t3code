@@ -1,7 +1,7 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { createContext, useContext } from "react";
 
-export type ThreadInspectorPreviewTarget =
+export type ThreadInspectorPreviewTarget = (
   | {
       readonly type: "thread";
       readonly environmentId: EnvironmentId;
@@ -22,7 +22,11 @@ export type ThreadInspectorPreviewTarget =
       readonly type: "localPreview";
       readonly environmentId: EnvironmentId;
       readonly url: string;
-    };
+    }
+) & {
+  /** Names this target when it is shown as a tab. */
+  readonly tab?: { readonly label: string; readonly icon: "pullRequest" };
+};
 
 /**
  * Provided by ThreadScreen on expanded split views so subagents, side chats, linked threads, and
