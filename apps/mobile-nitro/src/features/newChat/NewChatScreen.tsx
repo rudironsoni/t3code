@@ -57,7 +57,7 @@ import { alert, dismissKeyboard } from "../../ui/uikit.ts";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../home/ThreadListRow.tsx";
 import { changeRequestTermKind } from "../pull-requests/pullRequestPresentation.ts";
 import { Composer } from "../thread/Composer.tsx";
-import { useScreenSize } from "../thread/embedWidth.ts";
+import { useIsShortWindow } from "../thread/embedWidth.ts";
 import { useNewChatContext } from "./newChatContext.ts";
 import { ProjectCloneBanner } from "./ProjectCloneBanner.tsx";
 import { useDraftGitMenu } from "./useDraftGitMenu.ts";
@@ -70,8 +70,6 @@ const HEADING_PROJECT_SLOT = "\uE000";
 // The hero sits a third of the way down the space above the composer, like apps/mobile; measured
 // against it, the composer's own top margin adds a little to the third.
 const HERO_RISE = 0.37;
-// Phones in landscape are about 390–440 pt tall; iPad landscape starts at 744.
-const SHORT_SCREEN_HEIGHT = 500;
 
 /** apps/mobile's ComposerInlineControl: a quiet icon-and-label control above the draft. */
 function InlineControl(props: {
@@ -147,13 +145,11 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
   // so its pickers move above the draft like apps/mobile. Taller screens keep the hero; the keyboard's height is not known here.
   const [focused, setFocused] = useState(false);
   const posture = useIOSChromePosture();
-  const { height } = useScreenSize();
+  const shortWindow = useIsShortWindow();
   // A sent draft keeps this layout until the thread replaces it, so the hero never returns.
   const editing =
     (focused || submitting) &&
-    (posture === "duo-folded" ||
-      posture === "duo-unfolded-landscape" ||
-      (height > 0 && height < SHORT_SCREEN_HEIGHT));
+    (posture === "duo-folded" || posture === "duo-unfolded-landscape" || shortWindow);
   const pendingScratchRef = useRef<AbortController | null>(null);
   useEffect(() => {
     const cancel = () => {
