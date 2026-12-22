@@ -70,6 +70,10 @@ describe("decodePreferences", () => {
       },
       pullRequestMergeMethod: "rebase",
       pullRequestNewestFirst: false,
+      pullRequestHideTestFiles: true,
+      pullRequestHideViewedFiles: true,
+      pullRequestHideWhitespace: false,
+      pullRequestDiffLayout: "split",
       pullRequestSavedViews: [
         {
           id: "view-1",
