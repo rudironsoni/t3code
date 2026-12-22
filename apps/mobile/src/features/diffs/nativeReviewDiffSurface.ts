@@ -22,12 +22,15 @@ const NATIVE_REVIEW_DIFF_PAYLOAD_RETRY_FRAMES = 60;
 
 interface ExpoGlobalWithViewConfig {
   readonly expo?: {
-    getViewConfig?: (moduleName: string, viewName?: string) => unknown;
+    getViewConfig?: (
+      moduleName: string,
+      viewName?: string,
+    ) => { readonly validAttributes?: Readonly<Record<string, unknown>> } | null;
   };
 }
 
 export interface NativeReviewDiffRow {
-  readonly kind: "file" | "hunk" | "line" | "notice" | "comment";
+  readonly kind: "file" | "hunk" | "line" | "notice" | "comment" | "split";
   readonly id: string;
   readonly fileId?: string;
   readonly filePath?: string;
@@ -48,12 +51,18 @@ export interface NativeReviewDiffRow {
   readonly newLineNumber?: number | null;
   readonly wordDiffRanges?: ReadonlyArray<NativeReviewDiffWordDiffRange>;
   readonly commentText?: string;
+  /** Replaces the "Comment on" title of a card that opens instead of folding. */
+  readonly commentTitle?: string;
   readonly commentRangeLabel?: string;
   readonly commentSectionTitle?: string;
   /** A notice drawn in the warning colors. */
   readonly tone?: "warning";
-  /** A notice that reports taps through `onPressNotice`. */
+  /** A notice or hunk that reports taps through `onPressNotice`. */
   readonly actionable?: boolean;
+  /** JS only: which run of hidden lines a hunk row opens. */
+  readonly contextGap?: number;
+  /** A split row's old and new line; one entry is an unchanged line shown in both columns. */
+  readonly sides?: ReadonlyArray<NativeReviewDiffRow | null>;
   /** Where a cut line's note starts in `content`. */
   readonly noteStart?: number;
 }
@@ -85,6 +94,8 @@ export interface NativeReviewDiffTheme {
   readonly deleteText: string;
   readonly warningText: string;
   readonly warningBackground: string;
+  /** Selected lines: a tint over the row and a bar at its edge. */
+  readonly selection: string;
 }
 
 export interface NativeReviewDiffStyle {
@@ -135,6 +146,8 @@ export interface NativeReviewDiffViewProps extends ViewProps {
   readonly viewedFileIdsJson?: string;
   readonly selectedRowIdsJson?: string;
   readonly collapsedCommentIdsJson?: string;
+  /** `DiffSearchMarks` from client-runtime; see `supportsNativeReviewDiffTools`. */
+  readonly searchMatchesJson?: string;
   readonly appearanceScheme: "light" | "dark";
   readonly themeJson: string;
   readonly styleJson?: string;
@@ -173,6 +186,8 @@ export interface NativeReviewDiffViewProps extends ViewProps {
 }
 
 export interface NativeReviewDiffViewHandle {
+  /** Waits for a row whose file is folded; see `supportsNativeReviewDiffTools`. */
+  readonly scrollToRow: (rowId: string, column: number, animated?: boolean) => Promise<void>;
   readonly scrollToFile: (fileId: string, animated?: boolean) => Promise<void>;
   readonly scrollToTop: (animated?: boolean) => Promise<void>;
 }
@@ -185,6 +200,7 @@ interface NativeReviewDiffViewRef {
   readonly setRowsJson: (rowsJson: string, contentResetKey: string) => Promise<void>;
   readonly setTokensJson: (tokensJson: string) => Promise<void>;
   readonly setTokensPatchJson: (tokensPatchJson: string) => Promise<boolean>;
+  readonly scrollToRow?: (rowId: string, column: number, animated: boolean) => Promise<void>;
   readonly scrollToFile: (fileId: string, animated: boolean) => Promise<void>;
   readonly scrollToTop: (animated: boolean) => Promise<void>;
 }
@@ -295,6 +311,15 @@ function getExpoViewConfig(moduleName: string) {
   );
 }
 
+/**
+ * Whether the installed view draws split rows and search matches and reports taps on hunk rows.
+ * Builds from before those lack `searchMatchesJson`.
+ */
+export function supportsNativeReviewDiffTools(): boolean {
+  const config = getExpoViewConfig(NATIVE_REVIEW_DIFF_MODULE_NAME);
+  return config?.validAttributes?.searchMatchesJson !== undefined;
+}
+
 function NativeReviewDiffView(props: NativeReviewDiffViewProps) {
   const messages = useMessages();
   const [failedRowsJson, setFailedRowsJson] = useState<string | null>(null);
@@ -403,6 +428,9 @@ function NativeReviewDiffContent(
   useImperativeHandle(
     nativeViewRef,
     () => ({
+      scrollToRow: async (rowId, column, animated = true) => {
+        await nativeRef.current?.scrollToRow?.(rowId, column, animated);
+      },
       scrollToFile: async (fileId, animated = true) => {
         await nativeRef.current?.scrollToFile(fileId, animated);
       },

@@ -5,6 +5,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -43,6 +47,7 @@ class T3ReviewDiffView(context: Context, appContext: AppContext) : ExpoView(cont
   private var pendingInitialScroll = false
   private var initialFileId: String? = null
   private var pendingScrollFileId: String? = null
+  private var pendingRowScroll: PendingRowScroll? = null
   private var lastVisibleFileId: String? = null
   private var tokensResetKey = ""
   private var contentResetKey = ""
@@ -114,6 +119,7 @@ class T3ReviewDiffView(context: Context, appContext: AppContext) : ExpoView(cont
     lastVisibleFileId = null
     pendingInitialScroll = true
     pendingScrollFileId = initialFileId
+    pendingRowScroll = null
     canvasView.setVerticalOffset(0)
     canvasView.resetHorizontalOffsets()
     applyPendingInitialScroll()
@@ -133,6 +139,10 @@ class T3ReviewDiffView(context: Context, appContext: AppContext) : ExpoView(cont
   fun setSelectedRowIdsJson(value: String) {
     selectedRowIds = parseStringSet(value)
     canvasView.selectedRowIds = selectedRowIds
+  }
+
+  fun setSearchMatchesJson(value: String) {
+    canvasView.searchMatches = parseSearchMatches(value)
   }
 
   fun setCollapsedCommentIdsJson(value: String) {
@@ -262,6 +272,12 @@ class T3ReviewDiffView(context: Context, appContext: AppContext) : ExpoView(cont
     scrollToY(canvasView.rowTop(index), animated)
   }
 
+  /** Waits for the row when its file is still folded or its rows are still being decoded. */
+  fun scrollToRow(rowId: String, column: Int, animated: Boolean) {
+    pendingRowScroll = PendingRowScroll(rowId, column, animated)
+    applyPendingRowScroll()
+  }
+
   fun setScrollEnabled(enabled: Boolean) {
     scrollEnabled = enabled
     if (!enabled) {
@@ -278,6 +294,7 @@ class T3ReviewDiffView(context: Context, appContext: AppContext) : ExpoView(cont
   override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
     when (event.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
+        pendingRowScroll = null
         verticalScroller.forceFinished(true)
         horizontalScroller.forceFinished(true)
         dragAxis = null
@@ -427,6 +444,7 @@ class T3ReviewDiffView(context: Context, appContext: AppContext) : ExpoView(cont
     canvasView.viewedFileIds = viewedFileIds
     canvasView.selectedRowIds = selectedRowIds
     applyPendingInitialScroll()
+    applyPendingRowScroll()
   }
 
   private fun handleRowTap(row: DiffRow, gesture: String, target: RowTapTarget) {
@@ -440,7 +458,7 @@ class T3ReviewDiffView(context: Context, appContext: AppContext) : ExpoView(cont
         }
       }
       "comment" -> onToggleComment(mapOf("commentId" to row.id))
-      "notice" -> if (gesture == "tap" && row.actionable) {
+      "notice", "hunk" -> if (gesture == "tap" && row.actionable) {
         onPressNotice(mapOf("rowId" to row.id, "fileId" to row.resolvedFileId))
       }
       "line" -> {
@@ -488,6 +506,19 @@ class T3ReviewDiffView(context: Context, appContext: AppContext) : ExpoView(cont
     canvasView.setViewportEventsPaused(false)
   }
 
+  @Suppress("ReturnCount")
+  private fun applyPendingRowScroll() {
+    val pending = pendingRowScroll ?: return
+    if (canvasView.width <= 0 || canvasView.height <= 0) return
+    val index = visibleRows.indexOfFirst { row ->
+      row.id == pending.rowId || row.sides.any { it?.id == pending.rowId }
+    }
+    if (index < 0) return
+    pendingRowScroll = null
+    canvasView.revealColumn(pending.column)
+    canvasView.offsetRevealingRow(index)?.let { scrollToY(it, pending.animated) }
+  }
+
   private fun scrollToY(y: Int, animated: Boolean) {
     val target = y.coerceIn(0, canvasView.maxVerticalOffset())
     if (animated) {
@@ -512,6 +543,12 @@ class T3ReviewDiffView(context: Context, appContext: AppContext) : ExpoView(cont
     HORIZONTAL
   }
 }
+
+private data class PendingRowScroll(
+  val rowId: String,
+  val column: Int,
+  val animated: Boolean
+)
 
 private enum class RowTapTarget {
   ROW,
@@ -548,14 +585,39 @@ internal data class DiffRow(
   val commentSectionTitle: String,
   /** A notice drawn in the warning colors. */
   val tone: String = "",
-  /** A notice that reports taps through `onPressNotice`. */
+  /** A notice or hunk that reports taps through `onPressNotice`. */
   val actionable: Boolean = false,
   /** Where a cut line's note starts in `content`. */
-  val noteStart: Int? = null
+  val noteStart: Int? = null,
+  /** A split row's old and new line; one entry is an unchanged line shown in both columns. */
+  val sides: List<DiffRow?> = emptyList(),
+  /** Replaces the "Comment on" title of a card that opens instead of folding. */
+  val commentTitle: String = ""
 ) {
   val resolvedFileId: String get() = fileId.ifEmpty { id }
   val isPlainAscii: Boolean = content.all { it in ' '..'~' }
+
+  fun side(column: Int): DiffRow? = if (sides.size == 1) sides[0] else sides.getOrNull(column)
 }
+
+internal inline fun List<DiffRow>.forEachCodeRow(action: (DiffRow) -> Unit) {
+  for (row in this) {
+    if (row.sides.isEmpty()) {
+      action(row)
+    } else {
+      for (side in row.sides) if (side != null) action(side)
+    }
+  }
+}
+
+internal fun codeColumnWidth(rows: List<DiffRow>, width: Int): Int =
+  if (rows.any { it.sides.isNotEmpty() }) width / 2 else width
+
+internal data class DiffSearchMatches(
+  val rangesByRowId: Map<String, List<DiffWordDiffRange>> = emptyMap(),
+  val currentRowId: String = "",
+  val currentStart: Int = -1
+)
 
 internal data class DiffWordDiffRange(
   val start: Int,
@@ -583,7 +645,8 @@ internal data class DiffTheme(
   val addText: Int,
   val deleteText: Int,
   val warningText: Int,
-  val warningBackground: Int
+  val warningBackground: Int,
+  val selection: Int
 ) {
   companion object {
     fun fallback(scheme: String): DiffTheme = if (scheme == "dark") {
@@ -603,6 +666,7 @@ internal data class DiffTheme(
         deleteText = Color.rgb(255, 103, 98),
         warningText = Color.rgb(250, 204, 102),
         warningBackground = Color.rgb(51, 38, 13),
+        selection = Color.rgb(105, 177, 255),
       )
     } else {
       DiffTheme(
@@ -621,6 +685,7 @@ internal data class DiffTheme(
         deleteText = Color.rgb(190, 38, 48),
         warningText = Color.rgb(140, 92, 0),
         warningBackground = Color.rgb(255, 245, 214),
+        selection = Color.rgb(0, 159, 255),
       )
     }
 
@@ -642,6 +707,7 @@ internal data class DiffTheme(
         deleteText = color(json, "deleteText", fallback.deleteText),
         warningText = color(json, "warningText", fallback.warningText),
         warningBackground = color(json, "warningBackground", fallback.warningBackground),
+        selection = color(json, "selection", fallback.selection),
       )
     } catch (_: Exception) {
       fallback
@@ -772,6 +838,8 @@ private class DiffCanvasView(context: Context) : View(context) {
   private val backgroundPaint = drawing.backgroundPaint
   private val borderPaint = drawing.borderPaint
   private val textPaint = drawing.textPaint
+  private val commentPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+  private val commentLayouts = mutableMapOf<String, StaticLayout>()
   private val boldTextPaint = drawing.uiPaint
   private val gestureDetector = GestureDetector(
     context,
@@ -793,13 +861,14 @@ private class DiffCanvasView(context: Context) : View(context) {
           } else {
             RowTapTarget.ROW
           }
-          onRowTap?.invoke(hit.row, "tap", target)
+          lineAt(hit.row, event.x)?.let { onRowTap?.invoke(it, "tap", target) }
         }
         return true
       }
 
       override fun onLongPress(event: MotionEvent) {
         rowHitAt(event.y)?.row
+          ?.let { lineAt(it, event.x) }
           ?.takeIf { it.kind == "line" }
           ?.let { onRowTap?.invoke(it, "longPress", RowTapTarget.ROW) }
       }
@@ -813,6 +882,8 @@ private class DiffCanvasView(context: Context) : View(context) {
   private var horizontalOffset = 0
 
   private var contentWidthPx = 0
+  private var split = false
+  private val columnWidth: Int get() = if (split) width / 2 else width
   private val headerPathOffsetsByFileId = mutableMapOf<String, Int>()
   private val headerCounts = FileHeaderCountCache(FILE_HEADER_COUNT_GAP_DP * density)
   private var lastVisibleRange: Pair<Int, Int>? = null
@@ -820,6 +891,7 @@ private class DiffCanvasView(context: Context) : View(context) {
   var rows: List<DiffRow> = emptyList()
     set(value) {
       field = value
+      split = value.any { it.sides.isNotEmpty() }
       headerCounts.clear()
       fileHeaderIndices = indexFileHeaders(value)
       headerPathOffsetsByFileId.keys.retainAll(
@@ -862,6 +934,11 @@ private class DiffCanvasView(context: Context) : View(context) {
       field = value
       invalidate()
     }
+  var searchMatches = DiffSearchMatches()
+    set(value) {
+      field = value
+      invalidate()
+    }
   var theme: DiffTheme = DiffTheme.fallback("light")
     set(value) {
       field = value
@@ -898,7 +975,7 @@ private class DiffCanvasView(context: Context) : View(context) {
 
   override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
     super.onSizeChanged(width, height, oldWidth, oldHeight)
-    if (style.wordWrap && width != oldWidth) layoutRows()
+    if (width != oldWidth && (style.wordWrap || rows.any { it.kind == "comment" })) layoutRows()
     onViewportSizeChanged?.invoke()
     setVerticalOffset(verticalOffset)
     setHorizontalOffset(horizontalOffset)
@@ -929,6 +1006,21 @@ private class DiffCanvasView(context: Context) : View(context) {
   override fun onTouchEvent(event: MotionEvent): Boolean = gestureDetector.onTouchEvent(event)
 
   fun rowTop(index: Int): Int = rowOffsets[index.coerceIn(0, max(0, rowOffsets.size - 2))]
+
+  /** Null when the row already shows below the pinned header. */
+  fun offsetRevealingRow(index: Int): Int? {
+    val viewport = height - paddingBottom
+    val shown = rowOffsets[index] >= verticalOffset + style.fileHeaderHeightPx &&
+      rowOffsets[index + 1] <= verticalOffset + viewport
+    return if (shown) null else rowOffsets[index] - (viewport * 0.3f).toInt()
+  }
+
+  fun revealColumn(column: Int) {
+    val visible = columnWidth - style.changeBarWidthPx - style.gutterWidthPx
+    val x = style.codePaddingPx + column * drawing.characterWidth(style)
+    if (x >= horizontalOffset && x <= horizontalOffset + visible * 0.8f) return
+    setHorizontalOffset((x - visible * 0.3f).toInt())
+  }
 
   fun setVerticalOffset(value: Int) {
     val maxOffset = maxVerticalOffset()
@@ -969,7 +1061,7 @@ private class DiffCanvasView(context: Context) : View(context) {
   fun horizontalOffset(): Int = horizontalOffset
 
   fun maxHorizontalOffset(): Int =
-    if (codeWrap.enabled) 0 else max(0, contentWidthPx - width)
+    if (codeWrap.enabled) 0 else max(0, contentWidthPx - columnWidth)
 
   fun maxHorizontalOffset(target: HorizontalPanTarget): Int =
     if (target.kind == HorizontalPanKind.FILE_HEADER_PATH) {
@@ -1005,7 +1097,8 @@ private class DiffCanvasView(context: Context) : View(context) {
     val anchorIndex = if (preserveAnchor && rows.isNotEmpty()) rowIndexAt(verticalOffset) else null
     val intraRowOffset = anchorIndex?.let { verticalOffset - rowOffsets[it] } ?: 0
     contentWidthPx = drawing.contentWidth(rows, tokensByRowId, style)
-    codeWrap = drawing.codeWrapLayout(rows, tokensByRowId, style, width)
+    codeWrap = drawing.codeWrapLayout(rows, tokensByRowId, style, columnWidth)
+    commentLayouts.clear()
     rowOffsets = IntArray(rows.size + 1)
     rows.forEachIndexed { index, row ->
       rowOffsets[index + 1] = rowOffsets[index] + rowHeight(row)
@@ -1026,13 +1119,24 @@ private class DiffCanvasView(context: Context) : View(context) {
     "comment" -> if (collapsedCommentIds.contains(row.id)) {
       (44 * density).toInt()
     } else {
-      (124 * density).toInt()
+      commentLayout(row).height + (52 * density).toInt()
     }
     "line" -> codeWrap.rowHeight(row, style.rowHeightPx.toInt())
+    "split" -> row.sides.maxOfOrNull { side ->
+      side?.let { codeWrap.rowHeight(it, style.rowHeightPx.toInt()) } ?: 0
+    } ?: style.rowHeightPx.toInt()
+    "hunk" -> if (row.actionable) {
+      max(style.rowHeightPx, 36 * density).toInt()
+    } else {
+      style.rowHeightPx.toInt()
+    }
     else -> style.rowHeightPx.toInt()
   }.coerceAtLeast(1)
 
   private fun rowIndexAt(y: Int): Int = rowIndexAtOffset(y, rowOffsets, rows.size)
+
+  private fun lineAt(row: DiffRow, x: Float): DiffRow? =
+    if (row.sides.isEmpty()) row else row.side(if (x < columnWidth) 0 else 1)
 
   private fun rowHitAt(y: Float): RowHit? {
     stickyFileHeader(firstVisibleRow())?.let { sticky ->
@@ -1076,6 +1180,7 @@ private class DiffCanvasView(context: Context) : View(context) {
       "hunk" -> drawHunkRow(canvas, row, top, bottom)
       "notice" -> drawNoticeRow(canvas, row, top, bottom)
       "comment" -> drawCommentRow(canvas, row, top, bottom)
+      "split" -> drawSplitRow(canvas, row, top, bottom)
       else -> drawLineRow(canvas, row, top, bottom)
     }
   }
@@ -1225,6 +1330,17 @@ private class DiffCanvasView(context: Context) : View(context) {
         textPaint,
       )
     }
+    if (row.actionable) {
+      val centerX = (style.changeBarWidthPx + style.gutterWidthPx) / 2f
+      val centerY = (top + bottom) / 2f
+      val radius = 10f * density
+      drawing.drawDisclosureChevron(
+        canvas,
+        RectF(centerX - radius, centerY - radius, centerX + radius, centerY + radius),
+        theme.hunkText,
+        collapsed = true,
+      )
+    }
   }
 
   private fun drawNoticeRow(canvas: Canvas, row: DiffRow, top: Int, bottom: Int) {
@@ -1253,6 +1369,25 @@ private class DiffCanvasView(context: Context) : View(context) {
     drawBottomBorder(canvas, bottom)
   }
 
+  /** A comment card is as tall as its wrapped text, up to a line limit. */
+  private fun commentLayout(row: DiffRow): StaticLayout = commentLayouts.getOrPut(row.id) {
+    drawing.configureUiPaint(
+      paint = commentPaint,
+      color = theme.text,
+      size = style.fileHeaderSubtextFontSizePx,
+      weight = style.fileHeaderSubtextFontWeight,
+    )
+    val text = row.commentText.trim().ifEmpty { "Comment" }
+    val textWidth = (width - 40 * density).toInt().coerceAtLeast((24 * density).toInt())
+    StaticLayout.Builder.obtain(text, 0, text.length, commentPaint, textWidth)
+      .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+      .setIncludePad(false)
+      .setLineSpacing(2 * density, 1f)
+      .setMaxLines(COMMENT_MAX_LINES)
+      .setEllipsize(TextUtils.TruncateAt.END)
+      .build()
+  }
+
   private fun drawCommentRow(canvas: Canvas, row: DiffRow, top: Int, bottom: Int) {
     fill(canvas, theme.background, 0f, top.toFloat(), width.toFloat(), bottom.toFloat())
     val cardRect = RectF(
@@ -1276,14 +1411,19 @@ private class DiffCanvasView(context: Context) : View(context) {
       cardRect.left + 26f * density,
       cardRect.top + 27f * density,
     )
-    drawing.drawDisclosureChevron(canvas, chevronRect, theme.mutedText, collapsed)
+    drawing.drawDisclosureChevron(
+      canvas,
+      chevronRect,
+      theme.mutedText,
+      collapsed || row.commentTitle.isNotEmpty(),
+    )
     drawing.configureUiPaint(
       paint = textPaint,
       color = theme.mutedText,
       size = style.fileHeaderSubtextFontSizePx,
       weight = style.fileHeaderSubtextFontWeight,
     )
-    val title = "Comment on ${row.commentRangeLabel.ifEmpty { "line" }}"
+    val title = row.commentTitle.ifEmpty { "Comment on ${row.commentRangeLabel.ifEmpty { "line" }}" }
     canvas.drawText(
       ellipsize(title, textPaint, cardRect.right - chevronRect.right - 20f * density),
       chevronRect.right + 10f * density,
@@ -1291,23 +1431,42 @@ private class DiffCanvasView(context: Context) : View(context) {
       textPaint,
     )
     if (!collapsed) {
-      textPaint.color = theme.text
-      val bodyX = cardRect.left + 18f * density
-      canvas.drawText(
-        ellipsize(
-          row.commentText.ifEmpty { "Comment" },
-          textPaint,
-          cardRect.right - bodyX - 18f * density
-        ),
-        bodyX,
-        cardRect.top + 58f * density,
-        textPaint,
-      )
+      val layout = commentLayout(row)
+      commentPaint.color = theme.text
+      canvas.save()
+      canvas.translate(cardRect.left + 12f * density, cardRect.top + 32f * density)
+      layout.draw(canvas)
+      canvas.restore()
     }
   }
 
+  private fun drawSplitRow(canvas: Canvas, row: DiffRow, top: Int, bottom: Int) {
+    for (column in 0..1) {
+      val left = (column * columnWidth).toFloat()
+      val right = if (column == 0) columnWidth.toFloat() else width.toFloat()
+      canvas.save()
+      canvas.clipRect(left, top.toFloat(), right, bottom.toFloat())
+      canvas.translate(left, 0f)
+      val side = row.side(column)
+      if (side == null) {
+        fill(canvas, theme.headerBackground, 0f, top.toFloat(), right - left, bottom.toFloat())
+      } else {
+        drawLineRow(canvas, side, top, bottom, oldSide = column == 0)
+      }
+      canvas.restore()
+    }
+    val divider = columnWidth.toFloat()
+    fill(canvas, theme.border, divider, top.toFloat(), divider + density, bottom.toFloat())
+  }
+
   @Suppress("CyclomaticComplexMethod")
-  private fun drawLineRow(canvas: Canvas, row: DiffRow, top: Int, bottom: Int) {
+  private fun drawLineRow(
+    canvas: Canvas,
+    row: DiffRow,
+    top: Int,
+    bottom: Int,
+    oldSide: Boolean = false
+  ) {
     val background = when (row.change) {
       "add" -> theme.addBackground
       "delete" -> theme.deleteBackground
@@ -1335,10 +1494,19 @@ private class DiffCanvasView(context: Context) : View(context) {
     }
     val selected = selectedRowIds.contains(row.id)
     if (selected) {
+      // Translucent, so an added or removed line keeps its color under the tint.
+      fill(
+        canvas,
+        withAlpha(theme.selection, 56),
+        0f,
+        top.toFloat(),
+        width.toFloat(),
+        bottom.toFloat(),
+      )
       // Source files hide the change bar (width 0); the selection marker still needs to show.
       fill(
         canvas,
-        withAlpha(theme.hunkText, 242),
+        theme.selection,
         0f,
         top.toFloat(),
         maxOf(style.changeBarWidthPx, 4f * density),
@@ -1354,14 +1522,36 @@ private class DiffCanvasView(context: Context) : View(context) {
       val baseline = lines.baseline(top, firstLineBottom, textPaint)
       val tokens = tokensByRowId[row.id]
       drawing.drawWordDiffRanges(canvas, row, tokens, codeX, top, firstLineBottom, lines, style)
+      searchMatches.rangesByRowId[row.id]?.let { ranges ->
+        val current = if (row.id == searchMatches.currentRowId) searchMatches.currentStart else -1
+        drawing.drawSearchMatches(
+          canvas,
+          row,
+          tokens,
+          ranges,
+          current,
+          codeX,
+          top,
+          firstLineBottom,
+          lines,
+          style,
+        )
+      }
       drawing.drawCode(canvas, row, tokens, codeX, baseline, style, lines)
     }
 
-    drawLineNumber(canvas, row, top, firstLineBottom)
+    drawLineNumber(canvas, row, top, firstLineBottom, oldSide)
   }
 
-  private fun drawLineNumber(canvas: Canvas, row: DiffRow, top: Int, bottom: Int) {
-    val lineNumber = row.newLineNumber ?: row.oldLineNumber ?: return
+  private fun drawLineNumber(
+    canvas: Canvas,
+    row: DiffRow,
+    top: Int,
+    bottom: Int,
+    oldSide: Boolean
+  ) {
+    val newNumber = if (oldSide) null else row.newLineNumber
+    val lineNumber = newNumber ?: row.oldLineNumber ?: return
     drawing.configureMonospacePaint(
       color = drawing.lineNumberColor(row.change),
       size = style.lineNumberFontSizePx,
@@ -1417,7 +1607,7 @@ private class DiffCanvasView(context: Context) : View(context) {
     val maxOffset = maxHorizontalOffset()
     if (maxOffset <= 0 || width <= 0) return
     val trackWidth = width.toFloat()
-    val thumbWidth = max(24f * density, trackWidth * trackWidth / contentWidthPx)
+    val thumbWidth = max(24f * density, trackWidth * columnWidth / contentWidthPx)
     val thumbTravel = trackWidth - thumbWidth
     val left = thumbTravel * horizontalOffset / maxOffset
     fill(
@@ -1475,6 +1665,7 @@ private fun centeredBaseline(top: Int, bottom: Int, paint: Paint): Float {
 // A single-line preview never shows this many characters, so longer text is cut before measuring.
 private const val ELLIPSIZE_MAX_CHARS = 500
 private const val FILE_HEADER_COUNT_GAP_DP = 4f
+private const val COMMENT_MAX_LINES = 6
 
 private fun ellipsize(value: String, paint: Paint, width: Float): String {
   val truncated = value.length > ELLIPSIZE_MAX_CHARS
@@ -1511,33 +1702,52 @@ private fun parseRows(value: String, isCancelled: () -> Boolean): List<DiffRow> 
     val array = JSONArray(value)
     List(array.length()) { index ->
       if (isCancelled()) return emptyList()
-      val row = array.getJSONObject(index)
-      DiffRow(
-        kind = row.optString("kind"),
-        id = row.optString("id"),
-        fileId = row.optString("fileId"),
-        filePath = row.optString("filePath"),
-        previousPath = row.optNullableString("previousPath"),
-        changeType = row.optString("changeType"),
-        additions = row.optInt("additions"),
-        deletions = row.optInt("deletions"),
-        text = row.optString("text"),
-        content = row.optString("content"),
-        change = row.optString("change", "context"),
-        oldLineNumber = row.optNullableInt("oldLineNumber"),
-        newLineNumber = row.optNullableInt("newLineNumber"),
-        wordDiffRanges = row.optJSONArray("wordDiffRanges")?.let(::parseWordDiffRanges).orEmpty(),
-        commentText = row.optString("commentText"),
-        commentRangeLabel = row.optString("commentRangeLabel"),
-        commentSectionTitle = row.optString("commentSectionTitle"),
-        tone = row.optString("tone"),
-        actionable = row.optBoolean("actionable"),
-        noteStart = row.optNullableInt("noteStart"),
-      )
+      parseRow(array.getJSONObject(index))
     }
   } catch (_: Exception) {
     emptyList()
   }
+}
+
+private fun parseRow(row: JSONObject): DiffRow = DiffRow(
+  kind = row.optString("kind"),
+  id = row.optString("id"),
+  fileId = row.optString("fileId"),
+  filePath = row.optString("filePath"),
+  previousPath = row.optNullableString("previousPath"),
+  changeType = row.optString("changeType"),
+  additions = row.optInt("additions"),
+  deletions = row.optInt("deletions"),
+  text = row.optString("text"),
+  content = row.optString("content"),
+  change = row.optString("change", "context"),
+  oldLineNumber = row.optNullableInt("oldLineNumber"),
+  newLineNumber = row.optNullableInt("newLineNumber"),
+  wordDiffRanges = row.optJSONArray("wordDiffRanges")?.let(::parseWordDiffRanges).orEmpty(),
+  commentText = row.optString("commentText"),
+  commentRangeLabel = row.optString("commentRangeLabel"),
+  commentTitle = row.optString("commentTitle"),
+  commentSectionTitle = row.optString("commentSectionTitle"),
+  tone = row.optString("tone"),
+  actionable = row.optBoolean("actionable"),
+  noteStart = row.optNullableInt("noteStart"),
+  sides = row.optJSONArray("sides")?.let { sides ->
+    List(sides.length()) { index -> sides.optJSONObject(index)?.let(::parseRow) }
+  }.orEmpty(),
+)
+
+private fun parseSearchMatches(value: String): DiffSearchMatches = try {
+  val json = JSONObject(value)
+  val ranges = json.getJSONObject("rangesByRowId")
+  DiffSearchMatches(
+    rangesByRowId = ranges.keys().asSequence().associateWith { rowId ->
+      parseWordDiffRanges(ranges.getJSONArray(rowId))
+    },
+    currentRowId = json.optString("currentRowId"),
+    currentStart = json.optInt("currentStart", -1),
+  )
+} catch (_: Exception) {
+  DiffSearchMatches()
 }
 
 private fun parseWordDiffRanges(value: JSONArray): List<DiffWordDiffRange> = buildList {
