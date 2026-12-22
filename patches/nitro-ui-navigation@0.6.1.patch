@@ -1219,7 +1219,7 @@ new file mode 100644
 index 0000000000000000000000000000000000000000..7eb6e7ae25a4be5f79b4c3bf49944afea0dd2ccd
 --- /dev/null
 +++ b/android/src/main/java/com/margelo/nitro/navigation/DockedTabBar.kt
-@@ -0,0 +1,626 @@
+@@ -0,0 +1,633 @@
 +package com.margelo.nitro.navigation
 +
 +import android.animation.ValueAnimator
@@ -1424,6 +1424,13 @@ index 0000000000000000000000000000000000000000..7eb6e7ae25a4be5f79b4c3bf49944afe
 +  private fun slotCenter(index: Int): Float {
 +    val slot = row.getChildAt(index) ?: return 0f
 +    return row.left + slot.left + slot.width / 2f
++  }
++
++  /** Where the last tab's pill ends in a full-width bar [barWidth] px wide, whose row is centered between the insets. */
++  fun lastPillEnd(barWidth: Int, insetLeft: Int, insetRight: Int): Float {
++    val available = (barWidth - insetLeft - insetRight).coerceAtLeast(0)
++    val slotWidth = minOf(dp(SLOT_WIDTH_DP), available / slots.size.coerceAtLeast(1).toFloat())
++    return insetLeft + (available + slotWidth * slots.size) / 2f - (slotWidth - dp(pillWidthDp)) / 2f
 +  }
 +
 +  private fun indexAt(x: Float): Int {
@@ -3350,7 +3357,7 @@ index 22f0b321ab2f55a6f9f1837c7004ed74c6985786..cf147fd22a171bb20e7fa460a401d8c2
    }
  
    override fun onActivityDetached() {
-@@ -181,29 +396,226 @@ private constructor(
+@@ -181,29 +396,237 @@ private constructor(
    }
  
    private fun updateMenu() {
@@ -3482,7 +3489,18 @@ index 22f0b321ab2f55a6f9f1837c7004ed74c6985786..cf147fd22a171bb20e7fa460a401d8c2
 +      val above = if (inSidebar) barHeight + gutter else bar.height.takeIf { it > 0 } ?: (insetBottom + dp(DockedTabBar.BAR_HEIGHT_DP))
 +      val nextLeft = if (inSidebar) (cardLeft + cardWidth - dp(FAB_EDGE_DP) - sizePx).coerceAtLeast(cardLeft) else 0
 +      val nextRight = if (inSidebar) 0 else max(insetRight, dp(FAB_EDGE_DP))
-+      val nextBottom = above + dp(FAB_EDGE_DP)
++      // A landscape bar with room beside its tabs takes the button, which would otherwise cover one of
++      // the few rows above. In split screen the tabs can reach the edge, so the button stays above.
++      val besideTabs =
++        !inSidebar &&
++          container.width > container.height &&
++          bar.lastPillEnd(container.width, insetLeft, insetRight) + dp(8) <= container.width - nextRight - sizePx
++      val nextBottom =
++        if (besideTabs) {
++          insetBottom + ((above - insetBottom - sizePx) / 2).coerceAtLeast(0)
++        } else {
++          above + dp(FAB_EDGE_DP)
++        }
 +      if (
 +        fabLp.width != sizePx ||
 +        fabLp.height != sizePx ||
@@ -3595,7 +3613,7 @@ index 22f0b321ab2f55a6f9f1837c7004ed74c6985786..cf147fd22a171bb20e7fa460a401d8c2
    }
  
    private fun updateScreens() {
-@@ -216,6 +628,12 @@ private constructor(
+@@ -216,6 +639,12 @@ private constructor(
      val active = screens.getOrNull(selected)?.fragment
      val transaction = manager.beginTransaction()
      transaction.setReorderingAllowed(true)
@@ -3608,7 +3626,7 @@ index 22f0b321ab2f55a6f9f1837c7004ed74c6985786..cf147fd22a171bb20e7fa460a401d8c2
      for (fragment in manager.fragments) {
        if (fragment.id == content.id && fragment !in expected) transaction.remove(fragment)
      }
-@@ -231,45 +649,352 @@ private constructor(
+@@ -231,45 +660,352 @@ private constructor(
      }
      transaction.setPrimaryNavigationFragment(active)
      transaction.commitNow()
