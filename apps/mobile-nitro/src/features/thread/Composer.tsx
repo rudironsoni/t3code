@@ -156,6 +156,7 @@ import {
   type ComposerEditorHandle,
   type ComposerEditorState,
 } from "../../ui/ComposerEditor.tsx";
+import { ComposerBacking } from "../../ui/ComposerBacking.tsx";
 import { useAppearanceTypography } from "../../ui/fonts.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { MenuOverlay } from "../../ui/MenuButton.tsx";
@@ -1877,6 +1878,7 @@ export const Composer = memo(function Composer(props: {
         onExpandSkill={menuExpandSkill}
         onAddSecret={canAddSecret ? addSecret : null}
       />
+      <ComposerBacking bottom={composerBottom} />
       {recording || transcribing ? <DictationLevelPill levels={dictation.levels} /> : null}
       {props.accessory}
       {props.run?.userInput ? (

@@ -5,6 +5,7 @@ import { LiquidGlassView } from "nitro-ui-glass";
 import { Text, TextInput, type TextInputRef, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
+import { ComposerBacking } from "../../ui/ComposerBacking.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
@@ -167,6 +168,7 @@ export function CommentComposer(props: {
         gap: 6,
       }}
     >
+      <ComposerBacking bottom={(props.bottomInset ?? bottomInset) + 8} />
       {error === null ? null : (
         <Text
           fontSize={13}
