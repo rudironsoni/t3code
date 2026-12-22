@@ -1,6 +1,9 @@
+import { pullRequestCommentPreview } from "@t3tools/client-runtime/pull-request-markdown";
+import type { PendingReviewComment } from "@t3tools/client-runtime/pull-request-review-drafts";
 import type { DiffRow } from "@t3tools/client-runtime/review-guide-tour";
 import type { PullRequestReviewGuideStop } from "@t3tools/contracts/pullRequestReviewGuide";
 import { msg, plural, part } from "gt-i18n";
+import { Fragment } from "react";
 import { Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../../i18n/messages.ts";
@@ -191,6 +194,7 @@ export function GuideStartRow(props: {
     <View
       layout={{
         flexDirection: "row",
+        flexWrap: "wrap",
         justifyContent: "flex-end",
         gap: 8,
         paddingLeft: 16,
@@ -223,6 +227,12 @@ export function CodeExcerpt(props: {
   readonly rows: ReadonlyArray<DiffRow>;
   readonly placeholder: string;
   readonly onOpen: () => void;
+  /** The first and last picked rows. */
+  readonly picked: { readonly start: number; readonly end: number } | null;
+  /** Unset when nothing can be done with lines. */
+  readonly onPressRow?: (index: number) => void;
+  readonly draftsOn: (row: DiffRow) => ReadonlyArray<PendingReviewComment>;
+  readonly onOpenDraft: (draft: PendingReviewComment) => void;
 }) {
   const m = useMessages();
   const theme = useTheme();
@@ -269,36 +279,66 @@ export function CodeExcerpt(props: {
         </Text>
       ) : (
         <View layout={{ paddingTop: 4, paddingBottom: 4 }}>
-          {shown.map((row) => (
-            <View
-              key={`${row.hunk}:${row.kind}:${row.oldAt}:${row.newAt}`}
-              layout={{ flexDirection: "row", gap: 8, paddingLeft: 8, paddingRight: 8 }}
-              style={
-                row.kind === "addition"
-                  ? { background: diffTheme.addBackground }
-                  : row.kind === "deletion"
-                    ? { background: diffTheme.deleteBackground }
-                    : {}
-              }
-            >
-              <Text
-                fontSize={12}
-                color={diffTheme.mutedText}
-                layout={{ width: 36 }}
-                textAlign="end"
+          {shown.map((row, index) => (
+            <Fragment key={`${row.hunk}:${row.kind}:${row.oldAt}:${row.newAt}`}>
+              <Pressable
+                onPress={() => props.onPressRow?.(index)}
+                disabled={props.onPressRow === undefined}
+                layout={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 8,
+                  minHeight: 24,
+                  paddingLeft: 8,
+                  paddingRight: 8,
+                }}
+                style={{
+                  background:
+                    props.picked !== null &&
+                    index >= props.picked.start &&
+                    index <= props.picked.end
+                      ? theme.splitSelection
+                      : row.kind === "addition"
+                        ? diffTheme.addBackground
+                        : row.kind === "deletion"
+                          ? diffTheme.deleteBackground
+                          : diffTheme.background,
+                }}
               >
-                {String((row.kind === "deletion" ? row.oldLine : row.newLine) ?? "")}
-              </Text>
-              <Text
-                fontSize={12}
-                color={diffTheme.text}
-                numberOfLines={1}
-                iosRenderer="label"
-                layout={{ flex: 1 }}
-              >
-                {`${row.kind === "addition" ? "+" : row.kind === "deletion" ? "-" : " "} ${row.text}`}
-              </Text>
-            </View>
+                <Text
+                  fontSize={12}
+                  color={diffTheme.mutedText}
+                  layout={{ width: 36 }}
+                  textAlign="end"
+                >
+                  {String((row.kind === "deletion" ? row.oldLine : row.newLine) ?? "")}
+                </Text>
+                <Text
+                  fontSize={12}
+                  color={diffTheme.text}
+                  numberOfLines={1}
+                  iosRenderer="label"
+                  layout={{ flex: 1 }}
+                >
+                  {`${row.kind === "addition" ? "+" : row.kind === "deletion" ? "-" : " "} ${row.text}`}
+                </Text>
+              </Pressable>
+              {props.draftsOn(row).map((draft) => (
+                <Pressable
+                  key={draft.id}
+                  onPress={() => props.onOpenDraft(draft)}
+                  layout={{ gap: 2, margin: 8, padding: 10 }}
+                  style={{ background: theme.groupedCard, cornerRadius: 10 }}
+                >
+                  <Text fontSize={11} color={theme.secondary}>
+                    {m(msg("Pending review · Tap to edit"))}
+                  </Text>
+                  <Text fontSize={13} color={theme.foreground} numberOfLines={4}>
+                    {pullRequestCommentPreview(draft.body)}
+                  </Text>
+                </Pressable>
+              ))}
+            </Fragment>
           ))}
           {props.rows.length > shown.length ? (
             <Text

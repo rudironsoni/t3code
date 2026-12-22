@@ -1,3 +1,4 @@
+import type { ReviewCommentContext } from "@t3tools/client-runtime/review-comment-context";
 import type { ScheduledTaskTemplate } from "@t3tools/client-runtime/scheduled-task-templates";
 import type { IssueCandidatesTarget } from "@t3tools/client-runtime/state/issues";
 import type { DefaultBranchConfirmableAction } from "@t3tools/client-runtime/state/vcs";
@@ -85,11 +86,19 @@ export type DetailRoutes = AddProjectRoutes & {
     readonly number: number;
     readonly title: string;
     readonly initialSummary?: PullRequestListEntry | PullRequestSummary;
+    /** The thread this was opened from; what is sent to an agent goes to its composer. */
+    readonly originThreadId?: ThreadId;
+    /** The comment, commit or lines a followed link names. */
+    readonly navigationUrl?: string;
+    /** Tells apart two presses on the same link. */
+    readonly navigationId?: number;
   };
   /** A pull request's changed files; `PullRequestDiff` shows them, opened at `path`. */
   PullRequestFiles: DetailRoutes["PullRequest"];
   PullRequestDiff: DetailRoutes["PullRequest"] & {
     readonly path?: string;
+    /** Shows this commit's changes instead of the whole pull request's. */
+    readonly commit?: string;
     /** A draft line comment written on an older head; the next line pressed moves it there. */
     readonly replacingDraftId?: string;
     /** Lines of `path` drawn selected, as a review guide excerpt opens them. */
@@ -111,8 +120,16 @@ export type DetailRoutes = AddProjectRoutes & {
     readonly path: string;
     readonly oldPath?: string;
     readonly position: PullRequestReviewPosition;
+    /** The first line of a comment on several; `position` is the last. */
+    readonly startPosition?: PullRequestReviewPosition;
     readonly headSha: string;
     readonly code: string;
+  };
+  /** Asks an agent about diff lines selected in `PullRequestDiff`. */
+  PullRequestAskAgent: DetailRoutes["PullRequest"] & {
+    readonly comment: ReviewCommentContext;
+    /** Opened from the panel beside the chat, which the reader stays on afterwards. */
+    readonly besideChat?: true;
   };
   /** apps/mobile's review sheet: a verdict and summary, or one conversation comment. */
   PullRequestReview: DetailRoutes["PullRequest"] & {
@@ -138,6 +155,8 @@ export type DetailRoutes = AddProjectRoutes & {
     );
   PullRequestLabels: DetailRoutes["PullRequest"];
   PullRequestReviewers: DetailRoutes["PullRequest"];
+  /** Picks the threads the pull request is linked to. */
+  PullRequestLinkThread: DetailRoutes["PullRequest"];
   /** A shell of the thread's workspace; without `terminalId`, its running one or the default. */
   ThreadTerminal: {
     readonly environmentId: EnvironmentId;
