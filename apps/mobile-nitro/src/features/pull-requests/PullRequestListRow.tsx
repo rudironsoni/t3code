@@ -37,6 +37,14 @@ const STACK_ROW_LAYOUT = {
   marginLeft: 6,
 };
 
+const CHECKBOX_LAYOUT = {
+  width: 20,
+  height: 20,
+  borderWidth: 2,
+  alignItems: "center" as const,
+  justifyContent: "center" as const,
+};
+
 const countFormatter = new Intl.NumberFormat();
 function formatCount(value: number): string {
   return value < 1000 && value > -1000 ? String(value) : countFormatter.format(value);
@@ -71,10 +79,12 @@ const DiffStats = memo(function DiffStats(props: {
 export const PullRequestListRow = memo(function PullRequestListRow(props: {
   readonly entry: EnvironmentPullRequestListEntry;
   readonly selected?: boolean;
+  /** Whether a selection holds this row; null outside selection mode. */
+  readonly picked?: boolean | null;
   readonly onPress: () => void;
 }) {
   const theme = useTheme();
-  const { entry } = props;
+  const { entry, picked = null } = props;
   const status = pullRequestStatus(entry);
   const checks = pullRequestListChecks(entry.checksState);
   const review = pullRequestListReview(entry);
@@ -93,6 +103,20 @@ export const PullRequestListRow = memo(function PullRequestListRow(props: {
             </View>
           </View>
         ) : undefined
+      }
+      leading={
+        picked === null ? undefined : (
+          <View
+            layout={CHECKBOX_LAYOUT}
+            style={{
+              cornerRadius: 10,
+              background: picked ? theme.primary : undefined,
+              borderColor: picked ? theme.primary : theme.variables["--color-secondary-border"],
+            }}
+          >
+            {picked ? <Icon name="checkmark" size={11} color={theme.primaryForeground} /> : null}
+          </View>
+        )
       }
       author={entry.author}
       scope={entry.repository}

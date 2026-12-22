@@ -47,6 +47,8 @@ import {
 
 // Keep diff-stat backfills small so a single list render never saturates the host with 100 lookups.
 const STATS_BATCH_SIZE = 15;
+// An order that ranks by size needs every row's at once. A stats request holds no more refs.
+const ALL_STATS_BATCH_SIZE = 500;
 
 type Read = <A>(atom: Atom.Atom<A>) => A;
 
@@ -216,6 +218,8 @@ const settledError = (result: AsyncResult.AsyncResult<string | null, never>) =>
 export function usePullRequestList(
   targets: ReadonlyArray<PullRequestListTarget>,
   environments: ReadonlyArray<ForgeEnvironment>,
+  /** Loads every row's diff stats together, for an order that ranks by size. */
+  allStats: boolean,
 ) {
   const m = useMessages();
   const scopeKey = JSON.stringify(targets);
@@ -294,7 +298,7 @@ export function usePullRequestList(
           const refs = nextPullRequestStatsRows(
             uncounted,
             (entry) => readPullRequestStat(stats.answeredBy, entry) !== undefined,
-            STATS_BATCH_SIZE,
+            allStats ? ALL_STATS_BATCH_SIZE : STATS_BATCH_SIZE,
           ).map(({ projectId, host, repository, number }) => ({
             projectId,
             host,
@@ -304,7 +308,7 @@ export function usePullRequestList(
           return refs.length > 0 ? [{ environmentId: target.environmentId, input: { refs } }] : [];
         }),
       ),
-    [data.entries, sources],
+    [allStats, data.entries, sources],
   );
   const counts = useAtomValue(statsBatchFamily(statsKey));
   const [shown, setShown] = useState({ counts, answers: answeredStats(counts, []) });
