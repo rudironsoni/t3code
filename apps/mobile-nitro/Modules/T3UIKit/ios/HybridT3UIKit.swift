@@ -1509,21 +1509,25 @@ final class ComposeTab: UIView, UITabBarDelegate {
     updateSelection()
   }
 
+  /// The newest tab bar controller. A JS reload mounts a new one over the old, which stays in the
+  /// window underneath; picking the old one would leave the new one showing its system tab bar.
   private static func findTabBarController() -> UITabBarController? {
-    func search(_ controller: UIViewController?) -> UITabBarController? {
-      guard let controller else { return nil }
-      if let tabs = controller as? UITabBarController { return tabs }
-      for child in controller.children {
-        if let found = search(child) { return found }
+    var newest: UITabBarController?
+    func search(_ controller: UIViewController?) {
+      guard let controller else { return }
+      if let tabs = controller as? UITabBarController {
+        newest = tabs
+        return
       }
-      return search(controller.presentedViewController)
+      for child in controller.children { search(child) }
+      search(controller.presentedViewController)
     }
     for scene in UIApplication.shared.connectedScenes {
       for window in (scene as? UIWindowScene)?.windows ?? [] {
-        if let found = search(window.rootViewController) { return found }
+        search(window.rootViewController)
       }
     }
-    return nil
+    return newest
   }
 }
 
