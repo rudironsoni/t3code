@@ -22,6 +22,12 @@ screen never asks which platform or window width it is on.
    - _Medium_ (600–720pt wide): the sidebar sits beside a list and floats over a page.
    - _Compact_ (under 600pt either way): the sidebar is the root, and pages push.
    - Where the inspector column does not fit, the inspector is a sheet.
+   - Where the column is supported, a thread's dock surfaces open there as the side panel's
+     tabs, which replace the pane's title so the panel keeps one bar. The dock stays under the
+     composer, inside the chat column, and selects the panel's tab; its Chat hides the panel.
+     Elsewhere they open over the thread. Nitro uses the native inspector column where its split
+     is expanded, and a panel drawn by the thread screen where a collapsed split still has room
+     for the chat and a pane.
 
    The workspace tabs, dock and toolbars live in `features/layout/workspace`. Stacks nested in a
    sheet or popover, and screens rendered under a route of their own, also come from here.
