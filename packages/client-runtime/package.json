@@ -298,7 +298,12 @@
     "./composer-editor/inline-context-references": "./src/composerEditor/inlineContextReferences.ts",
     "./composer-editor/selection": "./src/composerEditor/selection.ts",
     "./composer-editor/attachment-insertion": "./src/composerEditor/attachmentInsertion.ts",
-    "./composer-editor/markdown-math": "./src/composerEditor/markdownMath.ts"
+    "./composer-editor/markdown-math": "./src/composerEditor/markdownMath.ts",
+    "./diff-review-comment": "./src/diffReviewComment.ts",
+    "./diff-context": "./src/diffContext.ts",
+    "./diff-whitespace": "./src/diffWhitespace.ts",
+    "./diff-rows": "./src/diffRows.ts",
+    "./review-comment-context": "./src/reviewCommentContext.ts"
   },
   "dependencies": {
     "@pierre/diffs": "catalog:",
