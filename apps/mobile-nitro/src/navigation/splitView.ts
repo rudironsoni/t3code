@@ -64,6 +64,8 @@ export interface SplitInspectorRegistry {
 export interface InspectorPaneHandle {
   readonly active: boolean;
   readonly presentedInSheet: boolean;
+  /** The pane sits over a floating bottom bar, so its search stays in the top bar. */
+  readonly overBottomBar?: boolean;
   readonly close: () => void;
   /**
    * When presented in a bottom sheet, closes the sheet first and runs `then` on the next frame so

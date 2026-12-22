@@ -2,7 +2,9 @@ import type { ComponentType } from "react";
 import { View } from "nitro-ui-renderer";
 
 import { useTheme } from "./theme.ts";
-import { useSafeArea } from "./safeArea.ts";
+import { ClearedEdgesContext, useSafeArea } from "./safeArea.ts";
+
+const SIDES = ["left", "right"] as const;
 
 /**
  * Keeps a screen whose native content cannot pad itself (the review diff) clear of the side safe
@@ -18,7 +20,9 @@ export function sideSafe<Props extends object>(Screen: ComponentType<Props>): Co
         layout={{ flex: 1, paddingLeft: insets.left, paddingRight: insets.right }}
         style={{ background: theme.screen }}
       >
-        <Screen {...props} />
+        <ClearedEdgesContext.Provider value={SIDES}>
+          <Screen {...props} />
+        </ClearedEdgesContext.Provider>
       </View>
     );
   }
