@@ -1893,9 +1893,10 @@ function ThreadDetailBody(
     jumpToEntryId: jumpEntryLoaded ? jumpEntryId : null,
     onJumpedToEntry: finishJump,
     findEntryId: find.result?.match?.entryId,
-    // A native content inset already clears the header.
+    topOverlayHeight: props.findOpen ? findBarHeight : 0,
+    // A native content inset already clears the header and the find bar.
     jumpViewOffset: props.findOpen
-      ? (props.usesAutomaticContentInsets ? 0 : navigationHeaderHeight) + findBarHeight + 8
+      ? (props.usesAutomaticContentInsets ? 0 : navigationHeaderHeight + findBarHeight) + 8
       : undefined,
     contentInsetEndAdjustment: combinedContentInsetEndAdjustment,
     keyboardOffset: composerKeyboardOffset,
