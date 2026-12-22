@@ -23,14 +23,15 @@ enum BottomChrome {
   }
 
   /// The y in `host` where a floating element's bottom edge rests: level with the rail's tabs, or
-  /// `gap` above the highest of the host's safe area, the floating tab bar and, when asked, a
+  /// `gap` above the floating tab bar, or the host's safe area without one, and, when asked, a
   /// glass bottom search over the host.
   static func restingLine(in host: UIView, gap: CGFloat = 8, clearingSearch: Bool = false)
     -> CGFloat
   {
     if let rail = railLine(in: host) { return host.bounds.maxY - rail }
-    var line = host.bounds.maxY - host.safeAreaInsets.bottom
-    if let barTop = ComposeTab.floatingBarTop(in: host) { line = min(line, barTop) }
+    // A tab root's safe area already holds the bar and its clearance, which would add a second gap.
+    var line =
+      ComposeTab.floatingBarTop(in: host) ?? host.bounds.maxY - host.safeAreaInsets.bottom
     if clearingSearch, let searchTop = searchTop(in: host) { line = min(line, searchTop) }
     return line - gap
   }
