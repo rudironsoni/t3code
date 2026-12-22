@@ -4,6 +4,7 @@ import { useKeyboardState } from "react-native-keyboard-controller";
 import { Platform, View } from "react-native";
 import { part, plural, useGT } from "gt-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { PaneContext } from "../../components/ui/Pane";
 import { Toast } from "../../components/ui/Toast";
 import {
   useDeviceType,
@@ -23,6 +24,8 @@ import {
   readThreadUndoNotice,
   useThreadUndoNotice,
 } from "./thread-undo-notice";
+
+const PHONE_SIDEBAR_BAR_OVERHANG = 28;
 
 /**
  * The bottom notice slot: an undo while one is offered, otherwise the machine load pill.
@@ -47,17 +50,24 @@ export function ThreadUndoNotice(props: {
   const deviceType = useDeviceType();
   const keyboardHeight = useKeyboardState((keyboard) => keyboard.height);
   const fabTop = use(FabTopContext);
+  // The phone's landscape sidebar reserves less than UIKit's floating tab bar covers.
+  const sidebarBarOverhang =
+    use(PaneContext) === "sidebar" && deviceType === "phone" && workspace !== null
+      ? PHONE_SIDEBAR_BAR_OVERHANG
+      : 0;
   const horizontalInsets =
     Platform.OS === "ios"
       ? deviceType === "phone"
         ? { left: 29, right: 23 }
         : { left: 20, right: 20 }
       : { left: 12, right: 12 };
+  const safeBottom = Math.max(insets.bottom, columnMetrics?.safeArea.bottom ?? 0);
   // The Duo's native tab pill extends above the 48-point toolbar reservation.
   const workspacePadding =
     useDuoBottomBarInset() === undefined
       ? deviceType === "phone" && keyboardHeight === 0
-        ? Math.min(32, insets.bottom)
+        ? // A native tab reports no bottom inset, but the clearance above its bar includes one.
+          Math.min(32, safeBottom)
         : 16
       : 8;
   // Replacing a notice must also cancel the native gesture tracking the old one.
@@ -71,6 +81,8 @@ export function ThreadUndoNotice(props: {
     rootMetrics?.hasHinge &&
     rootMetrics.horizontalSizeClass === "compact" &&
     threadsTab?.searchMode === "resting";
+  // The workspace reserves its tab bar on top of the keyboard, but the keyboard covers that bar.
+  const coveredBar = rootMetrics?.hasHinge ? 0 : keyboardHeight;
   const bottom =
     Platform.OS === "ios"
       ? foldedResting
@@ -89,9 +101,10 @@ export function ThreadUndoNotice(props: {
             16 +
             8
           : Math.max(
-              insets.bottom,
-              columnMetrics?.safeArea.bottom ?? 0,
-              (workspace?.bottomClearance ?? 0) - workspacePadding,
+              safeBottom,
+              coveredBar,
+              (workspace?.bottomClearance ?? 0) - workspacePadding - coveredBar,
+              sidebarBarOverhang,
             ) + 8
       : floatingTabsEnabled && keyboardHeight === 0
         ? Math.max(insets.bottom + 12, workspace?.bottomClearance ?? 0)
