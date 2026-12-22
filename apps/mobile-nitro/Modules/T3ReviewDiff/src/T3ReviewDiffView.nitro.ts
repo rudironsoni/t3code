@@ -19,6 +19,8 @@ export declare class T3ReviewDiffView extends View {
   collapsedFileIdsJson: string;
   viewedFileIdsJson: string;
   selectedRowIdsJson: string;
+  /** `DiffSearchMarks` from client-runtime: every match in the code and the current one. */
+  searchMatchesJson: string;
   collapsedCommentIdsJson: string;
   appearanceScheme: string;
   themeJson: string;
