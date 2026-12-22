@@ -1,11 +1,14 @@
 import type { PullRequestActor } from "@t3tools/contracts/pullRequest";
+import { msg } from "gt-i18n";
 import { Children, Fragment, isValidElement, memo, type ReactNode } from "react";
 import { type ColorValue, Text, View } from "nitro-ui-renderer";
 
+import { useMessages } from "../../i18n/messages.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { RemoteImage } from "../../ui/RemoteImage.tsx";
 import { useTheme } from "../../ui/theme.ts";
+import { TextButton } from "../forge/ForgeUI.tsx";
 
 /** A full-width capsule button, like apps/mobile's Button; `tone` defaults to its contrast tone. */
 export function PrimaryButton(props: {
@@ -73,11 +76,15 @@ export function CardRow(props: {
   readonly value?: string;
   readonly detail?: string;
   readonly destructive?: boolean;
+  /** Greys the title of a row that can't be used now. */
+  readonly disabled?: boolean;
   readonly expanded?: boolean;
   /** Draws the chevron for a row that opens a menu laid over it. */
   readonly menu?: boolean;
   readonly indent?: boolean;
   readonly children?: ReactNode;
+  /** A button beside the row: Android sends a touch inside a pressable to both of them. */
+  readonly action?: ReactNode;
   readonly onPress?: () => void;
 }) {
   const theme = useTheme();
@@ -103,7 +110,13 @@ export function CardRow(props: {
         <Text
           fontSize={14}
           fontWeight="medium"
-          color={props.destructive === true ? theme.danger : theme.foreground}
+          color={
+            props.disabled === true
+              ? theme.tertiary
+              : props.destructive === true
+                ? theme.danger
+                : theme.foreground
+          }
           numberOfLines={0}
         >
           {props.title}
@@ -141,10 +154,52 @@ export function CardRow(props: {
       ) : null}
     </View>
   );
-  return props.onPress === undefined ? (
-    content
+  const layout = props.action === undefined ? {} : { flex: 1 };
+  const row =
+    props.onPress === undefined ? (
+      <View layout={layout}>{content}</View>
+    ) : (
+      <Pressable onPress={props.onPress} layout={layout}>
+        {content}
+      </Pressable>
+    );
+  return props.action === undefined ? (
+    row
   ) : (
-    <Pressable onPress={props.onPress}>{content}</Pressable>
+    <View layout={{ flexDirection: "row", alignItems: "center", paddingRight: 8 }}>
+      {row}
+      {props.action}
+    </View>
+  );
+}
+
+/** Ends a list of loaded files: asks for the next page, or says why it failed and reads it again. */
+export function LoadMoreFiles(props: {
+  readonly busy: boolean;
+  readonly error: string | null;
+  readonly onPress: () => void;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  return (
+    <View>
+      {props.error === null ? null : (
+        <Text
+          fontSize={12}
+          color={theme.danger}
+          textAlign="center"
+          numberOfLines={3}
+          layout={{ paddingLeft: 16, paddingRight: 16, paddingTop: 10 }}
+        >
+          {props.error}
+        </Text>
+      )}
+      <TextButton
+        label={props.error === null ? m(msg("Load more files")) : m(msg("Retry loading files"))}
+        busy={props.busy}
+        onPress={props.onPress}
+      />
+    </View>
   );
 }
 
