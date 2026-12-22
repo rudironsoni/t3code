@@ -51,6 +51,7 @@ vi.mock("react-native", () => ({
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ goBack: mocks.goBack, isFocused: mocks.isFocused }),
   useFocusEffect: () => {},
+  usePreventRemove: () => {},
 }));
 vi.mock("../../components/ui/Dialog", () => ({ alert: () => {} }));
 vi.mock("../../components/ui/AppText", () => ({

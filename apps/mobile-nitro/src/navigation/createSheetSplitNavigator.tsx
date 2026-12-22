@@ -75,6 +75,8 @@ export interface SheetSplitNavigationOptions extends SplitNavigationOptions {
   readonly presentation?: Presentation;
   /** A sheet's heights as fractions of the largest, smallest first; 1 is full height. */
   readonly sheetDetents?: readonly number[];
+  /** A swipe or a tap beside the sheet no longer closes it, for a screen that asks first. */
+  readonly blocksDismissal?: boolean | undefined;
   readonly sharedElementId?: string;
 }
 
@@ -766,6 +768,7 @@ function SheetSplitNavigator({
             return (
               <PresentedGroup
                 key={root.key}
+                blocksDismissal={options.blocksDismissal}
                 presentation={options.presentation ?? "formSheet"}
                 detents={options.sheetDetents ?? []}
                 onDismiss={() => dismissGroup(root.key)}
