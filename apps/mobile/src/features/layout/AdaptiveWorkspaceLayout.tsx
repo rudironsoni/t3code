@@ -194,8 +194,16 @@ export function Inspector(props: {
   });
   // An overlay (a maximized thread, a sheet) blurs the route but leaves it the visible workspace
   // page, so the column stays registered and the sidebar doesn't shift behind the overlay.
-  const handleBlur = useEffectEvent(() => {
-    if (route !== undefined && visibleWorkspaceRoute === route.key) return;
+  const isUnderSheet = () => {
+    if (route === undefined || navigation === undefined) return false;
+    if (visibleWorkspaceRoute !== null) return visibleWorkspaceRoute === route.key;
+    if (Platform.OS !== "ios") return false;
+    const state = rootStackState(navigation);
+    const shown = state?.routes.slice(0, state.index + 1) ?? [];
+    return workspaceTabRoutesOf(shown).workspace.at(-1)?.key === route.key;
+  };
+  const handleCovered = useEffectEvent(() => {
+    if (!focusedRef.current || navigation?.isFocused() || isUnderSheet()) return;
     focusedRef.current = false;
     syncRegistration();
   });
@@ -210,10 +218,13 @@ export function Inspector(props: {
     };
     if (navigation.isFocused()) focus();
     const unsubscribeFocus = navigation.addListener("focus", focus);
-    const unsubscribeBlur = navigation.addListener("blur", handleBlur);
+    const unsubscribeBlur = navigation.addListener("blur", handleCovered);
+    // A page that replaces the sheet doesn't blur this route again.
+    const unsubscribeState = navigation.addListener("state", handleCovered);
     return () => {
       unsubscribeFocus();
       unsubscribeBlur();
+      unsubscribeState();
       focusedRef.current = false;
       deactivateRef.current?.();
       deactivateRef.current = null;
@@ -425,6 +436,13 @@ function AdaptiveWorkspaceLayoutContent(
     floatingTabs.row,
     floatingTabsEnabled,
   ]);
+  // iPhone columns wrap inside the safe area at any width; Android's only beside a split, since
+  // outside one its page fills the row.
+  const phoneInspectorColumn =
+    iosPhone ||
+    (Platform.OS === "android" &&
+      Math.min(windowWidth, height) < SPLIT_LAYOUT_MIN_HEIGHT &&
+      layout.usesSplitView);
   // The rail keeps its room even while the sidebar floats; only the list pane overlays the page.
   const width = viewportWidth - navigationRailWidth;
   // The sidebar stays mounted under a workspace page, so its list is ready on the way back.
@@ -435,8 +453,9 @@ function AdaptiveWorkspaceLayoutContent(
         layout,
         viewportWidth: width,
         preferredWidth: fileInspectorPreferredWidth ?? undefined,
+        phoneColumn: phoneInspectorColumn,
       }),
-    [fileInspectorPreferredWidth, layout, width],
+    [fileInspectorPreferredWidth, layout, phoneInspectorColumn, width],
   );
   const setInspectorWidth = (preferredWidth: number) =>
     setFileInspectorPreferredWidth(
@@ -471,9 +490,11 @@ function AdaptiveWorkspaceLayoutContent(
           !workspacePage && inspectorActive && fileInspectorPreferredVisible,
         auxiliaryPanePreferredWidth: fileInspectorPreferredWidth ?? undefined,
         nativeInspectorWidth,
+        phoneInspectorColumn,
       }),
     [
       nativeInspectorWidth,
+      phoneInspectorColumn,
       horizontalSafeArea,
       fileInspectorPreferredVisible,
       fileInspectorPreferredWidth,
@@ -1255,6 +1276,8 @@ function AdaptiveWorkspaceLayoutContent(
       className={Platform.OS === "android" ? "flex-1 flex-row bg-header" : "flex-1 flex-row"}
       style={[
         !iosPhone && { marginLeft: leftInset, marginRight: rightInset },
+        // The strip slides the sidebar out to the left; clip it here, not in the cutout's margin.
+        stripSidebar && { overflow: "hidden" },
         wrapAndroidColumns && {
           flexDirection: "row-reverse",
           flexWrap: "wrap",
@@ -1264,8 +1287,16 @@ function AdaptiveWorkspaceLayoutContent(
     >
       <AndroidHingeObserver onChange={handleHingeChange} />
       {iosPhone ? (
+        // The side panel takes the right edge's inset itself, so the chat beside it ends at the divider.
         <SafeAreaView
-          edges={["left", "right"]}
+          edges={
+            inspectorActive &&
+            workspaceInspector?.content !== undefined &&
+            panes.auxiliaryPaneVisible &&
+            panes.auxiliaryPaneWidth !== null
+              ? ["left"]
+              : ["left", "right"]
+          }
           style={{ flex: 1, flexDirection: "row-reverse", flexWrap: "wrap", overflow: "hidden" }}
         >
           {renderDetail(children)}
@@ -1301,6 +1332,7 @@ function AdaptiveWorkspaceLayoutContent(
       <PaneContext value="inspector">
         <WorkspaceInspectorPane
           renderedInspectorWidth={renderedInspectorWidth}
+          edgeInset={iosPhone ? rightInset : 0}
           active={workspaceInspector?.active ?? false}
           panes={panes}
           content={workspaceInspector?.content}
