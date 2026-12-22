@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { createContext, useMemo, useSyncExternalStore } from "react";
 import { Platform } from "nitro-ui-core";
 import { useRootContext } from "nitro-ui-renderer";
 
@@ -28,6 +28,21 @@ export function useScreenSize(): { readonly width: number; readonly height: numb
   }, [controller]);
   return useSyncExternalStore(store.subscribe, store.getSnapshot);
 }
+
+// Phones held sideways are about 390-440 pt tall; iPad landscape starts at 744.
+const SHORT_WINDOW_HEIGHT = 500;
+
+/**
+ * A phone held landscape, where the composer and its chips must leave room for the chat. Height
+ * alone decides: beside an inspector the chat can be narrower than it is tall.
+ */
+export function useIsShortWindow(): boolean {
+  const { height } = useScreenSize();
+  return height > 0 && height < SHORT_WINDOW_HEIGHT;
+}
+
+/** True for what sits above the composer while its text is being edited. */
+export const ComposerFocusedContext = createContext(false);
 
 /**
  * Horizontal insets for the thread timeline and composer: clears asymmetric safe areas (sidebar

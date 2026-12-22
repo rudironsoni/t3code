@@ -34,6 +34,7 @@ import android.view.inputmethod.InputMethodManager
 import android.webkit.MimeTypeMap
 import android.widget.EditText
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.callAndForget
 import com.margelo.nitro.renderer.AndroidHost
@@ -191,6 +192,12 @@ private constructor(
   private var onChipPress: Callback<(source: String, start: Double, end: Double) -> Unit>? = null
   private var onContentSizeChange: Callback<(width: Double, height: Double, viewWidth: Double) -> Unit>? = null
   private var restoresFocusAfterRecreate = false
+  private var keyboardShown = false
+  // A menu opened over the draft closes the keyboard too, and takes this window's focus around the
+  // same time, in either order. The draft is still being edited then.
+  private val reportKeyboardClosed = Runnable {
+    if (!keyboardShown && editor.isFocused && editor.hasWindowFocus()) onFocusChange?.callAndForget(false)
+  }
   private var lastHeight = -1.0
   private var lastLineWidth = -1.0
   private var lastViewWidth = -1.0
@@ -233,6 +240,19 @@ private constructor(
         input?.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
       }
     }
+    // Closing the keyboard with Back leaves the view focused, but nobody is editing the draft then.
+    ViewCompat.setOnApplyWindowInsetsListener(editor) { view, insets ->
+      val shown = insets.isVisible(WindowInsetsCompat.Type.ime())
+      if (shown != keyboardShown) {
+        keyboardShown = shown
+        if (!shown) {
+          editor.postDelayed(reportKeyboardClosed, KEYBOARD_CLOSED_DELAY_MS)
+        } else if (editor.isFocused) {
+          onFocusChange?.callAndForget(true)
+        }
+      }
+      ViewCompat.onApplyWindowInsets(view, insets)
+    }
     editor.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
       override fun onViewAttachedToWindow(view: View) {
         if (!restoresFocusAfterRecreate) return
@@ -246,7 +266,10 @@ private constructor(
         showKeyboardWhenWindowFocused()
       }
 
-      override fun onViewDetachedFromWindow(view: View) {}
+      override fun onViewDetachedFromWindow(view: View) {
+        // A recreated Activity starts without the keyboard; that is not the user closing it.
+        keyboardShown = false
+      }
     })
     editor.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> reportContentSize() }
     editor.setOnKeyListener { _, keyCode, event ->
@@ -429,6 +452,8 @@ private constructor(
       }
   }
 }
+
+private const val KEYBOARD_CLOSED_DELAY_MS = 100L
 
 private fun Context.hostActivity(): Activity? =
   generateSequence(this) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()
