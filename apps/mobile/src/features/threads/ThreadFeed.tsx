@@ -524,6 +524,8 @@ export interface ThreadFeedProps {
   readonly onJumpedToEntry?: () => void;
   /** Space to leave above the entry jumped to, beyond the list's own content inset. */
   readonly jumpViewOffset?: number;
+  /** Height of an overlay pinned under the bar, such as find's, that the first row must clear. */
+  readonly topOverlayHeight?: number;
   readonly findEntryId?: string;
   /** Open at the last user message instead of the end. */
   readonly openAtLastUserMessage?: boolean;
@@ -3856,9 +3858,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const bottomContentInset = props.contentBottomInset ?? 18;
   const usesNativeAutomaticInsets =
     props.usesAutomaticContentInsets === true && Platform.OS === "ios";
+  const topOverlayHeight = props.topOverlayHeight ?? 0;
   // Without the native contentInset, a list-header spacer clears the bar the column lays content under.
-  const topContentInset = usesNativeAutomaticInsets ? 0 : columnTopInset;
-  const anchorTopInset = usesNativeAutomaticInsets ? barInset : topContentInset;
+  const topContentInset = usesNativeAutomaticInsets ? 0 : columnTopInset + topOverlayHeight;
+  const anchorTopInset = usesNativeAutomaticInsets ? barInset + topOverlayHeight : topContentInset;
 
   const theme = useUniwindTheme();
   const iconSubtleColor = theme["--color-icon-subtle"];
@@ -4812,7 +4815,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   useEffect(() => {
     if (jumpIndex !== null) return landJump(jumpIndex);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A different entry at the same index is a new jump.
-  }, [jumpToEntryId, jumpIndex, props.jumpViewOffset]);
+  }, [jumpToEntryId, jumpIndex, props.jumpViewOffset, topOverlayHeight]);
 
   const viewportRef = useRef<ViewInstance>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this feed so read aloud can scroll the word it reads into view
