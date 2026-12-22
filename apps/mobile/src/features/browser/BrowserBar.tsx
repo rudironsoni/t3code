@@ -18,7 +18,9 @@ import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText } from "../../components/ui/AppText";
 import { deriveSharedTopBand } from "../../lib/reserved-regions";
 import { isDarkThemeColor, themeColorWithAlpha } from "../../lib/mobileTheme";
-import { useBarInset } from "../../components/ui/useBarInset";
+import { AppBar } from "../../components/ui/AppBar";
+import { useBarInset, useBarOverlap } from "../../components/ui/useBarInset";
+import { InspectorStripContext } from "../layout/inspector-bar-store";
 import { WorkspaceColumnMetricsContext } from "../../native/v5-workspace-context";
 import { isDuoDevice } from "../../lib/device-type";
 import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
@@ -56,6 +58,7 @@ export function BrowserChrome(props: {
     readonly onScrollDirection: (direction: "up" | "down") => void;
   }) => ReactNode;
 }) {
+  const gt = useGT();
   const [scrolledDown, setScrolledDown] = useState(false);
   const compact = scrolledDown && !props.holdExpanded;
   const overlay = Platform.OS === "ios" && props.scrollsUnderBar;
@@ -68,7 +71,9 @@ export function BrowserChrome(props: {
     navigation.setOptions({ statusBarHidden: compact, statusBarAnimation: "fade" });
   }, [navigation, hidesStatusBar, compact]);
   // The page stays inset by the whole bar, so the bar shrinking never moves it, like Safari's.
-  const fullBarHeight = useBrowserBarLayout(props.inPane === true).height;
+  // In a side panel with tabs, the panel's bar carries them and this bar sits below it.
+  const underPanelBar = props.inPane === true && use(InspectorStripContext) !== null;
+  const fullBarHeight = useBrowserBarLayout(props.inPane === true, underPanelBar).height;
   const [barHeight, setBarHeight] = useState(fullBarHeight);
   if (!compact && fullBarHeight !== barHeight) setBarHeight(fullBarHeight);
 
@@ -79,15 +84,18 @@ export function BrowserChrome(props: {
       onExpand={() => setScrolledDown(false)}
       compactHidesStatusBar={hidesStatusBar}
       inPane={props.inPane === true}
+      underPanelBar={underPanelBar}
     />
   );
   const page = props.children({
     topInset: overlay ? barHeight : 0,
     onScrollDirection: (direction) => setScrolledDown(direction === "down"),
   });
+  const panelBar = underPanelBar ? <AppBar title={gt`Browser`} /> : null;
   if (!overlay) {
     return (
       <>
+        {panelBar}
         {bar}
         <View className="flex-1">{page}</View>
       </>
@@ -95,6 +103,7 @@ export function BrowserChrome(props: {
   }
   return (
     <View className="flex-1">
+      {panelBar}
       {page}
       <View className="absolute inset-x-0 top-0">{bar}</View>
     </View>
@@ -112,11 +121,12 @@ function BrowserBar(
     /** The screen hides the status bar while compact, so the pill can sit at the very top. */
     readonly compactHidesStatusBar: boolean;
     readonly inPane: boolean;
+    readonly underPanelBar: boolean;
   },
 ) {
   const gt = useGT();
   const [draft, setDraft] = useState<string | null>(null);
-  const layout = useBrowserBarLayout(props.inPane);
+  const layout = useBrowserBarLayout(props.inPane, props.underPanelBar);
   const reduceMotion = useReducedMotion();
   const { themeVariables } = useAppearancePreferences();
   const surface = props.pageColor || themeVariables["--color-sheet-solid"];
@@ -294,7 +304,7 @@ const PILL_ROW_HEIGHT = 40;
  * where it covers only one end of that band. In the inspector pane: centered in the height of
  * the headers beside it. `height` is what a page under the bar insets its content by.
  */
-function useBrowserBarLayout(inPane: boolean) {
+function useBrowserBarLayout(inPane: boolean, underPanelBar: boolean) {
   const band = deriveSharedTopBand(useNativeColumnLayoutMetrics());
   const safeTop = useSafeAreaInsets().top;
   // The pane draws no native bar of its own, so it lines up with the bars its neighbors draw.
@@ -302,6 +312,18 @@ function useBrowserBarLayout(inPane: boolean) {
   const barInset = useBarInset();
   const columnTops = [...(columns?.byColumn.values() ?? [])].map((metrics) => metrics.safeArea.top);
   const paneHeight = Math.max(barInset, ...columnTops);
+  const panelBarOverlap = useBarOverlap();
+  if (underPanelBar) {
+    return {
+      rowTop: panelBarOverlap,
+      rowHeight: EXPANDED_ROW_HEIGHT,
+      left: 0,
+      right: 0,
+      narrow: false,
+      statusTop: 0,
+      height: panelBarOverlap + EXPANDED_ROW_HEIGHT,
+    };
+  }
   if (inPane) {
     return {
       rowTop: Math.max(0, paneHeight - NAVIGATION_BAR_HEIGHT),

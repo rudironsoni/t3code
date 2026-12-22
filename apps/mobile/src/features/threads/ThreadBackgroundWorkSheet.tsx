@@ -21,6 +21,7 @@ import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AppBar } from "../../components/ui/AppBar";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -60,7 +61,14 @@ function AgentElapsed({
 
 type BackgroundWorkTarget = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 
-export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<BackgroundWorkTarget>) {
+export function ThreadBackgroundWorkSheet({
+  route,
+  presentation: shownAs,
+}: StaticScreenProps<BackgroundWorkTarget> & {
+  /** The phone's Background work tab: a page that pushes what it opens instead of replacing itself. */
+  readonly presentation?: "sheet" | "inspector";
+}) {
+  const isInspector = shownAs === "inspector";
   const navigation = useNavigation();
   const openLinkedRead = useOpenLinkedThreadRead();
   const insets = useSafeAreaInsets();
@@ -76,7 +84,7 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
   const requests = useChildThreadInputs(threadRef);
   const streams = useCommandOutputStreaming(target.environmentId);
   const { themeAppearance } = useAppearancePreferences();
-  const openPr = useOpenPullRequest({ replace: true, context: thread ?? undefined });
+  const openPr = useOpenPullRequest({ replace: !isInspector, context: thread ?? undefined });
   const links = useReconciledThreadPullRequests(target.environmentId, thread?.pullRequests ?? []);
   const [expanded, setExpanded] = useState(true);
   const byTask = new Map(pendingTasks.map((task) => [task.taskId, task]));
@@ -125,19 +133,21 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
   const openThread = (child: SubagentThreadTarget, title: string) => {
     void Haptics.selectionAsync();
     if (child.linked !== undefined) {
-      openLinkedRead(child, child.linked, title, { source: target, replace: true });
+      openLinkedRead(child, child.linked, title, { source: target, replace: !isInspector });
       return;
     }
+    const params = { environmentId: child.environmentId, threadId: child.threadId };
     navigation.dispatch(
-      StackActions.replace("Thread", {
-        environmentId: child.environmentId,
-        threadId: child.threadId,
-      }),
+      isInspector ? StackActions.push("Thread", params) : StackActions.replace("Thread", params),
     );
   };
   return (
-    <View collapsable={false} className="flex-1 bg-sheet">
-      <SheetHeader title={gt`Background work`} onClose={() => navigation.goBack()} />
+    <View collapsable={false} className={isInspector ? "flex-1 bg-screen" : "flex-1 bg-sheet"}>
+      {isInspector ? (
+        <AppBar title={gt`Background work`} />
+      ) : (
+        <SheetHeader title={gt`Background work`} onClose={() => navigation.goBack()} />
+      )}
       <ScreenContent>
         <ScrollView
           nestedScrollEnabled

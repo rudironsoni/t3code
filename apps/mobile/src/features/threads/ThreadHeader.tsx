@@ -54,6 +54,12 @@ export function ThreadHeader(props: {
   readonly cwd: string | null;
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
+  /** The surface dock under the composer already offers Files. */
+  readonly filesInDock?: boolean;
+  /** The dock's Diffs tab replaces the Git menu. */
+  readonly gitInDock?: boolean;
+  /** The dock's Terminal tab replaces the Terminal menu. */
+  readonly terminalInDock?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -128,7 +134,7 @@ export function ThreadHeader(props: {
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const actions: AppBarAction[] = [];
-  if (props.hasThreadCwd) {
+  if (props.hasThreadCwd && !props.filesInDock) {
     actions.push({
       accessibilityLabel: filesVisible ? gt`Close files` : gt`Open files`,
       icon: "folder",
@@ -158,11 +164,26 @@ export function ThreadHeader(props: {
       },
     });
   }
+  const headerGitMenu = props.gitInDock ? null : gitMenu;
+  // Merge back lives only in the Git menu, so it stays in the header when the dock replaces that menu.
+  const mergeBack = props.gitInDock
+    ? gitMenu?.items.filter((item) => item.id === "git-merge-back")
+    : undefined;
+  const activityMenu = mergeBack?.length
+    ? {
+        title: gt`More actions`,
+        icon: "ellipsis",
+        ...props.activityMenu,
+        items: [...(props.activityMenu?.items ?? []), ...mergeBack],
+      }
+    : props.activityMenu;
   const threadMenu =
-    gitMenu && props.activityMenu
-      ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
-      : (gitMenu ?? props.activityMenu);
-  const menus = [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null);
+    headerGitMenu && activityMenu
+      ? { ...headerGitMenu, items: [...activityMenu.items, ...headerGitMenu.items] }
+      : (headerGitMenu ?? activityMenu);
+  const menus = [threadMenu, props.terminalInDock ? null : terminalMenu].filter(
+    (menu): menu is AppBarMenu => menu != null,
+  );
 
   const bar = (
     <AppBar
