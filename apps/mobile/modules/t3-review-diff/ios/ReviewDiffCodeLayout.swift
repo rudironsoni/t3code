@@ -130,6 +130,22 @@ final class ReviewDiffCodeLayout: NSObject {
     layout.decorationVersion = version
   }
 
+  func rects(for range: NSRange, at origin: CGPoint) -> [CGRect] {
+    guard usesNativeLayout else { return [] }
+    let layout = nativeLayout()
+    let characters = NSIntersectionRange(range, NSRange(location: 0, length: layout.storage.length))
+    guard characters.length > 0 else { return [] }
+    var rects: [CGRect] = []
+    layout.manager.enumerateEnclosingRects(
+      forGlyphRange: layout.manager.glyphRange(forCharacterRange: characters, actualCharacterRange: nil),
+      withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),
+      in: layout.container
+    ) { rect, _ in
+      rects.append(rect.offsetBy(dx: origin.x, dy: origin.y))
+    }
+    return rects
+  }
+
   func draw(at origin: CGPoint, clip: CGRect) {
     guard usesNativeLayout else { return }
     let layout = nativeLayout()

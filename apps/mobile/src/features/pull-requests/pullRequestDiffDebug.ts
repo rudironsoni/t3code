@@ -26,7 +26,7 @@ export function handlePullRequestDiffDebugEvent(
     readonly targetFileId: string | undefined;
     readonly focusIndex: number;
     readonly isIos: boolean;
-    readonly nativeView: RefObject<NativeReviewDiffViewHandle | null>;
+    readonly nativeView: RefObject<Pick<NativeReviewDiffViewHandle, "scrollToFile"> | null>;
     readonly jumpStarted: () => boolean;
     readonly setJumpStarted: (started: boolean) => void;
     readonly onDebug: NonNullable<NativeReviewDiffViewProps["onDebug"]>;
