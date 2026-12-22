@@ -6,7 +6,7 @@ import { msg } from "gt-i18n";
 import { useEffect, useRef, useState } from "react";
 import { useNavigation, useRoute } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
-import { Text, View } from "nitro-ui-renderer";
+import { Text, type TextInputRef, View } from "nitro-ui-renderer";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { t3Platform } from "../../platform/native.ts";
@@ -61,6 +61,7 @@ export function AddEnvironmentScreen() {
   const [code, setCode] = useState(() => parsePairingUrl(linkedPairingUrl).code);
   // Remounts the uncontrolled fields when a scan or a pasted link fills them.
   const [fieldsKey, setFieldsKey] = useState(0);
+  const codeInput = useRef<TextInputRef>(null);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cameraGranted, setCameraGranted] = useState(() => cameraPermission() === "granted");
@@ -139,12 +140,13 @@ export function AddEnvironmentScreen() {
     }
   };
 
-  const submit = () => {
+  // Return on Code passes its own text: an autocorrection applied by that key press is not rendered yet.
+  const submit = (submittedCode = code) => {
     if (connectDisabled) return;
     dismissKeyboard();
     setConnecting(true);
     setError(null);
-    const pairingUrl = buildPairingUrl(host, code);
+    const pairingUrl = buildPairingUrl(host, submittedCode);
     const paired =
       routeFor === undefined
         ? runAtomCommand(appAtomRegistry, connectPairingUrl, pairingUrl)
@@ -207,7 +209,7 @@ export function AddEnvironmentScreen() {
               systemImage: "checkmark",
             },
           ],
-          onSelect: submit,
+          onSelect: () => submit(),
         }}
       />
       <ScrollPage
@@ -302,6 +304,9 @@ export function AddEnvironmentScreen() {
               label={m(msg("Address"))}
               placeholder="192.168.1.100:3773"
               defaultValue={host}
+              autoCorrect={false}
+              returnKeyType="next"
+              onSubmit={() => codeInput.current?.focus()}
               onChange={onHostChange}
             />
             <View layout={{ height: 1, marginLeft: 18 }} style={{ background: theme.separator }} />
@@ -310,6 +315,12 @@ export function AddEnvironmentScreen() {
               label={m(msg({ context: "pairing code field" })`Code`)}
               placeholder={m(msg("Pairing code"))}
               defaultValue={code}
+              autoCorrect={false}
+              returnKeyType="go"
+              onSubmit={submit}
+              inputRef={(input) => {
+                codeInput.current = input;
+              }}
               onChange={onCodeChange}
             />
           </View>
