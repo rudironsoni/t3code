@@ -1,4 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
+import {
+  pullRequestLinkedRemark,
+  pullRequestThreadSubject,
+} from "@t3tools/client-runtime/pull-request-remarks";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   pullRequestConversationThreads,
@@ -25,9 +29,14 @@ import { CommentComposer, ListMessage, TextButton } from "../forge/ForgeUI.tsx";
 import { reviewThreadDiffFocus } from "@t3tools/client-runtime/review-guide-tour";
 import { ForgeChangeRequest, ForgeMarkdown } from "../forge/ForgeMarkdown.tsx";
 import { pullRequestTarget } from "./pullRequestDiff.ts";
+import {
+  PullRequestHandoffsProvider,
+  RemarkAction,
+  RemarkHandoffActions,
+} from "./PullRequestHandoffs.tsx";
 import { usePullRequestPermissions } from "./pullRequestPermissions.ts";
 import { CommentFooter } from "./PullRequestTimeline.tsx";
-import { Avatar, ErrorText, PrimaryButton } from "./PullRequestUI.tsx";
+import { Avatar, ErrorText } from "./PullRequestUI.tsx";
 
 type DiscussionRows = {
   block: { readonly node: ReactNode };
@@ -162,6 +171,9 @@ export function PullRequestDiscussionScreen() {
       [...extra, ...(thread?.comments ?? [])].map((comment) => [comment.id, comment]),
     ).values(),
   ].sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt));
+  const linked = activity === null ? null : pullRequestLinkedRemark(params.navigationUrl, activity);
+  const linkedId = linked?.kind === "thread" ? linked.commentId : null;
+  const subject = thread ? pullRequestThreadSubject({ ...thread, comments }) : null;
   const canReply = permissions.canReply && thread !== undefined;
   const loadError =
     activityResult._tag === "Failure" && activity === null
@@ -189,33 +201,40 @@ export function PullRequestDiscussionScreen() {
     blocks.push({
       key: "header",
       node: (
-        <View layout={{ gap: 8, paddingBottom: 16 }}>
+        <View layout={{ gap: 4, paddingBottom: 4 }}>
           {thread.path === null ? null : (
-            <Text fontSize={12} color={theme.secondary} numberOfLines={0}>
+            <Text fontSize={13} fontWeight="medium" color={theme.foreground} numberOfLines={0}>
               {`${thread.path}${thread.line ? `:${thread.line}` : ""}`}
             </Text>
           )}
-          <Text fontSize={12} color={theme.secondary}>
-            {`${
-              thread.isResolved
-                ? m(msg({ context: "review thread state" })`Resolved`)
-                : m(msg({ context: "review thread state" })`Unresolved`)
-            }${thread.isOutdated ? ` · ${m(msg({ context: "review thread state" })`Outdated`)}` : ""}`}
-          </Text>
-          {thread.path === null ? null : (
-            <PrimaryButton
-              label={m(msg("View file diff"))}
-              tone="secondary"
-              enabled
-              onPress={() =>
-                navigation.push("PullRequestDiff", {
-                  ...params,
-                  path: thread.path ?? "",
-                  focus: reviewThreadDiffFocus(thread),
-                })
-              }
-            />
-          )}
+          <View layout={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center" }}>
+            <Text fontSize={12} color={theme.secondary} layout={{ flexGrow: 1 }}>
+              {`${
+                thread.isResolved
+                  ? m(msg({ context: "review thread state" })`Resolved`)
+                  : m(msg({ context: "review thread state" })`Unresolved`)
+              }${thread.isOutdated ? ` · ${m(msg({ context: "review thread state" })`Outdated`)}` : ""}`}
+            </Text>
+            {thread.path === null ? null : (
+              <RemarkAction
+                icon="plus.forwardslash.minus"
+                label={m(msg("View file diff"))}
+                onPress={() =>
+                  navigation.push("PullRequestDiff", {
+                    ...params,
+                    path: thread.path ?? "",
+                    focus: reviewThreadDiffFocus(thread),
+                  })
+                }
+              />
+            )}
+            {subject === null ? null : (
+              <RemarkHandoffActions
+                subject={subject}
+                fixable={thread.path !== null && !thread.isResolved}
+              />
+            )}
+          </View>
         </View>
       ),
     });
@@ -233,7 +252,12 @@ export function PullRequestDiscussionScreen() {
     blocks.push({
       key: comment.id,
       node: (
-        <View layout={{ gap: 12, paddingTop: 16 }}>
+        <View
+          layout={comment.id === linkedId ? { gap: 12, padding: 12 } : { gap: 12, paddingTop: 16 }}
+          {...(comment.id === linkedId
+            ? { style: { background: theme.splitSelection, cornerRadius: 16 } }
+            : {})}
+        >
           <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Avatar actor={comment.author} size={28} />
             <Text
@@ -292,6 +316,9 @@ export function PullRequestDiscussionScreen() {
       dataSource={rows}
       renderers={discussionRenderers}
       estimatedItemSize={100}
+      {...(linkedId !== null && comments.some((comment) => comment.id === linkedId)
+        ? { anchorItem: { type: "block", key: linkedId } }
+        : {})}
       contentPadding={{
         left: insets.left + 20,
         right: insets.right + 20,
@@ -306,36 +333,38 @@ export function PullRequestDiscussionScreen() {
 
   return (
     <ForgeChangeRequest changeRequest={pr}>
-      <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
-        <NavigationBar
-          title={{ text: m(msg("Discussion")), subtitle: `#${params.number}` }}
-          {...(permissions.canResolve && thread
-            ? {
-                actions: {
-                  items: [
-                    {
-                      id: "resolve",
-                      title: resolveLabel,
-                      systemImage: thread.isResolved ? "arrow.uturn.backward" : "checkmark",
+      <PullRequestHandoffsProvider params={params} pr={pr} activity={activity}>
+        <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
+          <NavigationBar
+            title={{ text: m(msg("Discussion")), subtitle: `#${params.number}` }}
+            {...(permissions.canResolve && thread
+              ? {
+                  actions: {
+                    items: [
+                      {
+                        id: "resolve",
+                        title: resolveLabel,
+                        systemImage: thread.isResolved ? "arrow.uturn.backward" : "checkmark",
+                      },
+                    ],
+                    onSelect: () => {
+                      if (!busy) void toggleResolved();
                     },
-                  ],
-                  onSelect: () => {
-                    if (!busy) void toggleResolved();
                   },
-                },
-              }
-            : {})}
-        />
-        {canReply ? (
-          // Native keyboard avoidance: the composer (last child) rides the keyboard.
-          <KeyboardInset layout={{ flex: 1 }}>
-            {list}
-            <ReplyComposer params={params} bottomInset={bottomInset} onSend={reply} />
-          </KeyboardInset>
-        ) : (
-          list
-        )}
-      </View>
+                }
+              : {})}
+          />
+          {canReply ? (
+            // Native keyboard avoidance: the composer (last child) rides the keyboard.
+            <KeyboardInset layout={{ flex: 1 }}>
+              {list}
+              <ReplyComposer params={params} bottomInset={bottomInset} onSend={reply} />
+            </KeyboardInset>
+          ) : (
+            list
+          )}
+        </View>
+      </PullRequestHandoffsProvider>
     </ForgeChangeRequest>
   );
 }
