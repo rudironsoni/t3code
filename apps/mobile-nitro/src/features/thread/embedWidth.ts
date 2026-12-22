@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import { Platform } from "nitro-ui-core";
 import { useRootContext } from "nitro-ui-renderer";
 
@@ -34,6 +34,8 @@ export function useScreenSize(): { readonly width: number; readonly height: numb
  * and Duo vertical rail) and centers the reading column when wider than the max content width.
  */
 const SIDE_EDGES = ["left", "right"] as const;
+/** Width a thread's in-screen side panel takes at the right, which the chat keeps clear of. */
+export const ThreadPanelWidthContext = createContext(0);
 const NO_EDGES = [] as const;
 
 export function useThreadContentInsets(): {
@@ -47,13 +49,15 @@ export function useThreadContentInsets(): {
   const readSideInsets = Platform.OS !== "android" || (height > 0 && width > height);
   const insets = useSafeArea(...(readSideInsets ? SIDE_EDGES : NO_EDGES));
   const splitExpanded = useIsSplitExpanded();
-  return computeThreadContentInsets({
-    width,
+  const panelWidth = useContext(ThreadPanelWidthContext);
+  const sides = computeThreadContentInsets({
+    width: width - panelWidth,
     safeLeft: insets.left,
     safeRight: insets.right,
     splitExpanded,
     isAndroid: Platform.OS === "android",
   });
+  return panelWidth === 0 ? sides : { ...sides, right: sides.right + panelWidth };
 }
 
 /**

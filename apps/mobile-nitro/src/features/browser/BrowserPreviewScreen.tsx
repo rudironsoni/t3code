@@ -113,14 +113,6 @@ export function BrowserPreviewScreen(props?: {
         },
         trailing: (
           <>
-            {inspector !== undefined ? (
-              <RoundButton
-                icon="arrow.up.left.and.arrow.down.right"
-                ink={ink}
-                scheme={scheme}
-                onPress={() => inspector.onMaximize(tabId)}
-              />
-            ) : null}
             {showPictureInPicture ? (
               <RoundButton
                 icon={pictureInPicture.active ? "pip.exit" : "pip.enter"}
@@ -154,6 +146,9 @@ export function BrowserPreviewScreen(props?: {
                 onOpenOnDevice={(url) =>
                   openLocalPreview(navigation, { environmentId, threadId }, url)
                 }
+                {...(inspector !== undefined
+                  ? { onExpand: () => inspector.onMaximize(tabId) }
+                  : {})}
                 {...(ready
                   ? {
                       onPaste: () => streamRef.current?.paste(),

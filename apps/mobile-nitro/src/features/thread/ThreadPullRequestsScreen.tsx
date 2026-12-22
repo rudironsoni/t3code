@@ -134,11 +134,15 @@ function LinkedPullRequestRow(props: {
 }
 
 /** apps/mobile's ThreadPullRequestsSheet: the thread's linked pull requests, open ones first. */
-export function ThreadPullRequestsScreen() {
+export function ThreadPullRequestsScreen(props?: {
+  /** The phone's Links tab: the thread's pane, which also lists its linked issues. */
+  readonly inspector?: ScopedThreadRef;
+}) {
   const theme = useTheme();
   const m = useMessages();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
-  const params = useRoute().params as DetailRoutes["ThreadPullRequests"];
+  const routeParams = useRoute().params as DetailRoutes["ThreadPullRequests"];
+  const params = props?.inspector ?? routeParams;
   const [threadRef] = useState<ScopedThreadRef>(() => ({
     environmentId: params.environmentId,
     threadId: params.threadId,
@@ -304,13 +308,18 @@ export function ThreadPullRequestsScreen() {
     });
   };
 
+  const issues = props?.inspector === undefined ? [] : (thread?.issues ?? []);
+
   return (
     <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
       <NavigationBar
         title={{
-          text: m(
-            msg`${select({ term }, { mr: "Linked merge requests", cr: "Linked change requests", other: "Linked pull requests" })}`,
-          ),
+          text:
+            props?.inspector === undefined
+              ? m(
+                  msg`${select({ term }, { mr: "Linked merge requests", cr: "Linked change requests", other: "Linked pull requests" })}`,
+                )
+              : m(msg("Links")),
         }}
         {...(canEdit
           ? {
@@ -321,7 +330,7 @@ export function ThreadPullRequestsScreen() {
                     title: m(
                       msg`${select({ term }, { mr: "Link merge request", cr: "Link change request", other: "Link pull request" })}`,
                     ),
-                    systemImage: "plus",
+                    systemImage: "link.badge.plus",
                   },
                 ],
                 onSelect: () => void promptLink(),
@@ -329,8 +338,8 @@ export function ThreadPullRequestsScreen() {
             }
           : {})}
       />
-      <ScrollPage paddingHorizontal={8} paddingBottom={24}>
-        {lines.length === 0 ? (
+      <ScrollPage paddingHorizontal={8} paddingBottom={24} lazy={props?.inspector !== undefined}>
+        {lines.length === 0 && issues.length === 0 ? (
           <Text
             key="empty"
             fontSize={14}
@@ -344,14 +353,16 @@ export function ThreadPullRequestsScreen() {
           </Text>
         ) : (
           <>
-            <Text
-              key="summary"
-              fontSize={12}
-              color={theme.muted}
-              layout={{ paddingLeft: 16, paddingTop: 8, paddingBottom: 4 }}
-            >
-              {m(msg`${{ open: openCount }} open · ${{ linked: lines.length }} linked`)}
-            </Text>
+            {lines.length > 0 ? (
+              <Text
+                key="summary"
+                fontSize={12}
+                color={theme.muted}
+                layout={{ paddingLeft: 16, paddingTop: 8, paddingBottom: 4 }}
+              >
+                {m(msg`${{ open: openCount }} open · ${{ linked: lines.length }} linked`)}
+              </Text>
+            ) : null}
             {lines.map((line) => (
               <LinkedPullRequestRow
                 key={threadPullRequestKeyOf(line.link)}
@@ -360,6 +371,51 @@ export function ThreadPullRequestsScreen() {
                 onOpen={open}
                 onMenu={onMenu}
               />
+            ))}
+            {issues.length > 0 ? (
+              <Text
+                key="issues"
+                fontSize={12}
+                color={theme.muted}
+                layout={{ paddingLeft: 16, paddingTop: 16, paddingBottom: 4 }}
+              >
+                {m(msg("Issues"))}
+              </Text>
+            ) : null}
+            {issues.map((issue) => (
+              <Pressable
+                key={`issue:${issue.tracker}:${issue.host}:${issue.scope}:${issue.key}`}
+                onPress={() =>
+                  navigation.push("Issue", {
+                    environmentId: threadRef.environmentId,
+                    projectId: issue.projectId,
+                    tracker: issue.tracker,
+                    host: issue.host,
+                    scope: issue.scope,
+                    issueKey: issue.key,
+                    title: issue.title,
+                    url: issue.url,
+                  })
+                }
+              >
+                <View layout={{ paddingHorizontal: 16, paddingTop: 10, gap: 2 }}>
+                  <Text fontSize={13} color={theme.muted}>
+                    {issue.displayKey}
+                  </Text>
+                  <Text
+                    fontSize={16}
+                    fontWeight="medium"
+                    color={theme.foreground}
+                    numberOfLines={2}
+                  >
+                    {issue.title}
+                  </Text>
+                  <View
+                    layout={{ height: 1, marginTop: 6 }}
+                    style={{ background: theme.borderSubtle }}
+                  />
+                </View>
+              </Pressable>
             ))}
           </>
         )}

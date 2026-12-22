@@ -20,6 +20,8 @@ const fitted = (...sheetDetents: readonly number[]): Options => ({
   sheetDetents,
   sheetFitsContent: true,
 });
+/** A sheet that opens at full height, for surfaces worked in rather than glanced at. */
+const tallSheet: Options = { presentation: "formSheet", sheetDetents: [1] };
 const modal: Options = { presentation: "fullScreenModal" };
 
 /** The routes apps/mobile presents (Stack.tsx); every other route is pushed. */
@@ -38,7 +40,7 @@ const presentations: Partial<Record<keyof TabStackRoutes | keyof SettingsRoutes,
   ThreadReviewComment: sheet(0.55),
   // apps/mobile draws this as a sheet over its terminal.
   ThreadTerminalOutput: sheet(0.75),
-  ThreadAgents: { ...fitted(0.5, 1), presentation: "inspectorSheet" },
+  ThreadAgents: { ...tallSheet, presentation: "inspectorSheet" },
   WorkflowStep: sheet(0.6),
   ThreadBackgroundWork: sheet(0.82),
   ThreadGuestShare: fitted(0.5, 1),
@@ -48,8 +50,8 @@ const presentations: Partial<Record<keyof TabStackRoutes | keyof SettingsRoutes,
   ThreadGroupEdit: fitted(0.75, 1),
   ThreadArrangement: modal,
   LinkedThread: sheet(0.9),
-  GitOverview: fitted(0.55, 1),
-  ThreadPullRequests: fitted(0.55, 1),
+  GitOverview: tallSheet,
+  ThreadPullRequests: tallSheet,
   GitCommit: sheet(0.8),
   GitBranches: sheet(0.55),
   // apps/mobile caps this sheet at 0.7 instead of full height.
