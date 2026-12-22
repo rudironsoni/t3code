@@ -177,8 +177,7 @@ export function usePullRequestThreads(
         draftKey,
         appendPullRequestAgentPrompt(
           withContext.text,
-          task,
-          terminology,
+          pullRequestAgentPrompt(task, terminology),
           previousPrompts.current.get(draftKey),
         ),
       );

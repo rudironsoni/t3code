@@ -184,7 +184,7 @@ import {
   allowedPullRequestMergeMethods,
   canPerformPullRequestAction,
 } from "@t3tools/client-runtime/pull-request-actions";
-import { resolvePickableEnvironments } from "./pullRequestProjectAssignment.logic";
+import { resolvePickableEnvironments } from "@t3tools/client-runtime/pull-request-environments";
 import { PullRequestChecksPopover } from "./PullRequestChecksPopover";
 import {
   PullRequestActorLabel,
