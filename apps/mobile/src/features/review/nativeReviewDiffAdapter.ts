@@ -16,10 +16,12 @@ import {
   getReviewFilePreviewState,
   type ReviewParsedDiff,
   type ReviewRenderableFile,
+  type ReviewRenderableHunkRow,
   type ReviewRenderableLineRow,
 } from "./reviewModel";
+import type { MessageResolver } from "../../i18n/messages";
 import type { ReviewInlineComment } from "./reviewCommentSelection";
-import { msg, mSource } from "gt-react-native";
+import { msg, mSource, part, plural } from "gt-react-native";
 
 const NATIVE_REVIEW_MAX_WORD_DIFF_RANGE_COUNT = 4;
 const NATIVE_REVIEW_MAX_WORD_DIFF_COVERAGE = 0.45;
@@ -166,7 +168,7 @@ export interface NativeReviewDiffCommentTarget {
   readonly lineIndex: number;
 }
 
-type NoticeText = (message: string) => string;
+type NoticeText = MessageResolver;
 
 export interface BuildNativeReviewDiffDataInput {
   readonly resolve?: NoticeText;
@@ -259,6 +261,7 @@ export function createNativeReviewDiffTheme(
       deleteText: "#FF6762",
       warningText: nativeColor(appTheme["--color-warning-foreground"]),
       warningBackground: nativeColor(appTheme["--color-warning"]),
+      selection: "#69b1ff",
     };
   }
 
@@ -278,6 +281,7 @@ export function createNativeReviewDiffTheme(
     deleteText: "#D52C36",
     warningText: nativeColor(appTheme["--color-warning-foreground"]),
     warningBackground: nativeColor(appTheme["--color-warning"]),
+    selection: "#009fff",
   };
 }
 
@@ -462,6 +466,26 @@ function mapLineRow(
   };
 }
 
+function hunkRowText(row: ReviewRenderableHunkRow, m: NoticeText): string {
+  const { gap } = row;
+  const header = !gap
+    ? row.header
+    : gap.loading
+      ? m(msg("Loading lines…"))
+      : gap.hiddenLines === null
+        ? m(msg("Show more lines"))
+        : m(
+            msg`${plural(
+              { count: gap.hiddenLines },
+              {
+                one: part`${{ count: gap.hiddenLines }} unmodified line`,
+                other: part`${{ count: gap.hiddenLines }} unmodified lines`,
+              },
+            )}`,
+          );
+  return row.context ? `${header}${gap ? " · " : " "}${row.context}` : header;
+}
+
 function prepareFileRows(
   file: ReviewRenderableFile,
   m: NoticeText,
@@ -496,7 +520,8 @@ function prepareFileRows(
         kind: "hunk",
         id: `${file.id}:hunk:${rowIndex}:${row.id}`,
         fileId: file.id,
-        text: row.context ? `${row.header} ${row.context}` : row.header,
+        text: hunkRowText(row, m),
+        ...(row.gap ? { actionable: true, contextGap: row.gap.index } : {}),
       });
       return;
     }

@@ -5,6 +5,7 @@ import { sourceControlClients } from "@t3tools/client-runtime/source-control-cli
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { PullRequestDiffResult } from "@t3tools/contracts/pullRequest";
 
+import type { MessageResolver } from "../../i18n/messages";
 import { combinePullRequestDiffPages } from "../pull-requests/pullRequestDiffPages";
 import { createPullRequestDiffHighlightFiles } from "../pull-requests/pullRequestDiffHighlightFiles";
 import {
@@ -66,7 +67,7 @@ describe("getCachedNativeReviewDiffData", () => {
     const after = getCachedNativeReviewDiffData({
       ...input,
       locale: "de",
-      resolve: () => "Umbenannt",
+      resolve: (() => "Umbenannt") as MessageResolver,
     });
     expect(after.rows.find((row) => row.kind === "notice")?.text).toBe("Umbenannt");
   });

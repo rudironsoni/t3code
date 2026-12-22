@@ -52,6 +52,12 @@ export interface ReviewRenderableHunkRow {
   readonly id: string;
   readonly header: string;
   readonly context: string | null;
+  /** Unchanged lines hidden here that a tap can show; null when the file's length is unknown. */
+  readonly gap?: {
+    readonly index: number;
+    readonly hiddenLines: number | null;
+    readonly loading: boolean;
+  };
 }
 
 export interface ReviewRenderableLineRow {
@@ -359,8 +365,9 @@ function fallbackHunkHeader(hunk: FileDiffMetadata["hunks"][number]): string {
   return `@@ -${hunk.deletionStart},${hunk.deletionCount} +${hunk.additionStart},${hunk.additionCount} @@`;
 }
 
-function buildRenderableRows(
-  file: FileDiffMetadata,
+export function buildRenderableRows(
+  file: Pick<ReviewRenderableFile, "additionLines" | "deletionLines"> &
+    Pick<FileDiffMetadata, "hunks">,
   fileId: string,
 ): ReadonlyArray<ReviewRenderableRow> {
   const rows: ReviewRenderableRow[] = [];
