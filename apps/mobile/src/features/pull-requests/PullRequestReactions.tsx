@@ -16,7 +16,7 @@ import type {
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT, useLocale, useMessages } from "gt-react-native";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -155,6 +155,8 @@ export function PullRequestCommentFooter(props: {
   >;
   readonly onChanged: () => void;
   readonly onEdit?: () => void;
+  /** What an agent can do with the comment, at the end of its row. */
+  readonly agentMenu?: ReactNode;
 }) {
   const navigation = useNavigation();
   const gt = useGT();
@@ -165,7 +167,7 @@ export function PullRequestCommentFooter(props: {
   const canReact = props.permissions.canReactComment(comment);
   const onReact = usePullRequestReact(props.params, comment.id);
   const showReactions = !props.collapsed && (reactions.length > 0 || canReact);
-  if (!showReactions && !canEdit) return null;
+  if (!showReactions && !canEdit && !props.agentMenu) return null;
   return (
     <View className="flex-row flex-wrap items-center gap-1.5">
       {showReactions ? (
@@ -201,6 +203,9 @@ export function PullRequestCommentFooter(props: {
             <T context="verb, edit a comment">Edit</T>
           </Text>
         </Pressable>
+      ) : null}
+      {props.agentMenu ? (
+        <View className={canEdit ? undefined : "ml-auto"}>{props.agentMenu}</View>
       ) : null}
     </View>
   );
