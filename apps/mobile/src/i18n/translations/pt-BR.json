@@ -7544,11 +7544,11 @@
   "9e2a4250338e7b0b": "Se ainda não carregar, entre no T3 Connect novamente em Configurações.",
   "69b9a667f6add019": ["Referência em ", ["source"]],
   "64e20d50cab03708": "Permita que o R3 Code adicione fotos nos Ajustes.",
-  "c9cd99e54ea77be6": "Peça a um agente no R3 Code para criar um widget",
-  "7443865020e25cac": "Peça um widget a um agente, como “um widget com meus PRs abertos”. Depois, adicione o widget do R3 Code à sua Tela de Início e selecione-o.",
-  "52a2083fcdc7e9a1": ["Toque e segure um espaço vazio da Tela de Início, toque em Editar e depois em Adicionar Widget. Busque R3 Code e adicione Custom Widget. Depois, toque e segure o widget, toque em Editar Widget e escolha “", ["title"], "”."],
-  "0544912753402b23": ["Toque e segure um espaço vazio da tela inicial, toque em Widgets e adicione o Custom Widget do R3 Code. Depois, escolha “", ["title"], "”."],
-  "8300c3ee1e5df3eb": "Demorou demais, então o R3 Code não fez isso. Tente de novo.",
-  "4b50748f39a512f4": "O R3 Code não conseguiu ler as branches do projeto. Tente de novo.",
-  "440f8589c2092d19": "O R3 Code não conseguiu fazer isso."
+  "16205e12500b2f45": "Peça a um agente no R3 Code Nitro para criar um widget",
+  "c793d9f27df8595a": "Peça um widget a um agente, como “um widget com meus PRs abertos”. Depois, adicione o widget do R3 Code Nitro à sua Tela de Início e selecione-o.",
+  "e9bec8f104366d57": ["Toque e segure um espaço vazio da Tela de Início, toque em Editar e depois em Adicionar Widget. Busque R3 Code Nitro e adicione Custom Widget. Depois, toque e segure o widget, toque em Editar Widget e escolha “", ["title"], "”."],
+  "13829cd9574c9423": ["Toque e segure um espaço vazio da tela inicial, toque em Widgets e adicione o Custom Widget do R3 Code Nitro. Depois, escolha “", ["title"], "”."],
+  "fd8b8ae11f4b57ea": "Demorou demais, então o R3 Code Nitro não fez isso. Tente de novo.",
+  "e7ea12a0d921b33e": "O R3 Code Nitro não conseguiu ler as branches do projeto. Tente de novo.",
+  "187ee237dff2c890": "O R3 Code Nitro não conseguiu fazer isso."
 }
