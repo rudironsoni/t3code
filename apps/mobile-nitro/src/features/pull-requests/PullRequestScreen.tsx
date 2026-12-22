@@ -194,6 +194,8 @@ type Rows = {
   header: {
     readonly pr: PullRequestHeaderIdentity;
     readonly section: Section;
+    /** The list's side padding. A changed row with it makes the list lay out every row again. */
+    readonly sideInsets: number;
   };
   status: {
     readonly pr: PullRequestDetail;
@@ -646,7 +648,9 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
     left.data.settings?.environmentId === right.data.settings?.environmentId &&
     left.data.settings?.kind === right.data.settings?.kind,
   header: (left, right) =>
-    left.data.pr === right.data.pr && left.data.section === right.data.section,
+    left.data.pr === right.data.pr &&
+    left.data.section === right.data.section &&
+    left.data.sideInsets === right.data.sideInsets,
   status: (left, right) =>
     left.data.pr === right.data.pr && left.data.activity === right.data.activity,
   labels: (left, right) => left.data.pr === right.data.pr,
@@ -1036,6 +1040,9 @@ export function PullRequestScreen() {
 
   const [rows] = useState(() => new ListDataSource<Rows>({ isContentEqualByType: rowContent }));
 
+  // On new padding alone the list lays out only the rows on screen; UIKit prepares others ahead,
+  // which kept the old width and ran off the edge.
+  const sideInsets = insets.left + insets.right;
   // The native List owns its rows outside React; skip no-op snapshots and defer while scrolling.
   useEffect(() => {
     const submit = (next: Array<ListItem<Rows>>) => {
@@ -1130,7 +1137,11 @@ export function PullRequestScreen() {
         ]);
       }
       const items: Array<ListItem<Rows>> = [
-        { type: "header", key: "header", data: { pr: identity, section } },
+        {
+          type: "header",
+          key: "header",
+          data: { pr: identity, section, sideInsets },
+        },
       ];
       if (detailError) {
         items.push({
@@ -1160,7 +1171,9 @@ export function PullRequestScreen() {
       return submit(items);
     }
 
-    const items: Array<ListItem<Rows>> = [{ type: "header", key: "header", data: { pr, section } }];
+    const items: Array<ListItem<Rows>> = [
+      { type: "header", key: "header", data: { pr, section, sideInsets } },
+    ];
     if (section === "overview") {
       if (stackState.stack !== null)
         items.push({
@@ -1259,6 +1272,7 @@ export function PullRequestScreen() {
     m,
     pr,
     rows,
+    sideInsets,
     stackState.stack,
     stackState.isFresh,
     section,
