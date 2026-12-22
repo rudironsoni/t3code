@@ -23,7 +23,7 @@ import { KeyboardAvoidingView, useKeyboardState } from "react-native-keyboard-co
 import { NativeScrollViewMarker as ScrollViewMarker } from "../../native/NativeScrollViewMarker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
-import { AppBar } from "../../components/ui/AppBar";
+import { AppBar, type AppBarAction } from "../../components/ui/AppBar";
 import { Button } from "../../components/ui/Button";
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
@@ -35,11 +35,16 @@ import { PullRequestMarkdown, PullRequestMarkdownRepository } from "./PullReques
 import { PullRequestAvatar } from "./PullRequestPresentation";
 import { PullRequestCommentFooter } from "./PullRequestReactions";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
+import { usePullRequestPaneActions } from "./pullRequestPaneContext";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
 import { pullRequestReviewKey } from "@t3tools/client-runtime/pull-request-review-drafts";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
+import { pullRequestThreadSubject } from "@t3tools/client-runtime/pull-request-remarks";
+import { PullRequestAgentMenu } from "./PullRequestAgentMenu";
+import { usePullRequestHandoffs } from "./usePullRequestHandoffs";
 import { PullRequestCompletionSuggestions } from "./PullRequestCompletionSuggestions";
-import { usePullRequestCompletions } from "./usePullRequestCompletions";
+import { usePullRequestDictation, usePullRequestMarkdownDraft } from "./PullRequestMarkdownField";
+import { ComposerDictationLevelPill, VoiceWaveform } from "../voice-input/ComposerDictationControl";
 
 export function PullRequestDiscussionScreen({
   route,
@@ -53,6 +58,7 @@ export function PullRequestDiscussionScreen({
 }
 
 function Discussion({ params }: { params: PullRequestParams & { readonly discussionId: string } }) {
+  const paneActions = usePullRequestPaneActions();
   const target = pullRequestTarget(params);
   const navigation = useNavigation();
   const gt = useGT();
@@ -63,6 +69,7 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
   const activity = useEnvironmentQuery(composerPullRequests.activity(target));
   const detail = useEnvironmentQuery(composerPullRequests.detail(target));
   const permissions = usePullRequestPermissions(params, detail.data);
+  const agent = usePullRequestHandoffs(params, detail.data);
   const refresh = useAtomRefresh(composerPullRequests.activity(target));
   const reply = useAtomCommand(composerPullRequests.replyToThread, { reportFailure: false });
   const resolve = useAtomCommand(composerPullRequests.setThreadResolution, {
@@ -77,18 +84,24 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
   const filePath = thread?.path ?? null;
   const store = usePullRequestReviewDraft(params, params.discussionId);
   const body = store.draft.comment;
-  const setBody = (comment: string) => store.update((draft) => ({ ...draft, comment }));
-  const completions = usePullRequestCompletions({
-    environmentId: params.environmentId,
-    projectId: params.projectId,
-    value: body,
-    onChangeValue: setBody,
-    support: detail.data?.capabilities ?? null,
-  });
+  const setBody = (comment: string) => store.update((current) => ({ ...current, comment }));
   const [extra, setExtra] = useState<readonly PullRequestThreadComment[]>([]);
   const [cursor, setCursor] = useState<string | null | undefined>();
   const [busy, setBusy] = useState(false);
+  const draft = usePullRequestMarkdownDraft({
+    params,
+    pr: detail.data,
+    ownerKey: `pull-request-reply:${pullRequestReviewKey(params)}:${params.discussionId}`,
+    label: `#${params.number} · ${gt`Discussion reply`}`,
+    value: body,
+    onChange: setBody,
+    disabled: busy,
+  });
+  const { completions, voice } = draft;
+  const dictation = usePullRequestDictation(draft);
   const pending = useRef(false);
+  // Set by posting, so the new reply scrolls into view once the refreshed activity brings it.
+  const followEnd = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [composerHeight, setComposerHeight] = useState(64);
@@ -121,16 +134,20 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
   };
   const post = () =>
     operation(async () => {
-      if (!permissions.canReply || !body.trim() || !thread) return undefined;
+      if (!permissions.canReply || !body.trim() || !thread || draft.blocksSubmission)
+        return undefined;
       const submitted = body;
       const response = await reply({
         ...target,
         input: { ...target.input, threadId: thread.id, body: submitted },
       });
       if (AsyncResult.isFailure(response)) return response;
-      store.update((draft) => (draft.comment === submitted ? { ...draft, comment: "" } : draft));
+      store.update((current) =>
+        current.comment === submitted ? { ...current, comment: "" } : current,
+      );
       void store.flush();
       setNotice(gt`Reply posted.`);
+      followEnd.current = true;
       refresh();
       return response;
     });
@@ -162,6 +179,8 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
       [...extra, ...(thread?.comments ?? [])].map((comment) => [comment.id, comment]),
     ).values(),
   ].sort((left, right) => compareTimestamps(left.createdAt, right.createdAt));
+  // The replies loaded here go along, so the agent reads the conversation as it is on screen.
+  const agentSubject = thread ? pullRequestThreadSubject({ ...thread, comments }) : null;
   const scrollRef = useRef<ScrollViewInstance>(null);
   const pendingTop = useRef<number | null>(null);
   const positionedComment = useRef<string | null>(null);
@@ -184,29 +203,32 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
         // Any touch, such as replying or loading replies, ends the wait to reposition the link.
         onTouchStart={() => {
           pendingTop.current = null;
+          followEnd.current = false;
         }}
       >
         <AppBar
           title={gt`Discussion`}
           subtitle={`#${params.number}`}
           onBack={() => navigation.goBack()}
-          actions={
-            permissions.canResolve && thread
+          actions={[
+            ...(permissions.canResolve && thread
               ? [
                   {
                     accessibilityLabel: resolveLabel,
                     icon: thread.isResolved ? "arrow.uturn.backward" : "checkmark",
                     disabled: busy || activity.isPending,
                     onPress: () => void toggleResolved(),
-                  },
+                  } satisfies AppBarAction,
                 ]
-              : []
-          }
+              : []),
+            ...paneActions,
+          ]}
         />
         <ScrollViewMarker style={{ flex: 1 }}>
           <ScrollView
             ref={scrollRef}
             onContentSizeChange={() => {
+              if (followEnd.current) scrollRef.current?.scrollToEnd({ animated: true });
               if (pendingTop.current === null) return;
               scrollRef.current?.scrollTo({ y: pendingTop.current, animated: false });
               pendingTop.current = null;
@@ -228,14 +250,19 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
                     {thread.line ? `:${thread.line}` : ""}
                   </Text>
                 )}
-                <Text className="text-xs text-foreground-muted">
-                  {thread.isResolved
-                    ? gt({ context: "review thread state" })`Resolved`
-                    : gt({ context: "review thread state" })`Unresolved`}
-                  {thread.isOutdated
-                    ? ` · ${gt({ context: "review thread state" })`Outdated`}`
-                    : ""}
-                </Text>
+                <View className="flex-row items-center gap-2">
+                  <Text className="min-w-0 flex-1 text-xs text-foreground-muted">
+                    {thread.isResolved
+                      ? gt({ context: "review thread state" })`Resolved`
+                      : gt({ context: "review thread state" })`Unresolved`}
+                    {thread.isOutdated
+                      ? ` · ${gt({ context: "review thread state" })`Outdated`}`
+                      : ""}
+                  </Text>
+                  {agentSubject ? (
+                    <PullRequestAgentMenu agent={agent} subject={agentSubject} canFix />
+                  ) : null}
+                </View>
                 {filePath === null ? null : (
                   <Button
                     label={gt`View file diff`}
@@ -312,31 +339,59 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
             className="absolute inset-x-4 bottom-0 gap-2"
             style={{ paddingBottom: bottomInset }}
           >
-            <PullRequestCompletionSuggestions completions={completions} />
+            {/* Replies end behind the field instead of showing again below it. */}
+            <View
+              pointerEvents="none"
+              className="absolute bottom-0 bg-screen"
+              style={{ left: -16, right: -16, height: bottomInset + composerHeight / 2 }}
+            />
+            {dictation.error}
+            {dictation.levelFloats ? (
+              <View pointerEvents="none">
+                <ComposerDictationLevelPill audioLevels={voice.audioLevels} />
+              </View>
+            ) : null}
+            {voice.isBusy ? null : <PullRequestCompletionSuggestions completions={completions} />}
             <GlassSurface
               chrome="none"
               onLayout={(event) => setComposerHeight(event.nativeEvent.layout.height)}
               className="flex-row items-end gap-1 p-1"
             >
-              <TextInput
-                accessibilityLabel={gt`Discussion reply`}
-                selection={completions.selection}
-                onSelectionChange={completions.onSelectionChange}
-                onBlur={completions.onBlur}
-                multiline
-                maxLength={65536}
-                placeholder={gt`Reply…`}
-                placeholderTextColorClassName="accent-foreground-muted"
-                value={body}
-                onChangeText={setBody}
-                editable={!busy}
-                className="max-h-36 min-h-12 min-w-0 flex-1 rounded-[24px] border-0 bg-transparent px-4 py-3 text-base text-foreground"
-              />
+              <View className="min-w-0 flex-1">
+                <TextInput
+                  accessibilityLabel={gt`Discussion reply`}
+                  accessibilityElementsHidden={dictation.coversText}
+                  importantForAccessibility={dictation.coversText ? "no-hide-descendants" : "auto"}
+                  selection={completions.selection}
+                  onSelectionChange={completions.onSelectionChange}
+                  onBlur={completions.onBlur}
+                  multiline
+                  maxLength={65536}
+                  placeholder={gt`Reply…`}
+                  placeholderTextColorClassName="accent-foreground-muted"
+                  value={body}
+                  onChangeText={setBody}
+                  readOnly={busy || voice.freezesEditor}
+                  className="max-h-36 min-h-12 min-w-0 rounded-[24px] border-0 bg-transparent px-4 py-3 text-base text-foreground"
+                  style={{ opacity: dictation.coversText ? 0 : 1 }}
+                />
+                {dictation.coversText ? (
+                  <View
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    pointerEvents="none"
+                    className="absolute inset-x-4 inset-y-0 justify-center"
+                  >
+                    <VoiceWaveform audioLevels={voice.audioLevels} height={24} />
+                  </View>
+                ) : null}
+              </View>
+              {dictation.button}
               <View>
                 <Button
                   label={busy ? gt`Posting…` : gt({ context: "verb, button" })`Reply`}
                   tone="contrast"
-                  disabled={busy || !body.trim()}
+                  disabled={busy || !body.trim() || draft.blocksSubmission}
                   onPress={() => void post()}
                 />
               </View>
