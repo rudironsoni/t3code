@@ -717,9 +717,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
               settlementEnvironmentIds,
               snoozeEnvironmentIds,
             })}
+            move={item.move}
             snoozePresets={resolvedSnoozePresets.get(item.heading.environmentIds[0]!)}
             snoozePresetSettings={snoozePresetsByEnvironmentId.get(item.heading.environmentIds[0]!)}
             actions={threadListActions}
+            onMoveThread={moveThread}
             onToggle={toggleThreadGroup}
             pane="sidebar"
           />
