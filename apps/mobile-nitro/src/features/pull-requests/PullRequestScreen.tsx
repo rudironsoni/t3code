@@ -193,6 +193,8 @@ type Rows = {
     readonly pr: PullRequestHeaderIdentity;
     readonly section: Section;
     readonly nowMs: number;
+    /** The list's side padding. A changed row with it makes the list lay out every row again. */
+    readonly sideInsets: number;
   };
   status: {
     readonly pr: PullRequestDetail;
@@ -652,7 +654,8 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
   header: (left, right) =>
     left.data.pr === right.data.pr &&
     left.data.section === right.data.section &&
-    left.data.nowMs === right.data.nowMs,
+    left.data.nowMs === right.data.nowMs &&
+    left.data.sideInsets === right.data.sideInsets,
   status: (left, right) =>
     left.data.pr === right.data.pr && left.data.activity === right.data.activity,
   labels: (left, right) => left.data.pr === right.data.pr,
@@ -1045,6 +1048,9 @@ export function PullRequestScreen() {
 
   const [rows] = useState(() => new ListDataSource<Rows>({ isContentEqualByType: rowContent }));
 
+  // On new padding alone the list lays out only the rows on screen; UIKit prepares others ahead,
+  // which kept the old width and ran off the edge.
+  const sideInsets = insets.left + insets.right;
   // The native List owns its rows outside React; skip no-op snapshots and defer while scrolling.
   useEffect(() => {
     const nowMinuteMs = Math.floor(Date.now() / 60_000) * 60_000;
@@ -1140,7 +1146,11 @@ export function PullRequestScreen() {
         ]);
       }
       const items: Array<ListItem<Rows>> = [
-        { type: "header", key: "header", data: { pr: identity, section, nowMs: nowMinuteMs } },
+        {
+          type: "header",
+          key: "header",
+          data: { pr: identity, section, nowMs: nowMinuteMs, sideInsets },
+        },
       ];
       if (detailError) {
         items.push({
@@ -1171,7 +1181,7 @@ export function PullRequestScreen() {
     }
 
     const items: Array<ListItem<Rows>> = [
-      { type: "header", key: "header", data: { pr, section, nowMs: nowMinuteMs } },
+      { type: "header", key: "header", data: { pr, section, nowMs: nowMinuteMs, sideInsets } },
     ];
     if (section === "overview") {
       if (stackState.stack !== null)
@@ -1272,6 +1282,7 @@ export function PullRequestScreen() {
     m,
     pr,
     rows,
+    sideInsets,
     stackState.stack,
     stackState.isFresh,
     section,
