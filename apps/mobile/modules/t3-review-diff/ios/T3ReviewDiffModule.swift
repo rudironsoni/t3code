@@ -33,6 +33,10 @@ public class T3ReviewDiffModule: Module {
         view.setSelectedRowIdsJson(selectedRowIdsJson)
       }
 
+      Prop("searchMatchesJson") { (view: T3ReviewDiffView, searchMatchesJson: String) in
+        view.setSearchMatchesJson(searchMatchesJson)
+      }
+
       Prop("collapsedCommentIdsJson") { (view: T3ReviewDiffView, collapsedCommentIdsJson: String) in
         view.setCollapsedCommentIdsJson(collapsedCommentIdsJson)
       }
@@ -94,6 +98,10 @@ public class T3ReviewDiffModule: Module {
 
       AsyncFunction("scrollToFile") { (view: T3ReviewDiffView, fileId: String, animated: Bool) in
         view.scrollToFile(fileId, animated: animated)
+      }
+
+      AsyncFunction("scrollToRow") { (view: T3ReviewDiffView, rowId: String, column: Int, animated: Bool) in
+        view.scrollToRow(rowId, column: column, animated: animated)
       }
 
       AsyncFunction("scrollToTop") { (view: T3ReviewDiffView, animated: Bool) in
