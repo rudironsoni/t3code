@@ -337,12 +337,18 @@ final class NavigationBarItemsView: UIView, UISearchResultsUpdating, UISearchCon
 
   private var materialAppearance: UINavigationBarAppearance?
 
+  /// JS appends header options to `minimization` as `:standard` and `:topsearch` suffixes.
   private var baseMinimization: String {
-    minimization.hasSuffix(":standard") ? String(minimization.dropLast(":standard".count)) : minimization
+    String(minimization.split(separator: ":").first ?? "automatic")
   }
 
   private var prefersStandardItemStyle: Bool {
-    minimization.hasSuffix(":standard")
+    minimization.split(separator: ":").dropFirst().contains("standard")
+  }
+
+  /// The screen sits over a floating bottom bar (the thread dock), which owns the bottom edge.
+  private var keepsSearchInTopBar: Bool {
+    minimization.split(separator: ":").dropFirst().contains("topsearch")
   }
 
   /// UIKit minimizes the bar and shapes iOS 26 scroll-edge blur against the controller's content
@@ -516,7 +522,7 @@ final class NavigationBarItemsView: UIView, UISearchResultsUpdating, UISearchCon
     // screens and draws them over toolbarItems, so Duo folded keeps pushed search in the bar while
     // modal sheets (no vertical rail) still get the bottom toolbar.
     let compactBottomSearch =
-      !inInspector && !isWorkspaceTabRoot
+      !inInspector && !isWorkspaceTabRoot && !keepsSearchInTopBar
       && (posture == "phone" || (isPresentedModal && ComposeTab.isDuoDevice))
     let usesBottomSearchToolbar =
       searchPlaceholder != nil
@@ -563,7 +569,7 @@ final class NavigationBarItemsView: UIView, UISearchResultsUpdating, UISearchCon
           // Matches apps/mobile's ThreadFileNavigatorPane on iPad: inspector search uses automatic
           // placement below the header so the top-right inspector-close button stays separated.
           item.preferredSearchBarPlacement = .automatic
-        } else if duoTopSearchButton || (posture == "phone" && isWorkspaceTabRoot) {
+        } else if duoTopSearchButton || (posture == "phone" && (isWorkspaceTabRoot || keepsSearchInTopBar)) {
           // Matches apps/mobile's WorkspaceToolbar on iPhone, Duo unfolded portrait & Duo folded:
           // disable toolbar integration so the magnifying glass stays in the top bar.
           item.searchBarPlacementAllowsToolbarIntegration = false

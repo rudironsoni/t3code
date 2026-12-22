@@ -41,6 +41,7 @@ import {
   removedDirectoryBranches,
   type FileTreeNode,
 } from "./fileTree.logic.ts";
+import { useFloatingBarInset } from "../../ui/floatingBarInset.ts";
 import { useThreadWorkspace } from "./threadWorkspace.ts";
 
 const SEARCH_LIMIT = 200;
@@ -545,6 +546,8 @@ function ThreadFilesBrowser(props: {
       ? `${projectName} · ${props.initialDirectory}`
       : projectName;
 
+  const floatingBarInset = useFloatingBarInset();
+
   return (
     <FileTreeHandlersContext.Provider value={handlers}>
       <View
@@ -564,7 +567,7 @@ function ThreadFilesBrowser(props: {
             right: insets.right,
             top: 8,
             // Android screens draw under the navigation bar; iOS lists inset themselves.
-            bottom: listBottomPadding,
+            bottom: listBottomPadding + floatingBarInset,
           }}
           refreshControl={{ refreshing: false, onRefresh: refresh }}
           layout={{ flex: 1 }}
