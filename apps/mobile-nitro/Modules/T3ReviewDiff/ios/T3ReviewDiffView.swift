@@ -636,10 +636,12 @@ final class T3ReviewDiffView: UIView, UIScrollViewDelegate {
     let inset = max(0, inset)
     let delta = inset - scrollView.contentInset.top
     guard delta != 0 else { return }
+    // UIKit moves the offset itself when a smaller inset puts it out of range.
+    let offset = scrollView.contentOffset.y
     scrollView.contentInset.top = inset
     contentView.topContentInset = inset
     scrollView.verticalScrollIndicatorInsets.top = inset
-    scrollView.contentOffset.y -= delta
+    scrollView.contentOffset.y = offset - delta
     updateViewportFrame()
   }
 
