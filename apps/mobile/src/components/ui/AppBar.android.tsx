@@ -8,7 +8,10 @@ import { RoutedFormSheetContext } from "./RoutedFormSheetContext";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { useSidebarToggle } from "../../features/layout/useSidebarToggle";
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/adaptive-workspace-context";
-import { InspectorCloseContext } from "../../features/layout/inspector-bar-store";
+import {
+  InspectorCloseContext,
+  InspectorStripContext,
+} from "../../features/layout/inspector-bar-store";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { AndroidHeaderIconButton, AndroidScreenHeader } from "./AndroidScreenHeader.android";
 import { AndroidAnchoredMenu } from "./AndroidAnchoredMenu.android";
@@ -90,6 +93,10 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
   const inWorkspace = useHasWorkspaceAppBar();
   const sidebarToggle = useSidebarToggle();
   const closeInspector = use(InspectorCloseContext);
+  const inspectorStrip = use(InspectorStripContext);
+  // A side panel's tabs stand in for the pane's title, so the panel keeps one bar.
+  const ownTitleContent =
+    closeInspector !== null && inspectorStrip ? inspectorStrip : props.titleContent;
   // A bottom sheet owns the pull at its top, so refresh needs a button there.
   const inBottomSheet = use(BottomSheetContext);
   const inline = search?.mode === "inline";
@@ -129,7 +136,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
     return (
       <WorkspaceAppBar
         title={props.title}
-        titleContent={props.titleContent}
+        titleContent={ownTitleContent}
         search={
           search
             ? {
@@ -155,7 +162,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
     );
   }
 
-  const titleMenu = props.titleMenu?.items;
+  const titleMenu = ownTitleContent === props.titleContent ? props.titleMenu?.items : undefined;
   const titleContent = titleMenu?.length ? (
     <AndroidAnchoredMenu
       // The popup retains its submenu until the available actions or their date change.
@@ -185,7 +192,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
       ) : null}
     </AndroidAnchoredMenu>
   ) : (
-    props.titleContent
+    ownTitleContent
   );
   const menuView = props.menus?.map((menu) => (
     <AndroidAnchoredMenu
@@ -271,7 +278,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
             {closeInspector ? (
               <AndroidHeaderIconButton
                 accessibilityLabel={gt`Close inspector`}
-                icon="xmark"
+                icon="sidebar.right"
                 onPress={closeInspector}
               />
             ) : null}

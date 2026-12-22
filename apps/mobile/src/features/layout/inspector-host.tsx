@@ -1,5 +1,6 @@
 import { useGT } from "gt-react-native";
 import { useSyncExternalStore, type ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
 import { Split, Stack } from "react-native-screens";
 
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
@@ -10,6 +11,7 @@ import { V5StackHeader } from "../../native/V5StackHeader.ios";
 import { WorkspaceSlotOptionsContext } from "../../native/v5-workspace-context";
 import {
   InspectorCloseContext,
+  InspectorStripContext,
   useInspectorBarSlot,
   type InspectorBarStore,
 } from "./inspector-bar-store";
@@ -22,12 +24,23 @@ import {
 // A pane without an AppBar has no bar; one with it gets the glass the workspace's screens get.
 const PANE_HEADER_OPTIONS = { ...GLASS_HEADER_OPTIONS, headerShown: false };
 
-function PaneHeader(props: { readonly store: InspectorBarStore }) {
+function PaneHeader(props: { readonly store: InspectorBarStore; readonly strip: ReactNode }) {
   const options = useSyncExternalStore(props.store.subscribe, props.store.getSnapshot);
+  const strip = props.strip;
   // Its own search identity, so opening the inspector doesn't morph the sidebar's search into it.
   return (
     <V5StackHeader
-      options={{ ...PANE_HEADER_OPTIONS, ...options }}
+      options={{
+        ...PANE_HEADER_OPTIONS,
+        ...options,
+        ...(strip
+          ? {
+              headerTitle: () => strip,
+              headerTitleMenu: undefined,
+              unstable_headerSubtitle: undefined,
+            }
+          : undefined),
+      }}
       canGoBack={false}
       searchIdentifier="inspector-search"
     />
@@ -37,6 +50,7 @@ function PaneHeader(props: { readonly store: InspectorBarStore }) {
 function PaneScreenContent(props: {
   readonly pane: InspectorPane;
   readonly resetKeys: ReadonlyArray<unknown> | undefined;
+  readonly strip?: ReactNode;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -55,10 +69,12 @@ function PaneScreenContent(props: {
   );
   return (
     <InspectorCloseContext value={props.onClose}>
-      <PaneContext value="inspector">
-        <PaneHeader store={store} />
-        <NativeColumnContent>{content}</NativeColumnContent>
-      </PaneContext>
+      <InspectorStripContext value={props.strip ?? null}>
+        <PaneContext value="inspector">
+          <PaneHeader store={store} strip={props.strip} />
+          <NativeColumnContent>{content}</NativeColumnContent>
+        </PaneContext>
+      </InspectorStripContext>
     </InspectorCloseContext>
   );
 }
@@ -89,6 +105,7 @@ export function InspectorColumnScreens(props: {
               <PaneScreenContent
                 pane={pane}
                 resetKeys={props.content?.resetKeys}
+                strip={props.content?.strip}
                 onClose={props.onClose}
               />
               {active ? props.overlay : null}
@@ -118,10 +135,46 @@ export function InspectorPanes(props: {
           <PaneScreenContent
             pane={pane}
             resetKeys={props.content?.resetKeys}
+            strip={props.content?.strip}
             onClose={props.onClose}
           />
         </Stack.Screen>
       ))}
     </Stack.Host>
   );
+}
+
+/**
+ * The panes as a phone's thread tabs: each its own one-screen stack, only the active one shown, so
+ * switching swaps them in place like a tab bar instead of pushing or popping.
+ */
+export function InspectorTabPanes(props: {
+  readonly content: InspectorContent | undefined;
+  readonly onClose: () => void;
+}) {
+  const panes = useMountedInspectorPanes(props.content);
+  return panes.map((pane) => {
+    const active = pane.key === props.content?.active;
+    return (
+      <View
+        key={pane.key}
+        accessibilityElementsHidden={!active}
+        importantForAccessibility={active ? "auto" : "no-hide-descendants"}
+        pointerEvents={active ? "auto" : "none"}
+        // `display: "none"` destroys the native views, so a diff would come back empty.
+        style={[StyleSheet.absoluteFill, { opacity: active ? 1 : 0 }]}
+      >
+        <Stack.Host>
+          <Stack.Screen screenKey={`inspector-tab:${pane.key}`} activityMode="attached">
+            <PaneScreenContent
+              pane={pane}
+              resetKeys={props.content?.resetKeys}
+              strip={props.content?.strip}
+              onClose={props.onClose}
+            />
+          </Stack.Screen>
+        </Stack.Host>
+      </View>
+    );
+  });
 }

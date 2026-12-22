@@ -1010,6 +1010,7 @@ function AdaptiveWorkspaceLayoutContent(
       open={inspectorSheetOpen}
       onClose={dismissInspectorSheet}
       content={workspaceInspector?.content}
+      routeKey={workspaceInspector?.routeKey}
     />
   );
   if (nativeWorkspace) {
