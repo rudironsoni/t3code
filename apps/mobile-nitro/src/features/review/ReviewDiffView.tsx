@@ -10,7 +10,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { registerView, type SharedViewProps, viewPropsSetters } from "nitro-ui-renderer";
+import {
+  registerView,
+  type SharedViewProps,
+  useKeyboardInset,
+  viewPropsSetters,
+} from "nitro-ui-renderer";
 
 import { resolveCodeSurfaceMetrics } from "../../state/preferences.logic.ts";
 import { useAppearanceTypography } from "../../ui/fonts.ts";
@@ -174,6 +179,7 @@ export function ReviewDiffView(
   const dark = theme.appearance === "dark";
   const insets = useSafeArea("top");
   const bottomInset = useBottomInset();
+  const keyboardInset = useKeyboardInset();
   const [view, setView] = useState<T3ReviewDiffView | null>(null);
   const events = useRef<ReviewDiffEvents>(props);
   // Native events read the latest handlers.
@@ -318,7 +324,7 @@ export function ReviewDiffView(
     <NativeReviewDiff
       layout={{ flex: 1 }}
       contentInsetTop={insets.top}
-      contentInsetBottom={bottomInset + (props.extraBottomInset ?? 0)}
+      contentInsetBottom={bottomInset + Math.max(props.extraBottomInset ?? 0, keyboardInset)}
       tokensResetKey={tokensResetKey}
       collapsedFileIdsJson={JSON.stringify(props.collapsedFileIds)}
       viewedFileIdsJson={JSON.stringify(props.viewedFileIds)}

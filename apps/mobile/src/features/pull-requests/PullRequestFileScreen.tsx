@@ -50,6 +50,7 @@ import {
 } from "@t3tools/client-runtime/pull-request-review-drafts";
 import { use, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { AppText as Text } from "../../components/ui/AppText";
 import { AppBar, type AppBarMenu } from "../../components/ui/AppBar";
 import { useContentTopInset } from "../../components/ui/useBarInset";
@@ -719,7 +720,10 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
         </View>
       ) : null}
       <ScreenContent>
-        <View
+        {/* Ends the diff at the keyboard, so a found line scrolls to where it can be seen. */}
+        <KeyboardAvoidingView
+          automaticOffset
+          behavior="padding"
           className="flex-1"
           collapsable={false}
           onLayout={(event) => view.measure(event.nativeEvent.layout.width, keepVisiblePath)}
@@ -903,7 +907,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
           {parsed.kind === "files" && parsed.notice ? (
             <Text className="px-4 py-2 text-2xs text-foreground-muted">{parsed.notice}</Text>
           ) : null}
-        </View>
+        </KeyboardAvoidingView>
       </ScreenContent>
       {controls.toolbar}
     </View>
