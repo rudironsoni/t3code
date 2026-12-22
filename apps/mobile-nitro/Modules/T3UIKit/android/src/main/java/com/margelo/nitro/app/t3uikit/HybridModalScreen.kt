@@ -45,6 +45,11 @@ private constructor(
   override val viewController: HybridViewControllerSpec = contentController
   override var presentation: String = "formSheet"
   override var detents: DoubleArray = DoubleArray(0)
+  override var blocksDismissal: Boolean = false
+    set(value) {
+      field = value
+      mainHandler.post { dialogFragment?.isCancelable = !value }
+    }
 
   private var onDismiss: Callback<() -> Unit>? = null
   private var dialogFragment: DialogFragment? = null
@@ -90,6 +95,7 @@ private constructor(
       } else {
         SheetModalFragment().apply { owner = this@HybridModalScreen }
       }
+    fragment.isCancelable = !blocksDismissal
     dialogFragment = fragment
     fragment.showNow(manager, null)
   }

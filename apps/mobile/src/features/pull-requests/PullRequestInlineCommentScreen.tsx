@@ -1,7 +1,12 @@
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Dialog from "../../components/ui/Dialog";
-import { useFocusEffect, useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import {
+  useFocusEffect,
+  useNavigation,
+  usePreventRemove,
+  type StaticScreenProps,
+} from "@react-navigation/native";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
@@ -56,6 +61,26 @@ export function PullRequestInlineCommentScreen({ route }: StaticScreenProps<Inli
     onChange: setBody,
     disabled: !store.ready || busy,
   });
+  // Set once leaving is settled: the comment was saved or deleted, or its text given up.
+  const leaving = useRef(false);
+  usePreventRemove(body.trim() !== "" && body !== saved?.body, ({ data }) => {
+    if (leaving.current) {
+      navigation.dispatch(data.action);
+      return;
+    }
+    if (pending.current) return;
+    Dialog.alert(gt`Discard comment?`, gt`Your unsaved changes will be lost.`, [
+      { text: gt`Keep editing`, style: "cancel" },
+      {
+        text: gt({ context: "verb, discards a draft" })`Discard`,
+        style: "destructive",
+        onPress: () => {
+          leaving.current = true;
+          navigation.dispatch(data.action);
+        },
+      },
+    ]);
+  });
   const save = async () => {
     if (
       pending.current ||
@@ -92,6 +117,7 @@ export function PullRequestInlineCommentScreen({ route }: StaticScreenProps<Inli
     setBusy(false);
     if (!AsyncResult.isSuccess(result) || !result.value) return;
     clearReviewCommentTarget();
+    leaving.current = true;
     if (navigation.isFocused()) navigation.goBack();
   };
   return (
@@ -160,6 +186,7 @@ export function PullRequestInlineCommentScreen({ route }: StaticScreenProps<Inli
                     ...draft,
                     comments: draft.comments.filter((comment) => comment.id !== saved.id),
                   }));
+                  leaving.current = true;
                   navigation.goBack();
                 },
               },
