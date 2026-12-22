@@ -17,11 +17,13 @@ import {
   type EnvironmentId,
   type GitRunStackedActionResult,
   type ScopedThreadRef,
+  type ThreadId,
   type VcsListRefsInput,
   type VcsRef,
   type VcsStatusResult,
 } from "@t3tools/contracts";
 import { resolveAutoFeatureBranchName, sanitizeFeatureBranchName } from "@t3tools/shared/git";
+import { parsePullRequestAnchor } from "@t3tools/shared/pullRequestAnchor";
 import { Atom, AsyncResult } from "effect/reactivity";
 import { msg, select } from "gt-i18n";
 import type { StackNavigationProp } from "nitro-ui-navigation";
@@ -47,6 +49,7 @@ import {
 } from "../../../state/threads.ts";
 import { vcsActionManager, vcsEnvironment } from "../../../state/vcs.ts";
 import { hideToast, showAlert, showToast } from "../../../ui/uikit.ts";
+import { openPullRequestFromThread } from "../threadPullRequestPanel.ts";
 
 type Navigation = StackNavigationProp<DetailRoutes>;
 
@@ -445,10 +448,17 @@ export function termKind(status: VcsStatusResult | null): TermKind {
   return singular === "merge request" ? "mr" : singular === "change request" ? "cr" : "pr";
 }
 
+type PullRequestLinkTarget = Pick<ThreadGitTarget, "environmentId" | "projectId"> & {
+  /** The thread the link was followed in, whose side panel can take it. */
+  readonly threadId?: ThreadId;
+  /** The thread behind the pull request the link was followed in. */
+  readonly originThreadId?: ThreadId | undefined;
+};
+
 /** Opens a change request in its PR screen when a project here reads it, else in Safari. */
 export function openThreadPullRequest(
   navigation: Navigation,
-  target: Pick<ThreadGitTarget, "environmentId" | "projectId">,
+  target: PullRequestLinkTarget,
   url: string,
 ) {
   const projects = appAtomRegistry.get(environmentProjects.projectsAtom);
@@ -465,19 +475,31 @@ export function openThreadPullRequest(
     openUrl(url);
     return;
   }
-  navigation.push("PullRequest", {
+  const params = {
     environmentId: target.environmentId,
     projectId: link.project.id,
     repository: link.repository,
     number: link.number,
     title: `#${link.number}`,
     ...(link.host === undefined ? {} : { host: link.host }),
-  });
+    ...(parsePullRequestAnchor(url) === null
+      ? {}
+      : { navigationUrl: url, navigationId: Date.now() }),
+    ...(target.originThreadId === undefined ? {} : { originThreadId: target.originThreadId }),
+  };
+  if (target.threadId === undefined) navigation.push("PullRequest", params);
+  else {
+    openPullRequestFromThread(
+      navigation,
+      { environmentId: target.environmentId, threadId: target.threadId },
+      params,
+    );
+  }
 }
 
 export function openExistingPullRequest(
   navigation: Navigation,
-  target: Pick<ThreadGitTarget, "environmentId" | "projectId">,
+  target: PullRequestLinkTarget,
   status: VcsStatusResult | null,
 ) {
   const term = termKind(status);

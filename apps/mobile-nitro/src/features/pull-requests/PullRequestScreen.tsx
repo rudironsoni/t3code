@@ -12,6 +12,7 @@ import {
   maintainerEditsChoiceInForce,
   type MaintainerEditsChoice,
 } from "@t3tools/client-runtime/pull-request-editing";
+import { pullRequestLinkedRemark } from "@t3tools/client-runtime/pull-request-remarks";
 import { reviewGuideState, stopFilePaths } from "@t3tools/client-runtime/review-guide-tour";
 import { pullRequestReferenceHostTarget } from "@t3tools/client-runtime/change-request-links";
 import {
@@ -25,6 +26,7 @@ import {
 } from "@t3tools/client-runtime/state/pull-requests";
 import { executeAtomQuery, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { workflowRunsAboutPullRequest } from "@t3tools/client-runtime/workflows";
+import { parsePullRequestAnchor, pullRequestLinkCommit } from "@t3tools/shared/pullRequestAnchor";
 import { pullRequestArtifactDocument } from "@t3tools/shared/pullRequestArtifact";
 import type {
   EnvironmentId,
@@ -84,8 +86,9 @@ import {
   pullRequests,
 } from "../../state/forge.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import { projectAtomOrNone } from "../../state/threads.ts";
+import { environmentThreadShells, projectAtomOrNone } from "../../state/threads.ts";
 import { fileIconName, Icon } from "../../ui/Icon.tsx";
+import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { type MenuItem, NavigationBar } from "../../ui/NavigationBar.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
@@ -96,7 +99,7 @@ import {
   showAlert,
   waitForScrollIdle,
 } from "../../ui/uikit.ts";
-import { ListMessage, TextButton } from "../forge/ForgeUI.tsx";
+import { ListMessage } from "../forge/ForgeUI.tsx";
 import { prewarmMarkdown } from "../markdown/Markdown.tsx";
 import { markdownWithReadOnlyTasks } from "../markdown/markdownDocument.ts";
 import { useTimelineEmbedWidth } from "../thread/embedWidth.ts";
@@ -109,6 +112,8 @@ import {
   refreshPullRequest,
   usePullRequestAction,
 } from "./pullRequestActions.ts";
+import { pullRequestCheckoutCommand, usePullRequestCheckout } from "./pullRequestCheckout.ts";
+import { usePullRequestThreadLinks } from "./pullRequestThreadLinks.ts";
 import {
   pullRequestTarget,
   usePullRequestDiff,
@@ -127,7 +132,7 @@ import {
   PullRequestStatusCard,
   type Section,
 } from "./PullRequestOverview.tsx";
-import { usePullRequestStack } from "./pullRequestStack.ts";
+import { usePullRequestStack, usePullRequestStackRebase } from "./pullRequestStack.ts";
 import { usePullRequestPermissions } from "./pullRequestPermissions.ts";
 import { canPerformPullRequestAction } from "@t3tools/client-runtime/pull-request-actions";
 import { pullRequestActivityEvents } from "./pullRequestTimeline.ts";
@@ -139,9 +144,23 @@ import {
   TimelineDiscussionRow,
 } from "./PullRequestTimeline.tsx";
 import { PullRequestAgentCard } from "./PullRequestAgentCard.tsx";
+import { PullRequestChangeBreakdown } from "./PullRequestChangeBreakdown.tsx";
+import { PullRequestHandoffsProvider } from "./PullRequestHandoffs.tsx";
+import {
+  hiddenFilesLabels,
+  type PullRequestFileFilter,
+  usePullRequestFileFilter,
+} from "./usePullRequestFileFilter.ts";
 import { PullRequestFilesScreen } from "./PullRequestFilesScreen.tsx";
 import { ForgeChangeRequest, ForgeMarkdown } from "../forge/ForgeMarkdown.tsx";
-import { CardGroup, CardRow, DiffStats, PrimaryButton, SectionHeading } from "./PullRequestUI.tsx";
+import {
+  CardGroup,
+  CardRow,
+  DiffStats,
+  LoadMoreFiles,
+  PrimaryButton,
+  SectionHeading,
+} from "./PullRequestUI.tsx";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout.tsx";
 import {
   type GuideNotice,
@@ -191,13 +210,14 @@ type Rows = {
   workflowRuns: { readonly pr: PullRequestDetail };
   filesHeading: { readonly summary: string };
   file: { readonly file: ReviewRenderableFile; readonly viewed: boolean };
-  filesMore: { readonly busy: boolean };
+  filesMore: { readonly busy: boolean; readonly error: string | null };
   filters: { readonly filter: ActivityFilter; readonly hiddenCount: number };
   eventComment: {
     readonly comment: PullRequestComment;
     readonly pr: PullRequestDetail;
     readonly nowMs: number;
     readonly expanded: boolean;
+    readonly linked: boolean;
   };
   eventDiscussion: {
     readonly thread: PullRequestConversationThread;
@@ -239,6 +259,10 @@ type ScreenActions = {
 
 const ActionsContext = createContext<ScreenActions | null>(null);
 const OpenFileContext = createContext<(path: string) => void>(() => {});
+const FileFilterContext = createContext<Pick<
+  PullRequestFileFilter,
+  "menuItems" | "onSelect"
+> | null>(null);
 
 function useScreenActions(): ScreenActions {
   const value = useContext(ActionsContext);
@@ -307,10 +331,33 @@ const FileRow = memo(function FileRow(props: Rows["file"]) {
 function FilesHeading(props: Rows["filesHeading"]) {
   const theme = useTheme();
   const m = useMessages();
+  const overview = useContext(OverviewContext);
+  const filter = useContext(FileFilterContext);
   return (
     <View layout={{ paddingLeft: 16, paddingRight: 16, paddingTop: 12, gap: 4 }}>
       <View layout={{ height: 1, marginBottom: 12 }} style={{ background: theme.separator }} />
-      <SectionHeading title={m(msg("Changed files"))} />
+      <View layout={{ flexDirection: "row", alignItems: "center" }}>
+        <View layout={{ flex: 1 }}>
+          <SectionHeading title={m(msg("Changed files"))} />
+        </View>
+        {filter === null ? null : (
+          <View
+            layout={{ width: 44, height: 32, alignItems: "flex-end", justifyContent: "center" }}
+          >
+            <Icon
+              name="line.3.horizontal.decrease"
+              size={18}
+              color={filter.menuItems.some((item) => item.on) ? theme.primaryText : theme.iconMuted}
+            />
+            <MenuOverlay
+              accessibilityTitle={m(msg("Filter files"))}
+              items={filter.menuItems}
+              onSelect={filter.onSelect}
+            />
+          </View>
+        )}
+      </View>
+      {overview === null ? null : <PullRequestChangeBreakdown params={overview.params} />}
       <Text fontSize={12} color={theme.secondary} numberOfLines={0}>
         {props.summary}
       </Text>
@@ -496,6 +543,7 @@ function EventCommentRow(props: Rows["eventComment"]) {
       permissions={overview.permissions}
       nowMs={props.nowMs}
       expanded={props.expanded}
+      linked={props.linked}
       onToggleExpanded={toggleExpanded}
     />
   );
@@ -510,7 +558,9 @@ function EventDiscussionRow(props: Rows["eventDiscussion"]) {
 }
 
 function EventCommitRow(props: Rows["eventCommit"]) {
-  return <TimelineCommitRow commit={props.commit} />;
+  const overview = useContext(OverviewContext);
+  if (overview === null) return null;
+  return <TimelineCommitRow commit={props.commit} params={overview.params} />;
 }
 
 function FiltersRow(props: Rows["filters"]) {
@@ -521,9 +571,8 @@ function FiltersRow(props: Rows["filters"]) {
 }
 
 function FilesMore(props: Rows["filesMore"]) {
-  const m = useMessages();
   const { loadMoreFiles } = useScreenActions();
-  return <TextButton label={m(msg("Load more files"))} busy={props.busy} onPress={loadMoreFiles} />;
+  return <LoadMoreFiles {...props} onPress={loadMoreFiles} />;
 }
 
 function AgentRow(props: Rows["agent"]) {
@@ -618,14 +667,16 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
   filesHeading: (left, right) => left.data.summary === right.data.summary,
   file: (left, right) =>
     left.data.file === right.data.file && left.data.viewed === right.data.viewed,
-  filesMore: (left, right) => left.data.busy === right.data.busy,
+  filesMore: (left, right) =>
+    left.data.busy === right.data.busy && left.data.error === right.data.error,
   filters: (left, right) =>
     left.data.filter === right.data.filter && left.data.hiddenCount === right.data.hiddenCount,
   eventComment: (left, right) =>
     left.data.comment === right.data.comment &&
     left.data.pr === right.data.pr &&
     left.data.nowMs === right.data.nowMs &&
-    left.data.expanded === right.data.expanded,
+    left.data.expanded === right.data.expanded &&
+    left.data.linked === right.data.linked,
   eventDiscussion: (left, right) =>
     left.data.thread === right.data.thread && left.data.nowMs === right.data.nowMs,
   eventCommit: (left, right) => left.data.commit === right.data.commit,
@@ -672,7 +723,7 @@ const renderers: ListRenderers<Rows> = {
   workflowRuns: ({ item }) => <WorkflowRunsRow pr={item.data.pr} />,
   filesHeading: ({ item }) => <FilesHeading summary={item.data.summary} />,
   file: ({ item }) => <FileRow {...item.data} />,
-  filesMore: ({ item }) => <FilesMore busy={item.data.busy} />,
+  filesMore: ({ item }) => <FilesMore {...item.data} />,
   filters: ({ item }) => <FiltersRow {...item.data} />,
   eventComment: ({ item }) => <EventCommentRow {...item.data} />,
   eventDiscussion: ({ item }) => <EventDiscussionRow {...item.data} />,
@@ -738,6 +789,7 @@ function guideListItems(state: GuideNoticeInput, resolve: MessageResolver): Arra
   return items;
 }
 
+const NO_THREAD = Atom.make(null);
 const NO_CHECKS = Atom.make(AsyncResult.initial<null, never>(false));
 
 // Bot and resolved visibility outlive the screen, as apps/mobile's saved preference does.
@@ -847,7 +899,7 @@ export function PullRequestScreen() {
   const project = useAtomValue(projectAtomOrNone(params.environmentId, params.projectId));
   // A PR opened from a link may have no summary, so a failed load would leave nothing to link to.
   const routeLink = pullRequestReferenceHostTarget(params, project?.repositoryIdentity);
-  const link =
+  const changeRequest =
     identity ??
     (routeLink.provider && routeLink.url
       ? { provider: routeLink.provider, url: routeLink.url }
@@ -870,16 +922,78 @@ export function PullRequestScreen() {
       : chosenSection;
   const guide = useReviewGuide(params, section === "guide");
   const stackState = usePullRequestStack(params, pr);
+  const stackRebase = usePullRequestStackRebase(params, pr, stackState, permissions);
+  const checkout = usePullRequestCheckout(params, pr);
+  const threadLinks = usePullRequestThreadLinks(params, changeRequest?.url ?? null);
+  const originThread = useAtomValue(
+    params.originThreadId === undefined
+      ? NO_THREAD
+      : environmentThreadShells.threadShellAtom({
+          environmentId: params.environmentId,
+          threadId: params.originThreadId,
+        }),
+  );
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const visibility = useAtomValue(activityVisibility);
   const [view, setView] = useState({
     kind: DEFAULT_ACTIVITY_FILTER.kind,
     newestFirst: DEFAULT_ACTIVITY_FILTER.newestFirst,
   });
-  const filter: ActivityFilter = useMemo(() => ({ ...view, ...visibility }), [view, visibility]);
+  // Bots and resolved conversations a followed link shows, until the reader filters again.
+  const [revealed, setRevealed] = useState({ bots: false, resolved: false });
+  const filter: ActivityFilter = useMemo(
+    () => ({
+      ...view,
+      bots: visibility.bots || revealed.bots,
+      resolved: visibility.resolved || revealed.resolved,
+    }),
+    [view, visibility, revealed],
+  );
+  const link = useMemo(() => parsePullRequestAnchor(params.navigationUrl), [params.navigationUrl]);
+  const linkKey =
+    link === null ? null : `${params.navigationUrl ?? ""}:${params.navigationId ?? 0}`;
+  const linkedRemark = useMemo(
+    () => (activity === null ? null : pullRequestLinkedRemark(params.navigationUrl, activity)),
+    [activity, params.navigationUrl],
+  );
+  const linkedCommentId = linkedRemark?.kind === "comment" ? linkedRemark.commentId : null;
+  const linkedThreadId = linkedRemark?.kind === "thread" ? linkedRemark.threadId : null;
+  const [shownLink, setShownLink] = useState<string | null>(null);
+  if (linkKey !== shownLink) {
+    setShownLink(linkKey);
+    if (link?.kind === "timeline" || link?.kind === "commits") {
+      setSection("activity");
+      setView({ ...view, kind: link.kind === "commits" ? "commits" : "all" });
+      if (link.kind === "timeline") setRevealed({ bots: true, resolved: true });
+    } else if (link?.kind === "checks" || link?.kind === "summary") {
+      setSection("overview");
+    }
+  }
+  const [expandedLink, setExpandedLink] = useState<string | null>(null);
+  if (linkedCommentId !== null && expandedLink !== linkKey) {
+    setExpandedLink(linkKey);
+    setExpanded(new Set(expanded).add(`comment:${linkedCommentId}`));
+  }
   const [refreshing, setRefreshing] = useState(false);
   const diff = usePullRequestDiff(params);
   const viewed = usePullRequestFilesViewed(params, pr);
+  const files = usePullRequestFileFilter(diff.parsed, viewed);
+  const { parsed: shownDiff, viewedCount, hiddenTests, hiddenViewed } = files;
+
+  const openedLink = useRef<string | null>(null);
+  const linksToDiff = link?.kind === "diff" || link?.kind === "code";
+  // A followed link opens its diff or conversation, once its activity has loaded.
+  useEffect(() => {
+    if (linkKey === null || openedLink.current === linkKey) return;
+    if (linksToDiff) {
+      openedLink.current = linkKey;
+      const commit = pullRequestLinkCommit(params.navigationUrl);
+      navigation.push("PullRequestDiff", { ...params, path: "", ...(commit ? { commit } : {}) });
+    } else if (linkedThreadId !== null) {
+      openedLink.current = linkKey;
+      navigation.push("PullRequestDiscussion", { ...params, discussionId: linkedThreadId });
+    }
+  }, [linkKey, linksToDiff, linkedThreadId, navigation, params]);
 
   // Live checks poll on their own clock while the pull request is open and on screen.
   const pollChecks = liveChecksSupported && connected && pr?.state === "open" && checks !== null;
@@ -954,9 +1068,8 @@ export function PullRequestScreen() {
       items: Array<ListItem<Rows>>,
       changedFilesCount: number | undefined,
     ) => {
-      const parsed = diff.parsed;
+      const parsed = shownDiff;
       if (parsed.kind === "files") {
-        const viewedCount = parsed.files.filter((file) => viewed.isViewed(file.path)).length;
         items.push({
           type: "filesHeading",
           key: "files-heading",
@@ -965,11 +1078,12 @@ export function PullRequestScreen() {
               m(
                 msg`${plural({ count: parsed.fileCount }, { one: part`${{ count: parsed.fileCount }} changed file`, other: part`${{ count: parsed.fileCount }} changed files` })}`,
               ),
-              viewed.supported
+              viewed.supported && hiddenViewed === 0
                 ? m(
                     msg`${plural({ count: viewedCount }, { one: part`${{ count: viewedCount }} viewed`, other: part`${{ count: viewedCount }} viewed` })}`,
                   )
                 : null,
+              ...hiddenFilesLabels({ hiddenTests, hiddenViewed }, m),
             ]
               .filter(Boolean)
               .join(" · "),
@@ -982,7 +1096,11 @@ export function PullRequestScreen() {
             data: { file, viewed: viewed.isViewed(file.path) },
           });
         if (diff.nextCursor !== null)
-          items.push({ type: "filesMore", key: "files-more", data: { busy: diff.pending } });
+          items.push({
+            type: "filesMore",
+            key: "files-more",
+            data: { busy: diff.pending, error: diff.error },
+          });
       } else {
         items.push({
           type: "filesHeading",
@@ -1102,6 +1220,7 @@ export function PullRequestScreen() {
               pr,
               nowMs: nowMinuteMs,
               expanded: expanded.has(`comment:${event.comment.id}`),
+              linked: event.comment.id === linkedCommentId,
             },
           });
         } else if (event.kind === "discussion") {
@@ -1140,8 +1259,12 @@ export function PullRequestScreen() {
     settings,
     diff.error,
     diff.nextCursor,
-    diff.parsed,
     diff.pending,
+    shownDiff,
+    viewedCount,
+    hiddenTests,
+    hiddenViewed,
+    linkedCommentId,
     expanded,
     filter,
     guideRows,
@@ -1211,7 +1334,9 @@ export function PullRequestScreen() {
       ? ("reopen" as const)
       : null;
   const showsDeleteBranch = pr !== null && canPerformPullRequestAction(pr, "delete-branch");
-  const definition = sourceControlClients.get(link?.provider);
+  const definition = sourceControlClients.get(changeRequest?.provider);
+  const checkoutCommand = pr === null ? null : pullRequestCheckoutCommand(pr);
+  const linkedHere = originThread !== null && threadLinks.isLinked(originThread);
   const menuItems: MenuItem[] = [
     ...(permissions.verdicts.length > 0
       ? [
@@ -1267,25 +1392,75 @@ export function PullRequestScreen() {
           },
         ]
       : []),
-    ...(link
+    ...(changeRequest
       ? [
           {
             id: "open-on-provider",
             title: m(msg`Open on ${{ provider: definition.label }}`),
             icon: "arrow.up.right",
-            onPress: () => openUrl(link.url),
+            onPress: () => openUrl(changeRequest.url),
           },
           {
             id: "copy-link",
             title: m(msg("Copy link")),
             icon: "link",
-            onPress: () => copyText(link.url),
+            onPress: () => copyText(changeRequest.url),
+          },
+          {
+            id: "copy-number",
+            title: m(
+              msg`Copy ${select({ term: changeRequestTermKind(term) }, { mr: "MR", cr: "change request", other: "PR" })} number`,
+            ),
+            icon: "number",
+            onPress: () => copyText(`#${params.number}`),
           },
           {
             id: "share",
             title: m(msg("Share…")),
             icon: "square.and.arrow.up",
-            onPress: () => shareUrl(link.url),
+            onPress: () => shareUrl(changeRequest.url),
+          },
+        ]
+      : []),
+    ...(pr !== null
+      ? [
+          {
+            id: "checkout",
+            title: checkout.busy
+              ? m(msg("Checking out..."))
+              : m(msg("Check out in this repository")),
+            icon: "arrow.triangle.branch",
+            subtitle: m(msg("Switches the branch you are working in.")),
+            disabled: !checkout.available || checkout.busy,
+            onPress: () => void checkout.checkOut(),
+          },
+        ]
+      : []),
+    ...(checkoutCommand !== null
+      ? [
+          {
+            id: "copy-checkout",
+            title: m(msg("Copy checkout command")),
+            icon: "terminal",
+            onPress: () => copyText(checkoutCommand),
+          },
+        ]
+      : []),
+    ...(threadLinks.available
+      ? [
+          {
+            id: "link-thread",
+            title: linkedHere
+              ? m(msg("Unlink from this thread"))
+              : originThread !== null
+                ? m(msg("Link to this thread"))
+                : m(msg("Link to thread")),
+            icon: linkedHere ? "xmark" : "link",
+            disabled: threadLinks.busy,
+            onPress: () => {
+              if (originThread !== null) void threadLinks.setLinked(originThread.id, !linkedHere);
+              else navigation.push("PullRequestLinkThread", params);
+            },
           },
         ]
       : []),
@@ -1349,6 +1524,7 @@ export function PullRequestScreen() {
       artifactsEnabled,
       guidesEnabled,
       stack: stackState,
+      stackRebase,
       expanded,
       toggleExpanded,
     }),
@@ -1362,6 +1538,7 @@ export function PullRequestScreen() {
       permissions,
       pr,
       section,
+      stackRebase,
       stackState,
       toggleExpanded,
     ],
@@ -1373,12 +1550,19 @@ export function PullRequestScreen() {
   const actions: ScreenActions = useMemo(
     () => ({
       setFilter: (next) => {
-        if (next.bots !== filter.bots || next.resolved !== filter.resolved)
-          appAtomRegistry.set(activityVisibility, { bots: next.bots, resolved: next.resolved });
+        const saved = appAtomRegistry.get(activityVisibility);
+        if (next.bots !== filter.bots) {
+          appAtomRegistry.set(activityVisibility, { ...saved, bots: next.bots });
+          setRevealed((current) => ({ ...current, bots: false }));
+        }
+        if (next.resolved !== filter.resolved) {
+          appAtomRegistry.set(activityVisibility, { ...saved, resolved: next.resolved });
+          setRevealed((current) => ({ ...current, resolved: false }));
+        }
         setView({ kind: next.kind, newestFirst: next.newestFirst });
       },
       openFile,
-      loadMoreFiles: diff.loadMore,
+      loadMoreFiles: diff.error === null ? diff.loadMore : diff.retry,
       selectArtifact: setPickedArtifact,
       guideNoticeAction: () => {
         if (guideNoticeState(guide, m).kind === "unavailable") guide.refresh();
@@ -1396,7 +1580,18 @@ export function PullRequestScreen() {
       },
       rewriteGuide: () => void guide.write(),
     }),
-    [diff.loadMore, filter.bots, filter.resolved, guide, m, navigation, openFile, params],
+    [
+      diff.error,
+      diff.loadMore,
+      diff.retry,
+      filter.bots,
+      filter.resolved,
+      guide,
+      m,
+      navigation,
+      openFile,
+      params,
+    ],
   );
   const refreshRef = useRef(refresh);
   useLayoutEffect(() => {
@@ -1409,12 +1604,28 @@ export function PullRequestScreen() {
         dataSource={rows}
         renderers={renderers}
         estimatedItemSize={120}
+        {...(section !== "activity"
+          ? {}
+          : linkedCommentId !== null
+            ? { anchorItem: { type: "eventComment", key: `comment:${linkedCommentId}` } }
+            : linkedThreadId !== null
+              ? { anchorItem: { type: "eventDiscussion", key: `discussion:${linkedThreadId}` } }
+              : {})}
         contentPadding={{ left: insets.left, right: insets.right, bottom: 24 }}
         refreshControl={{ refreshing, onRefresh }}
         layout={{ flex: 1 }}
       />
     ),
-    [insets.left, insets.right, onRefresh, refreshing, rows],
+    [
+      insets.left,
+      insets.right,
+      linkedCommentId,
+      linkedThreadId,
+      onRefresh,
+      refreshing,
+      rows,
+      section,
+    ],
   );
 
   const canUseInspector = useCanUseSplitInspector();
@@ -1442,42 +1653,46 @@ export function PullRequestScreen() {
   };
 
   return (
-    <ForgeChangeRequest changeRequest={link}>
+    <ForgeChangeRequest changeRequest={changeRequest}>
       <OverviewContext.Provider value={overview}>
         <ActionsContext.Provider value={actions}>
           <OpenFileContext.Provider value={openFile}>
-            {canUseInspector ? <SplitInspector config={inspectorConfig} /> : null}
-            <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
-              <NavigationBar
-                title={{
-                  text: `#${params.number}`,
-                  subtitle: connected
-                    ? params.repository
-                    : m(msg`${{ repository: params.repository }} · Offline`),
-                }}
-                {...(canUseInspector
-                  ? {
-                      actions: {
-                        items: [
-                          {
-                            id: "files",
-                            title: m(msg("Files changed")),
-                            systemImage: "sidebar.right",
+            <FileFilterContext.Provider value={files}>
+              <PullRequestHandoffsProvider params={params} pr={pr} activity={activity}>
+                {canUseInspector ? <SplitInspector config={inspectorConfig} /> : null}
+                <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
+                  <NavigationBar
+                    title={{
+                      text: `#${params.number}`,
+                      subtitle: connected
+                        ? params.repository
+                        : m(msg`${{ repository: params.repository }} · Offline`),
+                    }}
+                    {...(canUseInspector
+                      ? {
+                          actions: {
+                            items: [
+                              {
+                                id: "files",
+                                title: m(msg("Files changed")),
+                                systemImage: "sidebar.right",
+                              },
+                            ],
+                            onSelect: toggleFilesInspector,
                           },
-                        ],
-                        onSelect: toggleFilesInspector,
-                      },
-                    }
-                  : {})}
-                menu={{
-                  title: m(
-                    msg`${select({ term: changeRequestTermKind(term) }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} actions`,
-                  ),
-                  items: menuItems,
-                }}
-              />
-              {detailList}
-            </View>
+                        }
+                      : {})}
+                    menu={{
+                      title: m(
+                        msg`${select({ term: changeRequestTermKind(term) }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} actions`,
+                      ),
+                      items: menuItems,
+                    }}
+                  />
+                  {detailList}
+                </View>
+              </PullRequestHandoffsProvider>
+            </FileFilterContext.Provider>
           </OpenFileContext.Provider>
         </ActionsContext.Provider>
       </OverviewContext.Provider>
