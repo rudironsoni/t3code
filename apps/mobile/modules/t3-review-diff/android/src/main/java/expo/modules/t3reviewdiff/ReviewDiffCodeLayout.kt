@@ -151,9 +151,9 @@ internal class CodeLayoutCache {
     }
     val next = HashMap<String, Entry>()
     val layouts = HashMap<String, CodeLines>()
-    for (row in rows) {
+    rows.forEachCodeRow { row ->
       if (isCancelled()) return CodeWrapLayout.NONE
-      if (!needsLines(row, fixedPitch)) continue
+      if (!needsLines(row, fixedPitch)) return@forEachCodeRow
       val rowTokens = tokens[row.id]
       val cached = entries[row.id]
       val entry = if (cached?.row == row && cached.tokens == rowTokens) {

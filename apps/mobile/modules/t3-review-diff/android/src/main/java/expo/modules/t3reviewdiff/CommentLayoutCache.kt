@@ -7,7 +7,7 @@ import android.text.TextUtils
 import kotlin.math.max
 import kotlin.math.min
 
-private const val COMMENT_MAX_LINES = 3
+private const val COMMENT_MAX_LINES = 6
 
 /** Comment cards draw every frame while scrolling, so each row's text is laid out once per width and style. */
 internal class CommentLayoutCache(private val lineSpacingPx: Float) {
