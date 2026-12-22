@@ -12,7 +12,7 @@ import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 
 export function pullRequestAgentThreadActions(
   threads: PullRequestLinkedThreadsResult["threads"],
-  task: PullRequestAgentTask,
+  task: PullRequestAgentTask | "chat" | "fix",
   canAsk: boolean,
   resolve: MessageResolver = mSource,
 ): MenuAction[] {
@@ -41,6 +41,22 @@ export function pullRequestAgentThreadActions(
       ? [{ id: `${task}:settled`, title: resolve(msg("Settled threads")), subactions: settled }]
       : []),
   ];
+}
+
+/** Android menus open one level below an action, so its settled threads join the others there. */
+export function pullRequestAgentSubactions(
+  items: MenuAction[],
+  isAndroid: boolean,
+  resolve: MessageResolver = mSource,
+): MenuAction[] {
+  if (!isAndroid) return items;
+  return items.flatMap(
+    (item) =>
+      item.subactions?.map((child) => ({
+        ...child,
+        title: resolve(msg`Settled: ${{ title: child.title }}`),
+      })) ?? [item],
+  );
 }
 
 export function pullRequestAgentActions(
