@@ -206,6 +206,8 @@ export const ForgeListRow = memo(function ForgeListRow(props: {
   readonly iconColor: string;
   /** Drawn over the status glyph's corner, like a pull request's conflict warning. */
   readonly iconBadge?: ReactNode;
+  /** Takes the status glyph's place, like a selection checkbox. */
+  readonly leading?: ReactNode;
   readonly author: PullRequestActor | null;
   readonly scope: string;
   /** The number after the scope, in the tertiary color. */
@@ -237,8 +239,12 @@ export const ForgeListRow = memo(function ForgeListRow(props: {
       style={props.selected === true ? rowStyles.selectedBg : rowStyles.screenBg}
     >
       <View layout={ICON_WRAP_LAYOUT}>
-        <Icon name={props.icon} size={20} color={props.iconColor} />
-        {props.iconBadge}
+        {props.leading ?? (
+          <>
+            <Icon name={props.icon} size={20} color={props.iconColor} />
+            {props.iconBadge}
+          </>
+        )}
       </View>
       <View layout={CONTENT_COL_LAYOUT}>
         <View layout={HEADER_ROW_LAYOUT}>
@@ -295,6 +301,37 @@ export const ForgeListRow = memo(function ForgeListRow(props: {
     </Pressable>
   );
 });
+
+/** A section of the list: its name and how many of the loaded rows it holds. */
+export function ForgeListGroupHeader(props: { readonly label: string; readonly count: number }) {
+  const theme = useTheme();
+  return (
+    <View
+      layout={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        minHeight: 32,
+        paddingLeft: 16,
+        paddingRight: 16,
+      }}
+    >
+      <Text
+        fontSize={13}
+        fontWeight="medium"
+        color={theme.muted}
+        numberOfLines={1}
+        iosRenderer="core-text"
+        layout={{ flex: 1 }}
+      >
+        {props.label}
+      </Text>
+      <Text fontSize={13} color={theme.muted}>
+        {String(props.count)}
+      </Text>
+    </View>
+  );
+}
 
 function Bar(props: { readonly width: number; readonly height: number }) {
   const theme = useTheme();
