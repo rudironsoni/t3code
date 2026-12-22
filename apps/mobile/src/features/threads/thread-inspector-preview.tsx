@@ -3,8 +3,10 @@ import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { type ReactNode } from "react";
 import { View } from "react-native";
 
+import { BrowserPreviewScreen } from "../browser/BrowserPreviewRouteScreen";
 import { LocalPreviewScreen } from "../browser/LocalPreviewRouteScreen";
 import { DevicePreviewScreen } from "../devices/DevicePreviewRouteScreen";
+import { ThreadTerminalPane } from "../terminal/ThreadTerminalRouteScreen";
 import {
   WorkspaceContentWidthContext,
   WorkspaceSettledContentWidthContext,
@@ -51,6 +53,7 @@ export function ThreadInspectorPreview(props: {
       deviceKey: deviceKey ?? undefined,
     });
   };
+  const routeParams = { environmentId: target.environmentId, threadId: target.threadId };
   if (!focused) return null;
   return (
     <ThreadInspectorNavigationContext value={props.onOpen}>
@@ -84,6 +87,37 @@ export function ThreadInspectorPreview(props: {
             initialDeviceKey={target.deviceKey}
             onClose={props.onClose}
             onMaximize={maximizeDevice}
+          />
+        ) : target.type === "terminal" ? (
+          <ThreadTerminalPane
+            key={`${target.environmentId}:${target.threadId}`}
+            params={{
+              ...routeParams,
+              ...(target.terminalId ? { terminalId: target.terminalId } : {}),
+            }}
+            pane={{
+              onClose: props.onClose,
+              onSelectTerminal: (terminalId) => props.onOpen({ ...target, terminalId }),
+              onMaximize: (terminalId) => {
+                props.onOpen({ ...target, terminalId });
+                navigation.navigate("ThreadTerminal", { ...routeParams, terminalId });
+              },
+            }}
+          />
+        ) : target.type === "browser" ? (
+          <BrowserPreviewScreen
+            key={`${target.environmentId}:${target.threadId}`}
+            environmentId={EnvironmentId.make(target.environmentId)}
+            threadId={ThreadId.make(target.threadId)}
+            initialTabId={target.tabId ?? null}
+            onClose={props.onClose}
+            onMaximize={(tabId) => {
+              props.onOpen({ ...target, tabId: tabId ?? undefined });
+              navigation.navigate("ThreadBrowserPreview", {
+                ...routeParams,
+                ...(tabId === null ? {} : { tabId }),
+              });
+            }}
           />
         ) : (
           <View className="flex-1 bg-screen">

@@ -1,7 +1,10 @@
-import { createContext, useMemo, useState } from "react";
+import { createContext, useMemo, useState, type ReactNode } from "react";
 
 /** Closes the inspector from its bar: hides the column, or dismisses the sheet. */
 export const InspectorCloseContext = createContext<(() => void) | null>(null);
+
+/** The side panel's tab strip, which takes the place of a pane's title in its bar. */
+export const InspectorStripContext = createContext<ReactNode>(null);
 
 const NO_ROUTES: ReadonlyMap<string, object> = new Map();
 
