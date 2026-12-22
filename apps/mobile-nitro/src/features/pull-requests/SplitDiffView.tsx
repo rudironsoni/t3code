@@ -7,6 +7,7 @@ import {
   type ListItem,
   type ListRenderers,
   Text,
+  useKeyboardInset,
   View,
 } from "nitro-ui-renderer";
 
@@ -383,7 +384,8 @@ export function SplitDiffView(
 ) {
   const theme = useTheme();
   const insets = useSafeArea("left", "right");
-  const bottomPadding = useListBottomPadding(16 + props.extraBottomInset);
+  const keyboardInset = useKeyboardInset();
+  const bottomPadding = useListBottomPadding(16 + Math.max(props.extraBottomInset, keyboardInset));
   const [source] = useState(
     () =>
       new ListDataSource<Rows>({
