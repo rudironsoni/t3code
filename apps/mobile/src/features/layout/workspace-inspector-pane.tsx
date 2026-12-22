@@ -10,10 +10,12 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
+import { View } from "react-native";
+
 import type { WorkspacePaneLayout } from "../../lib/layout";
 import { WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
 import { WorkspacePaneDivider } from "./workspace-pane-divider";
-import { InspectorPanes } from "./inspector-host";
+import { InspectorTabPanes } from "./inspector-host";
 import type { InspectorContent } from "./inspector-panes";
 
 // CSS form of WORKSPACE_PANE_TIMING's Easing.inOut(Easing.cubic).
@@ -114,7 +116,11 @@ export function WorkspaceInspectorPane(props: {
           style={inspectorStyle}
         >
           <Animated.View className="flex-1" style={inspectorContentStyle}>
-            <InspectorPanes content={props.content} onClose={props.onClose} />
+            {/* Swapped in place: a stack that re-attaches a pane gives it the wrong header inset.
+                The panes fill absolutely, so they need a box of their own. */}
+            <View className="flex-1">
+              <InspectorTabPanes content={props.content} onClose={props.onClose} />
+            </View>
           </Animated.View>
         </Animated.View>
       ) : null}

@@ -173,7 +173,12 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
       >
         <View className="flex-row items-center gap-1.5">
           {snapshot?.author ? <PullRequestAvatar actor={snapshot.author} size={16} /> : null}
-          <Text className="min-w-0 shrink text-xs text-foreground-muted" numberOfLines={1}>
+          {/* The repository gives way before the stats, which can only drop whole. */}
+          <Text
+            className="min-w-0 text-xs text-foreground-muted"
+            style={{ flexShrink: 100 }}
+            numberOfLines={1}
+          >
             {link.repository}
           </Text>
           <Text className="shrink-0 text-xs text-foreground-tertiary">#{link.number}</Text>
@@ -200,7 +205,7 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
           {additions + deletions > 0 || snapshot?.updatedAt ? (
             <View
               className="-ml-1.5 flex-row flex-wrap items-center gap-x-1.5 overflow-hidden"
-              style={{ height: metaLineHeight, flexShrink: 100 }}
+              style={{ height: metaLineHeight, flexShrink: 1 }}
             >
               <View className="w-0" />
               {additions + deletions > 0 ? (

@@ -27,6 +27,8 @@ import {
 // UIKit's bar margins, and the width of a glass bar button.
 const BAR_MARGINS = 32;
 const BAR_BUTTON_WIDTH = 44;
+// Buttons sharing one glass group are wider; the gap beside a title already absorbs two of them.
+const GROUPED_BUTTON_EXTRA_WIDTH = 28;
 
 type HeaderItem = NonNullable<NonNullable<StackHeaderConfigProps["ios"]>["leadingItems"]>[number];
 type ToolbarItem =
@@ -303,7 +305,9 @@ export function V5StackHeader(props: {
             ? 0
             : BAR_BUTTON_WIDTH),
       0,
-    );
+    ) +
+    Math.max(0, trailing.filter((item) => item.type !== "spacer").length - 2) *
+      GROUPED_BUTTON_EXTRA_WIDTH;
   const titleStyle = StyleSheet.flatten(options.headerTitleStyle);
   const headerStyle = StyleSheet.flatten(options.headerStyle);
   const appearance = {
