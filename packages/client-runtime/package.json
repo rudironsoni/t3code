@@ -18,6 +18,7 @@
     "./mobile-terminal-input": "./src/mobileTerminalInput.ts",
     "./mobile-thread-title": "./src/mobileThreadTitle.ts",
     "./browser-address-edit": "./src/browserAddressEdit.ts",
+    "./thread-panel-tabs": "./src/threadPanelTabs.ts",
     "./list-format": "./src/listFormat.ts",
     "./read-aloud": "./src/readAloud.ts",
     "./welcome-motion": "./src/welcomeMotion.ts",
