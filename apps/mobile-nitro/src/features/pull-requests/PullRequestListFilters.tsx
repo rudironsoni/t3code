@@ -4,13 +4,14 @@ import {
   includesIgnoringCase,
   toggledPullRequestLabels,
   type PullRequestListControls,
+  withPullRequestListHost,
 } from "@t3tools/client-runtime/pull-request-list";
 import { msg, part, plural, type Msg } from "gt-i18n";
 import type { ReactNode } from "react";
 import { Platform } from "nitro-ui-core";
 
 import { type MessageResolver, useMessages } from "../../i18n/messages.ts";
-import { ChipRow, FilterMenuChip } from "../../ui/MenuChips.tsx";
+import { ButtonChip, ChipRow, FilterMenuChip } from "../../ui/MenuChips.tsx";
 import type { NavigationFilter } from "../../ui/NavigationBar.tsx";
 
 // apps/mobile's PullRequestListFilters copy and order.
@@ -42,6 +43,10 @@ const SORTS = {
   updated: msg("Recently updated"),
   created: msg("Newest created"),
   oldest: msg("Oldest updated"),
+  ready: msg("Merge readiness"),
+  blocked: msg("Blocked on me"),
+  largest: msg("Largest shown"),
+  smallest: msg("Smallest shown"),
 };
 
 const resolveOptions = (
@@ -77,9 +82,16 @@ export function usePullRequestListFilters(props: {
   readonly onChange: (value: PullRequestListControls, reset?: boolean) => void;
   readonly authors: readonly string[];
   readonly labels: readonly string[];
-  readonly projects: readonly { id: string; title: string; environmentId: string }[];
+  readonly projects: readonly {
+    id: string;
+    title: string;
+    environmentId: string;
+    repositoryIdentity?: { readonly canonicalKey?: string | undefined } | null | undefined;
+  }[];
   /** Opens a picker that searches the host, for a label or author no loaded row carries. */
   readonly onSearch: (kind: "labels" | "authors") => void;
+  /** Empty unless there is more than one host to choose from. */
+  readonly hosts: readonly { readonly host: string; readonly label: string }[];
 }) {
   const { value, projects } = props;
   const m = useMessages();
@@ -117,6 +129,9 @@ export function usePullRequestListFilters(props: {
         break;
       case "sort":
         props.onChange({ ...value, sort: next as PullRequestListControls["sort"] });
+        break;
+      case "host":
+        props.onChange(withPullRequestListHost(value, next || undefined, props.hosts, projects));
         break;
       case "project": {
         const project = projects.find(
@@ -189,7 +204,14 @@ export function usePullRequestListFilters(props: {
     Number(Boolean(value.filters.draft)) +
     Number(Boolean(value.filters.review)) +
     Number(Boolean(value.filters.checks)) +
-    Number(Boolean(value.projectId));
+    Number(Boolean(value.projectId)) +
+    Number(Boolean(value.host));
+  const hostOptions = Object.fromEntries([
+    ["", m(msg("All hosts"))],
+    ...props.hosts.map(({ host, label }) => [host, label]),
+  ]);
+  const selectedHost =
+    props.hosts.find(({ host }) => host.toLowerCase() === value.host?.toLowerCase())?.host ?? "";
   // UIKit menus here have no submenus, so each of apps/mobile's submenus is a titled section.
   const more: NavigationFilter[] = [
     ...choices(
@@ -222,6 +244,9 @@ export function usePullRequestListFilters(props: {
       ]),
       value.projectId ? JSON.stringify([value.projectEnvironmentId, value.projectId]) : "",
     ),
+    ...(props.hosts.length
+      ? choices(m(msg({ context: "pull request filter" })`Host`), "host", hostOptions, selectedHost)
+      : []),
     ...choices(
       m(msg({ context: "noun, sort order menu" })`Sort`),
       "sort",
@@ -305,10 +330,13 @@ export function usePullRequestListFilters(props: {
   };
 }
 
-/** The list's pill row: saved views, Filters, environment, state, involvement, labels, author. */
+/** The list's pill row: saved views, Filters, environment, state, involvement, labels, author, select. */
 export function PullRequestListFilters(props: {
   readonly filters: ReturnType<typeof usePullRequestListFilters>;
   readonly savedViewsMenu: ReactNode;
+  readonly selecting: boolean;
+  /** Absent while no shown row can be picked. */
+  readonly onToggleSelecting?: (() => void) | undefined;
 }) {
   const { filters } = props;
   const m = useMessages();
@@ -382,6 +410,18 @@ export function PullRequestListFilters(props: {
         items={filters.authorItems}
         onSelect={select}
       />
+      {props.onToggleSelecting ? (
+        <ButtonChip
+          key="select"
+          chip={{
+            id: "select",
+            label: m(msg({ context: "verb, enters multi-select mode for pull requests" })`Select`),
+            icon: "checkmark.circle",
+            active: props.selecting,
+            onPress: props.onToggleSelecting,
+          }}
+        />
+      ) : null}
     </ChipRow>
   );
 }
