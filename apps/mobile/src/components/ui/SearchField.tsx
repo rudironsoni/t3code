@@ -1,5 +1,5 @@
 import { useState, type RefObject } from "react";
-import { Pressable, TextInput, type TextInputInstance, View } from "react-native";
+import { Platform, Pressable, TextInput, type TextInputInstance, View } from "react-native";
 
 import { SymbolView } from "./AppSymbol";
 import { useAndroidControlSizing } from "./useAndroidControlSizing";
@@ -70,7 +70,12 @@ export function SearchField({
         cursorColorClassName="accent-focus"
         selectionHandleColorClassName="accent-focus"
         className="min-w-0 flex-1 font-sans text-base text-foreground"
-        style={{ minHeight: Math.max(48, 42 * scale), paddingVertical: 7 * scale }}
+        style={{
+          minHeight: Math.max(48, 42 * scale),
+          paddingVertical: 7 * scale,
+          // iOS puts a line height's extra room above the text, which drops it below the icon.
+          ...(Platform.OS === "ios" ? { lineHeight: undefined } : null),
+        }}
         value={field.text}
         onChangeText={changeText}
         onSubmitEditing={onSubmit}
