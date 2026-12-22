@@ -559,15 +559,16 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     useCanUseSplitInspector() && inspectorPreview === undefined && !shortWindow;
   const canUseInspector = useCanUseInspectorSheet() && inspectorPreview === undefined;
   const split = useOptionalSplitView();
-  const [dockTab, setDockTab] = useState<ThreadSurfaceId>("chat");
+  // A phone's in-screen panel also shows preview targets as tabs of their own.
+  const [dockTab, setDockTab] = useState<ThreadPanelTabId>("chat");
   // The side panel's tabs: each surface opened in the inspector column stays a tab until closed.
   const [panelTabs, setPanelTabs] =
     useState<ThreadPanelTabs<ThreadPanelTabId>>(emptyThreadPanelTabs);
-  const [openedDockTabs, setOpenedDockTabs] = useState<ReadonlySet<ThreadSurfaceId>>(
+  const [openedDockTabs, setOpenedDockTabs] = useState<ReadonlySet<ThreadPanelTabId>>(
     () => new Set(),
   );
   const selectDockTab = useCallback(
-    (tab: ThreadSurfaceId) => {
+    (tab: ThreadPanelTabId) => {
       // Hidden tabs stay mounted, so a terminal left behind would keep its keyboard up.
       if (tab !== dockTab) dismissKeyboard();
       setDockTab(tab);
@@ -726,6 +727,17 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       split.showSidebar();
     }
   }, [foldsSidebar, split]);
+  // A phone has room for the chat and one panel: the in-screen panel and the split's inspector
+  // column never show together. Whichever opened last stays; another screen can open the column.
+  const inspectorColumnShown = split?.isInspectorVisible === true;
+  const columnShownBefore = useRef(false);
+  useEffect(() => {
+    const columnWasShown = columnShownBefore.current;
+    columnShownBefore.current = inspectorColumnShown;
+    if (!inScreenPanelOpen || !inspectorColumnShown || split === null) return;
+    if (columnWasShown) split.hideInspector();
+    else selectDockTab("chat");
+  }, [inScreenPanelOpen, inspectorColumnShown, selectDockTab, split]);
   // The panel's tabs take the title's row, so the chat column draws its own bar beside them.
   useEffect(() => {
     if (!inScreenPanelOpen) return;
@@ -782,14 +794,28 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     },
     [activeInspectorMode, canUseInspector, split],
   );
+  // Whether a preview opens beside the chat, in the inspector column or the in-screen panel; where
+  // neither fits (a phone held upright) the opener is withheld and callers push a screen instead.
+  const canOpenPanel = canUseInspectorColumn || inScreenPanel;
   const openInspectorPreview = useCallback(
     (target: ThreadInspectorPreviewTarget) => {
-      if (!canUseInspectorColumn || split === null) return;
-      if (
+      const ownThread =
         target.type === "thread" &&
         target.environmentId === environmentId &&
-        target.threadId === threadId
-      ) {
+        target.threadId === threadId;
+      if (inScreenPanel) {
+        if (ownThread) {
+          selectDockTab("chat");
+          return;
+        }
+        // The same target keeps one tab, whichever pane opened it.
+        const tab = threadPreviewTabId(target);
+        setPreviewTabs((tabs) => new Map(tabs).set(tab, target));
+        selectDockTab(tab);
+        return;
+      }
+      if (!canUseInspectorColumn || split === null) return;
+      if (ownThread) {
         split.hideInspector();
         return;
       }
@@ -797,7 +823,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       setChosenInspectorMode("preview");
       split.showInspector();
     },
-    [canUseInspectorColumn, environmentId, split, threadId],
+    [canUseInspectorColumn, environmentId, inScreenPanel, selectDockTab, split, threadId],
   );
 
   const threadInspectorShortcuts = useMemo(
@@ -1061,7 +1087,13 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     activeInspectorMode === "preview" && previewTarget?.tab !== undefined
       ? threadPreviewTabId(previewTarget)
       : null;
-  const previewPane = (key: string, previewTarget: ThreadInspectorPreviewTarget) => ({
+  // In the in-screen panel a preview is a tab: it closes as one, and goes back to the Agents tab.
+  const backToAgents = () =>
+    inScreenPanel ? selectDockTab("agents") : openInspectorMode("agents");
+  const previewPane = (
+    key: "preview" | ThreadPreviewTabId,
+    previewTarget: ThreadInspectorPreviewTarget,
+  ) => ({
     key,
     title:
       previewTarget.type === "localPreview"
@@ -1076,7 +1108,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             inspector={{
               environmentId: previewTarget.environmentId,
               url: previewTarget.url,
-              onClose: () => split?.hideInspector(),
+              onClose: () =>
+                inScreenPanel && key !== "preview" ? closePanelTab(key) : split?.hideInspector(),
               onMaximize: (url) => {
                 navigation.push("ThreadLocalPreview", {
                   environmentId: previewTarget.environmentId,
@@ -1097,9 +1130,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
               threadId: previewTarget.threadId,
               label: previewTarget.label,
               ...(previewTarget.title === undefined ? {} : { title: previewTarget.title }),
-              ...(previewTarget.fromAgents
-                ? { onBackToAgents: () => openInspectorMode("agents") }
-                : {}),
+              ...(previewTarget.fromAgents ? { onBackToAgents: backToAgents } : {}),
               onMaximize: () => {
                 navigation.push("LinkedThread", {
                   viaEnvironmentId: previewTarget.viaEnvironmentId,
@@ -1121,9 +1152,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             threadId: previewTarget.threadId,
             title: previewTarget.title,
             subtitle: "",
-            ...(previewTarget.fromAgents
-              ? { onBackToAgents: () => openInspectorMode("agents") }
-              : {}),
+            ...(previewTarget.fromAgents ? { onBackToAgents: backToAgents } : {}),
             onMaximize: () => {
               navigation.push("Thread", {
                 environmentId: previewTarget.environmentId,
@@ -1215,9 +1244,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       key: "agents",
       title: m(msg("Agents")),
       render: () => (
-        <ThreadInspectorPreviewContext.Provider
-          value={canUseInspectorColumn ? openInspectorPreview : null}
-        >
+        <ThreadInspectorPreviewContext.Provider value={canOpenPanel ? openInspectorPreview : null}>
           <ThreadAgentsScreen
             key={`${environmentId}:${threadId}`}
             inspector={{ environmentId, threadId }}
@@ -1382,10 +1409,10 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   }
   const panelPreviews = new Map<ThreadPreviewTabId, ThreadPreviewTab>();
   for (const [key, target] of previewTabs) {
-    if (target.tab === undefined) continue;
     panelPreviews.set(key, {
-      label: target.tab.label,
-      icon: THREAD_PREVIEW_TAB_ICONS[target.tab.icon],
+      ...(target.tab === undefined
+        ? untabbedPreviewTab(target, m)
+        : { label: target.tab.label, icon: THREAD_PREVIEW_TAB_ICONS[target.tab.icon] }),
       onPress: () => openInspectorPreview(target),
     });
   }
@@ -1406,6 +1433,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       remaining.delete(tab);
       setPreviewTabs(remaining);
       if (tab === panelSurface) setPreviewTarget(null);
+      // A closed preview's pane goes away; a surface's stays mounted for its next opening.
+      setOpenedDockTabs((opened) => new Set([...opened].filter((open) => open !== tab)));
     }
     if (next.active === null) {
       if (inScreenPanel) selectDockTab("chat");
@@ -1450,7 +1479,10 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   // window), returns to the chat.
   if (
     dockTab !== "chat" &&
-    (!usesDockTabs || (surfaceDock !== null && surfaceDock[dockTab] === undefined))
+    (!usesDockTabs ||
+      (isThreadPreviewTabId(dockTab)
+        ? !inScreenPanel || !previewTabs.has(dockTab)
+        : surfaceDock !== null && surfaceDock[dockTab] === undefined))
   ) {
     setDockTab("chat");
   }
@@ -1717,6 +1749,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     usesDockTabs &&
     !inScreenPanel &&
     dockTab !== "chat" &&
+    !isThreadPreviewTabId(dockTab) &&
     inspectorPanes.find((pane) => pane.key === DOCK_TAB_PANES[dockTab])?.headerShown !== false;
 
   const navigationBar = (
@@ -1788,9 +1821,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   );
 
   return (
-    <ThreadInspectorPreviewContext.Provider
-      value={canUseInspectorColumn ? openInspectorPreview : null}
-    >
+    <ThreadInspectorPreviewContext.Provider value={canOpenPanel ? openInspectorPreview : null}>
       {shouldMountInspector ? <SplitInspector config={inspectorConfig} /> : null}
       {/* Native keyboard avoidance: the composer (last child) rides the keyboard, the list gains inset. */}
       <KeyboardInset anchorsToEnd layout={{ flex: 1 }} style={{ background: theme.screen }}>
@@ -1828,6 +1859,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           openAgents={openAgents}
           contentSidesLeft={contentSides.left}
           contentSidesRight={contentSides.right}
+          // The panel's frame also covers the screen's right safe area.
+          listEnd={inScreenPanelOpen ? sidePanelWidth + screenSides.safeRight : 0}
         />
         {inspectorPreview === undefined && serverBrowserEnabled ? (
           <ThreadBrowserFloat
@@ -1844,10 +1877,12 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
               bottom={Platform.OS === "ios" ? 0 : dockReserve}
             >
               {[...openedDockTabs].map((tab) => {
-                const pane =
-                  tab === "chat"
+                const paneKey = isThreadPreviewTabId(tab)
+                  ? tab
+                  : tab === "chat"
                     ? undefined
-                    : inspectorPanes.find((candidate) => candidate.key === DOCK_TAB_PANES[tab]);
+                    : DOCK_TAB_PANES[tab];
+                const pane = inspectorPanes.find((candidate) => candidate.key === paneKey);
                 if (pane === undefined) return null;
                 const active = tab === dockTab;
                 return (
@@ -1871,7 +1906,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                         </PanelBarContext.Provider>
                       ) : Platform.OS !== "ios" ? (
                         <View layout={{ flex: 1 }}>{pane.render()}</View>
-                      ) : DOCK_SCROLL_TABS.has(tab) ? (
+                      ) : !isThreadPreviewTabId(tab) && DOCK_SCROLL_TABS.has(tab) ? (
                         <FloatingBarInsetContext.Provider value={dockReserve - bottomInset}>
                           <View layout={{ flex: 1 }}>{pane.render()}</View>
                         </FloatingBarInsetContext.Provider>
@@ -1968,16 +2003,29 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
               </ThreadPanelWidthContext.Provider>
             </Activity>
             {surfaceDock !== null && dockTab !== "chat" && !inScreenPanel ? (
-              <View
-                layout={{
-                  position: "absolute",
-                  left: 0,
-                  right: 0,
-                  bottom: threadSurfaceDockBottom(bottomInset),
-                }}
-              >
-                <ThreadSurfaceDock active={dockTab} entries={surfaceDock} />
-              </View>
+              <>
+                <View
+                  layout={{
+                    position: "absolute",
+                    left: 0,
+                    right: 0,
+                    bottom: threadSurfaceDockBottom(bottomInset),
+                  }}
+                >
+                  <ThreadSurfaceDock
+                    active={isThreadPreviewTabId(dockTab) ? "chat" : dockTab}
+                    entries={surfaceDock}
+                  />
+                </View>
+                {/* iOS lifts the last child onto the keyboard, where the dock would sit half under
+                    a tab's keyboard and its key row. This empty one rides instead, and the dock
+                    stays at the bottom, wholly under the keyboard while it is up. */}
+                {Platform.OS === "ios" ? (
+                  <View
+                    layout={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 0 }}
+                  />
+                ) : null}
+              </>
             ) : null}
           </>
         )}
@@ -1987,6 +2035,20 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
 }
 
 const PANEL_CLEARED_EDGES = ["top", "left", "right"] as const;
+
+/**
+ * The column gives a tab only to targets that name themselves; the in-screen panel shows every
+ * preview as a tab, so one without a name is called after what it shows.
+ */
+function untabbedPreviewTab(target: ThreadInspectorPreviewTarget, m: MessageResolver) {
+  if (target.type === "localPreview") {
+    return { label: m(msg({ context: "screen title" })`Browser`), icon: "globe" };
+  }
+  if (target.type === "linkedThread") {
+    return { label: target.title ?? target.label, icon: "arrow.triangle.pull" };
+  }
+  return { label: target.title || m(msg("Thread")), icon: "bubble.left.and.bubble.right" };
+}
 
 /** The side panel's width in a collapsed split, or 0 where the chat and a pane don't both fit. */
 function threadSidePanelWidth(usableWidth: number) {
@@ -2121,6 +2183,8 @@ interface ThreadTimelinePaneProps {
   readonly openAgents: () => void;
   readonly contentSidesLeft: number;
   readonly contentSidesRight: number;
+  /** Where the in-screen side panel starts, from the right edge; 0 while it is closed. */
+  readonly listEnd: number;
 }
 
 /**
@@ -2145,6 +2209,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     openAgents,
     contentSidesLeft,
     contentSidesRight,
+    listEnd,
   } = props;
   const projection =
     useAtomValue(environmentThreadDetails.quietThreadAtom(threadRef))?.projection ?? null;
@@ -2742,14 +2807,15 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         // UIKit insets top/bottom safe area; KeyboardInset covers the composer up to its top edge.
         contentPadding={{
           left: contentSidesLeft,
-          right: contentSidesRight,
+          right: Math.max(0, contentSidesRight - listEnd),
           top: 8,
           bottom: 12,
         }}
-        layout={{ flex: 1 }}
+        // The list ends where the panel starts, so its scroll-to-latest button centres in the chat.
+        layout={{ flex: 1, marginRight: listEnd }}
       />
     ),
-    [rows, jumpAnchor, openAnchorKey, contentSidesLeft, contentSidesRight],
+    [rows, jumpAnchor, openAnchorKey, contentSidesLeft, contentSidesRight, listEnd],
   );
 
   const showEmptyPlaceholder =

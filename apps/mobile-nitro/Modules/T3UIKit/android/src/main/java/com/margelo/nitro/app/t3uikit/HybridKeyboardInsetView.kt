@@ -257,7 +257,12 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
 
   private fun positionScrollToEndButton(overlayHeight: Int) {
     if (width <= 0 || height <= 0) return
-    val left = width - scrollToEndSizePx - scrollToEndMarginPx
+    // At the list's own right edge: beside a side panel the list ends where the panel starts.
+    val listRight =
+      (0 until childCount).firstNotNullOfOrNull { index ->
+        getChildAt(index).takeIf { it is HybridListView.ListViewShell }
+      }?.right ?: width
+    val left = listRight - scrollToEndSizePx - scrollToEndMarginPx
     val bottomClearance = overlayHeight + imeBottomPx + (12 * density).roundToInt()
     val top = (height - bottomClearance - scrollToEndSizePx).coerceAtLeast(0)
     scrollToEndButton.measure(
