@@ -7,17 +7,9 @@ import {
   PullRequestListFilters,
   PullRequestListState,
 } from "@t3tools/contracts/pullRequest";
+import { PullRequestListSort } from "@t3tools/client-runtime/pull-request-list-groups";
 
-export const PullRequestListSort = Schema.Literals([
-  "ready",
-  "blocked",
-  "updated",
-  "newest",
-  "oldest",
-  "largest",
-  "smallest",
-]);
-export type PullRequestListSort = typeof PullRequestListSort.Type;
+export { PullRequestListSort };
 
 export interface PullRequestListPreferences {
   readonly involvement: PullRequestInvolvement;

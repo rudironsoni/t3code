@@ -7,6 +7,7 @@ import {
   DEFAULT_PR_LIST_CONTROLS,
   filterPullRequestList,
   type PullRequestListControls,
+  withPullRequestListHost,
 } from "./pullRequestList.ts";
 
 function entry(
@@ -84,5 +85,21 @@ describe("filterPullRequestList", () => {
     expect(filtered("review:approved")).toEqual([2]);
     expect(filtered("review:changes-requested")).toEqual([]);
     expect(filtered("review:none")).toEqual([1]);
+  });
+});
+
+describe("withPullRequestListHost", () => {
+  it("drops only a project known to be on another listed host", () => {
+    const hosts = [{ host: "github.com" }, { host: "gitlab.com" }];
+    const projectAfterPickingGitLab = (canonicalKey: string) =>
+      withPullRequestListHost(
+        { ...DEFAULT_PR_LIST_CONTROLS, projectId: "project", projectEnvironmentId: "laptop" },
+        "GitLab.com",
+        hosts,
+        [{ id: "project", environmentId: "laptop", repositoryIdentity: { canonicalKey } }],
+      ).projectId;
+    expect(projectAfterPickingGitLab("github.com/t3/code")).toBeUndefined();
+    expect(projectAfterPickingGitLab("gitlab.com/t3/code")).toBe("project");
+    expect(projectAfterPickingGitLab("work-ssh-alias/t3/code")).toBe("project");
   });
 });
