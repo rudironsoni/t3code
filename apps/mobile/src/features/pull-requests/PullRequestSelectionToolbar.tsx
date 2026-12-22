@@ -1,12 +1,10 @@
 import { part, plural, useGT } from "gt-react-native";
-import { Platform, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
 import { Toolbar } from "../../components/ui/Toolbar";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import { pullRequestToolbarGap } from "./usePullRequestToolbarHeight";
+import { PullRequestBottomBar } from "./PullRequestBottomBar";
 
 export interface PullRequestSelectionActions {
   readonly lineCount: number;
@@ -34,42 +32,35 @@ export function usePullRequestSelectionLabels(lineCount: number) {
 export function PullRequestSelectionToolbar(
   props: PullRequestSelectionActions & {
     readonly verticalControls: boolean;
-    readonly onHeightChange: (height: number) => void;
   },
 ) {
-  const { verticalControls } = props;
   const labels = usePullRequestSelectionLabels(props.lineCount);
-  const insets = useSafeAreaInsets();
   const { themeVariables: colors } = useAppearancePreferences();
-  if (Platform.OS === "android")
+  if (!props.verticalControls)
     return (
-      <View
-        pointerEvents="box-none"
-        className="absolute inset-x-0 bottom-0 z-10 items-center px-4 pt-2"
-        style={{ paddingBottom: pullRequestToolbarGap(insets.bottom) }}
-        onLayout={(event) => props.onHeightChange(event.nativeEvent.layout.height)}
-      >
-        <Toolbar>
-          <View className="flex-row items-center gap-2">
-            <IconButton icon="xmark" accessibilityLabel={labels.clear} onPress={props.onClear} />
-            <View className="min-w-0 shrink">
-              <Button
-                label={labels.ask}
-                tone="primary"
-                disabled={!props.onAskAgent}
-                onPress={() => props.onAskAgent?.()}
-              />
-            </View>
-            {props.onComment ? (
-              <IconButton
-                icon="plus.bubble"
-                accessibilityLabel={labels.comment}
-                onPress={props.onComment}
-              />
-            ) : null}
-          </View>
-        </Toolbar>
-      </View>
+      <PullRequestBottomBar
+        leading={
+          <IconButton icon="xmark" accessibilityLabel={labels.clear} onPress={props.onClear} />
+        }
+        primary={
+          <Button
+            fullWidth
+            label={labels.ask}
+            tone="primary"
+            disabled={!props.onAskAgent}
+            onPress={() => props.onAskAgent?.()}
+          />
+        }
+        trailing={
+          props.onComment ? (
+            <IconButton
+              icon="plus.bubble"
+              accessibilityLabel={labels.comment}
+              onPress={props.onComment}
+            />
+          ) : null
+        }
+      />
     );
   return (
     <Toolbar placement="bottom">
@@ -80,19 +71,17 @@ export function PullRequestSelectionToolbar(
         onPress={props.onClear}
         separateBackground
       />
-      {verticalControls ? null : <Toolbar.Spacer flexible />}
       <Toolbar.Button
         identifier="pull-request-ask-selection"
         label={labels.ask}
         accessibilityLabel={labels.ask}
         variant="prominent"
-        icon={verticalControls ? "ellipsis.bubble" : undefined}
+        icon="ellipsis.bubble"
         tintColor={colors["--color-prominent-action"]}
         disabled={!props.onAskAgent}
         onPress={() => props.onAskAgent?.()}
         separateBackground
       />
-      {verticalControls ? null : <Toolbar.Spacer flexible />}
       {props.onComment ? (
         <Toolbar.Button
           identifier="pull-request-comment-selection"
