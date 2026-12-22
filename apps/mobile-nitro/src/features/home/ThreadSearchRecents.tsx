@@ -3,6 +3,7 @@ import { Platform } from "nitro-ui-core";
 import { ScrollView, ScrollViewContent, Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
+import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
@@ -19,8 +20,9 @@ export function ThreadSearchRecents(props: {
   const theme = useTheme();
   const m = useMessages();
   // UIKit insets a scroll view under the bar only once its content overflows, and a few recent
-  // searches never do, so on iOS the rows clear the search field themselves.
+  // searches never do, so on iOS the rows clear the search field and the tab bar themselves.
   const insets = useSafeArea("top", "left", "right");
+  const bottomInset = useBottomInset();
   const ios = Platform.OS === "ios";
   const horizontalPadding = ios && !props.sidebarPane ? 30 : 20;
   const color = props.sidebarPane ? theme.drawerForegroundMuted : theme.secondary;
@@ -34,7 +36,7 @@ export function ThreadSearchRecents(props: {
           paddingTop: (ios ? insets.top : 0) + 8,
           paddingLeft: insets.left,
           paddingRight: insets.right,
-          paddingBottom: 24,
+          paddingBottom: (ios ? bottomInset : 0) + 24,
         }}
       >
         {props.searches.map((query) => (
