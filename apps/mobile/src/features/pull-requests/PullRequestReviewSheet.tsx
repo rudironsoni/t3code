@@ -1,29 +1,44 @@
+import { pullRequestCommentPreview } from "@t3tools/client-runtime/pull-request-markdown";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { AsyncResult } from "effect/reactivity";
 import { useAtomRefresh } from "@effect/atom-react";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
-import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import {
+  isAtomCommandInterrupted,
+  settlePromise,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
 import type { PullRequestReviewVerdict } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, plural, part, select } from "gt-react-native";
 import { useRef, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { Pressable, View } from "react-native";
-import { clearSubmittedReview } from "@t3tools/client-runtime/pull-request-review-drafts";
+import {
+  clearSubmittedReview,
+  pullRequestReviewKey,
+} from "@t3tools/client-runtime/pull-request-review-drafts";
+import {
+  pullRequestActionFailureHints,
+  pullRequestActionFailureLabels,
+  readableFailure,
+} from "@t3tools/client-runtime/pull-request-action-copy";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
-import { reviewPositionLabel } from "./pullRequestDiffComments";
-import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
+import { reviewCommentLinesLabel } from "./pullRequestDiffComments";
+import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import * as Dialog from "../../components/ui/Dialog";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { PullRequestSheetContent as SheetContent } from "./PullRequestSheetContent";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
+import { openPullRequestPaneFile } from "./pullRequestPaneContext";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
-import { PullRequestCompletionSuggestions } from "./PullRequestCompletionSuggestions";
-import { usePullRequestCompletions } from "./usePullRequestCompletions";
+import { PullRequestMarkdownField, usePullRequestMarkdownDraft } from "./PullRequestMarkdownField";
+import { usePullRequestAction } from "./usePullRequestAction";
 
 function useActionSubmission(params: PullRequestParams) {
   const resolveMessage = useMessages();
@@ -88,6 +103,7 @@ export function PullRequestReviewSheet({
   const submission = useActionSubmission(params);
   const review = useAtomCommand(composerPullRequests.submitReview, { reportFailure: false });
   const comment = useAtomCommand(composerPullRequests.comment, { reportFailure: false });
+  const runAction = useAtomCommand(composerPullRequests.runAction, { reportFailure: false });
   const navigation = useNavigation();
   const store = usePullRequestReviewDraft(params);
   const body = params.mode === "review" ? store.draft.summary : store.draft.comment;
@@ -96,12 +112,14 @@ export function PullRequestReviewSheet({
       ...draft,
       ...(params.mode === "review" ? { summary: body } : { comment: body }),
     }));
-  const completions = usePullRequestCompletions({
-    environmentId: params.environmentId,
-    projectId: params.projectId,
+  const draft = usePullRequestMarkdownDraft({
+    params,
+    pr: result.data,
+    ownerKey: `pull-request-${params.mode}:${pullRequestReviewKey(params)}`,
+    label: `#${params.number} · ${params.mode === "review" ? gt`Review summary` : gt({ context: "noun, field label" })`Comment`}`,
     value: body,
-    onChangeValue: setBody,
-    support: result.data?.capabilities ?? null,
+    onChange: setBody,
+    disabled: !store.ready || submission.busy,
   });
   const reviewedHeadSha = params.reviewedHeadSha ?? result.data?.headSha;
   const stale = store.draft.comments.some((comment) => comment.headSha !== result.data?.headSha);
@@ -117,6 +135,7 @@ export function PullRequestReviewSheet({
       : false;
   const canSubmit =
     store.ready &&
+    !draft.blocksSubmission &&
     (!reviewing || (!stale && canSubmitComments)) &&
     (reviewing
       ? verdict !== undefined &&
@@ -126,6 +145,71 @@ export function PullRequestReviewSheet({
             body.trim().length > 0 ||
             store.draft.comments.length > 0)
       : permissions.canComment && body.trim().length > 0);
+  const action = usePullRequestAction(params, result.data);
+  const followUp = reviewing
+    ? null
+    : action.available("close")
+      ? "close"
+      : action.available("reopen")
+        ? "reopen"
+        : null;
+  const [submittingAction, setSubmittingAction] = useState<"close" | "reopen" | null>(null);
+  const term = changeRequestTermKind(sourceControlClients.get(result.data?.provider).changeRequest);
+  /** Posts the comment, then closes or reopens; the comment stands if that second step fails. */
+  const performWithAction = async (next: "close" | "reopen") => {
+    setSubmittingAction(next);
+    await submission.submit(async () => {
+      if (!canSubmit)
+        throw new Error(gt`Add your feedback and check your permissions before submitting.`);
+      const submitted = store.draft.comment;
+      const posted = await comment({ ...target, input: { ...target.input, body } });
+      if (posted._tag === "Failure") throw squashAtomCommandFailure(posted);
+      store.update((current) => ({
+        ...current,
+        comment: current.comment === submitted ? "" : current.comment,
+      }));
+      await store.flush();
+      const changed = await runAction({ ...target, input: { ...target.input, action: next } });
+      if (changed._tag === "Failure")
+        Dialog.alert(
+          pullRequestActionFailureLabels(term, m)[next],
+          readableFailure(
+            isAtomCommandInterrupted(changed) ? undefined : squashAtomCommandFailure(changed),
+            pullRequestActionFailureHints(term, m)[next],
+          ),
+        );
+    });
+    setSubmittingAction(null);
+  };
+  const confirming = useRef(false);
+  const pressFollowUp = () => {
+    if (followUp !== "close") {
+      if (followUp) void performWithAction(followUp);
+      return;
+    }
+    if (confirming.current) return;
+    confirming.current = true;
+    void Dialog.confirm({
+      title: gt`Close with comment`,
+      message: gt`Close this ${select(
+        { term },
+        {
+          mr: "merge request",
+          cr: "change request",
+          other: "pull request",
+        },
+      )} without merging its changes?`,
+      confirmText: gt`Close with comment`,
+      destructive: true,
+      onCancel: () => {
+        confirming.current = false;
+      },
+      onConfirm: () => {
+        confirming.current = false;
+        void performWithAction("close");
+      },
+    });
+  };
   const perform = () =>
     submission.submit(async () => {
       if (!canSubmit)
@@ -164,25 +248,40 @@ export function PullRequestReviewSheet({
       }`}
       busy={submission.busy}
       footer={
-        <Button
-          label={
-            submission.busy
-              ? gt`Submitting…`
-              : reviewing
-                ? verdict?.value === "approve"
-                  ? gt({ context: "review verdict" })`Approve`
-                  : verdict?.value === "request-changes"
-                    ? gt`Request changes`
-                    : gt`Submit review`
-                : gt`Post comment`
-          }
-          fullWidth
-          tone="contrast"
-          loading={submission.busy}
-          disabled={!canSubmit || result.isPending || result.error !== null}
-          onPress={() => void perform()}
-        />
+        followUp || submittingAction ? (
+          <Button
+            fullWidth
+            tone={(submittingAction ?? followUp) === "close" ? "danger" : "secondary"}
+            label={
+              submittingAction === "close"
+                ? gt`Closing...`
+                : submittingAction === "reopen"
+                  ? gt`Reopening...`
+                  : followUp === "close"
+                    ? gt`Close with comment`
+                    : gt`Reopen with comment`
+            }
+            loading={submittingAction !== null}
+            disabled={!canSubmit || submission.busy || result.isPending || result.error !== null}
+            onPress={pressFollowUp}
+          />
+        ) : undefined
       }
+      confirm={{
+        label:
+          submission.busy && !submittingAction
+            ? gt`Submitting…`
+            : reviewing
+              ? verdict?.value === "approve"
+                ? gt({ context: "review verdict" })`Approve`
+                : verdict?.value === "request-changes"
+                  ? gt`Request changes`
+                  : gt`Submit review`
+              : gt`Post comment`,
+        loading: submission.busy && !submittingAction,
+        disabled: !canSubmit || submission.busy || result.isPending || result.error !== null,
+        onPress: () => void perform(),
+      }}
     >
       {reviewing && offered.length > 1 ? (
         <SegmentedControl
@@ -194,15 +293,11 @@ export function PullRequestReviewSheet({
           size="compact"
         />
       ) : null}
-      <Text className="px-4 text-xs text-foreground-muted">
-        {reviewing ? gt`Summary` : gt({ context: "noun, field label" })`Comment`}
-      </Text>
-      <PullRequestCompletionSuggestions completions={completions} />
-      <TextInput
-        multiline
-        selection={completions.selection}
-        onSelectionChange={completions.onSelectionChange}
-        onBlur={completions.onBlur}
+      <PullRequestMarkdownField
+        draft={draft}
+        params={params}
+        pr={result.data}
+        label={reviewing ? gt`Summary` : gt({ context: "noun, field label" })`Comment`}
         accessibilityLabel={
           reviewing ? gt`Review summary` : gt({ context: "noun, field label" })`Comment`
         }
@@ -213,13 +308,6 @@ export function PullRequestReviewSheet({
               : gt`Summarize your review…`
             : gt`Write a comment…`
         }
-        placeholderTextColorClassName="accent-foreground-muted"
-        editable={store.ready && !submission.busy}
-        value={body}
-        maxLength={65536}
-        onChangeText={setBody}
-        className="min-h-36 rounded-[20px] bg-grouped-card p-4 text-base text-foreground"
-        style={{ textAlignVertical: "top" }}
       />
       {reviewing && store.draft.comments.length ? (
         <View className="gap-2">
@@ -239,15 +327,12 @@ export function PullRequestReviewSheet({
               disabled={submission.busy}
               onPress={() => {
                 const outdated = draft.headSha !== result.data?.headSha;
-                if (outdated)
-                  navigation.dispatch(
-                    StackActions.replace("PullRequestFile", {
-                      ...params,
-                      path: draft.path,
-                      replacingDraftId: draft.id,
-                    }),
-                  );
-                else
+                if (outdated) {
+                  const file = { ...params, path: draft.path, replacingDraftId: draft.id };
+                  if (openPullRequestPaneFile(navigation.getState()?.routes.at(-2)?.key, file))
+                    navigation.goBack();
+                  else navigation.dispatch(StackActions.replace("PullRequestFile", file));
+                } else
                   navigation.dispatch(
                     StackActions.replace("PullRequestInlineComment", {
                       ...params,
@@ -259,10 +344,10 @@ export function PullRequestReviewSheet({
               className="gap-1 rounded-[20px] bg-grouped-card p-4"
             >
               <Text className="font-mono text-xs text-foreground-muted">
-                {draft.path} · {reviewPositionLabel(draft.position, m)}
+                {draft.path} · {reviewCommentLinesLabel(draft, m)}
               </Text>
               <Text numberOfLines={3} className="text-sm">
-                {draft.body}
+                {pullRequestCommentPreview(draft.body)}
               </Text>
               <Text className="text-2xs text-foreground-muted">
                 {draft.headSha !== result.data?.headSha
