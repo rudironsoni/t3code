@@ -18,6 +18,11 @@ export declare class ModalScreen extends View {
   presentation: string;
   /** Sheet heights as fractions of the largest; 1 is the large detent. Empty is large only. */
   detents: number[];
+  /**
+   * Swiping a sheet down or tapping beside it no longer closes it. On iOS a swipe then calls the
+   * `setOnDismiss` listener with the sheet still up, as its close button does.
+   */
+  blocksDismissal: boolean;
   /** The user closed it: swiped it down or pressed the close button. It stays up until unmounted. */
   setOnDismiss(listener: (() => void) | undefined): void;
   /** Dismisses it showing a snapshot of its content, which React is about to unmount. */

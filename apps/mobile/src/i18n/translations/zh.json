@@ -6982,6 +6982,7 @@
   "cf7a548595267ea0": [["count", "plural", { "other": ["变基 ", ["count"], " 个 ", ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }], "？"] }]],
   "3d1fbdefaca61bc6": ["将远端分支自下而上变基到 ", ["base"], "。这会重写分支历史，并可能重新运行检查。如果某一层失败，之前的更新会保留。"],
   "801cd3f59a6edbbd": "修复",
+  "663bcafd7d4f9228": "丢弃评论？",
   "592716dc71c8f2b6": "修复",
   "b49050ab2461b353": "询问智能体",
   "0288142ab8609450": "关于这些行的请求",
