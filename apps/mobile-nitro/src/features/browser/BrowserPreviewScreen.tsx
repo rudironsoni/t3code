@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { previewLoadFailure } from "@t3tools/client-runtime/state/previewTabs";
 import { normalizePreviewUrl, previewPdfAssetUrl } from "@t3tools/shared/preview";
 import { msg } from "gt-i18n";
 import { useEffect, useRef, useState } from "react";
@@ -15,6 +16,7 @@ import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { alert } from "../../ui/uikit.ts";
 import { BrowserChrome, browserInk, RoundButton } from "./BrowserChrome.tsx";
+import { BrowserLoadFailed } from "./BrowserLoadFailed.tsx";
 import { BrowserTabMenu } from "./BrowserTabMenu.tsx";
 import { browserTabTitle, browserTabUrl, latestBrowserTab } from "./browserTabs.ts";
 import { openLocalPreview } from "./openLocalPreview.ts";
@@ -61,6 +63,7 @@ export function BrowserPreviewScreen(props?: {
   const tab = tabs.find((entry) => entry.tabId === selectedTabId) ?? latestBrowserTab(tabs);
   const pdfUri =
     tab?.navStatus._tag === "Success" ? previewPdfAssetUrl(tab.navStatus.url, httpBaseUrl) : null;
+  const loadFailure = tab ? previewLoadFailure(tab.navStatus, m) : null;
   const tabId = tab?.tabId ?? null;
   if (tabId !== null && tabId !== selectedTabId) {
     setPictureInPicture(NO_PICTURE_IN_PICTURE);
@@ -165,19 +168,28 @@ export function BrowserPreviewScreen(props?: {
     >
       {tab ? (
         live ? (
-          <PreviewStream
-            key={`stream:${tab.tabId}`}
-            environmentId={environmentId}
-            threadId={threadId}
-            tabId={tab.tabId}
-            pdfUri={pdfUri}
-            ref={streamRef}
-            interactive
-            background={theme.sheet}
-            onPictureInPicture={onPictureInPicture}
-            onStreamingChange={setStreaming}
-            onControl={(control) => setCanControl(control?.controller === "you")}
-          />
+          <View layout={{ flex: 1 }}>
+            <PreviewStream
+              key={`stream:${tab.tabId}`}
+              environmentId={environmentId}
+              threadId={threadId}
+              tabId={tab.tabId}
+              pdfUri={pdfUri}
+              ref={streamRef}
+              interactive
+              background={theme.sheet}
+              onPictureInPicture={onPictureInPicture}
+              onStreamingChange={setStreaming}
+              onControl={(control) => setCanControl(control?.controller === "you")}
+            />
+            {/* The stream stays mounted beneath, so Reload goes through it. */}
+            {loadFailure ? (
+              <BrowserLoadFailed
+                failure={loadFailure}
+                onReload={() => command({ type: "reload" })}
+              />
+            ) : null}
+          </View>
         ) : (
           <View layout={{ flex: 1 }} />
         )
