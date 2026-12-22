@@ -24,6 +24,8 @@ export interface AdaptiveWorkspaceActions {
   readonly setPrimarySidebarSearchQuery: (query: string) => void;
   /** Opens the inspector: its column where the window has one, otherwise a sheet. */
   readonly showInspector: () => void;
+  /** Uncovers the page under an inspector shown as a sheet; an inspector column stays. */
+  readonly closeInspectorSheet: () => void;
   readonly toggleAuxiliaryPane: () => void;
   readonly togglePrimarySidebar: () => void;
   /** Shows the sidebar, setting aside the keyboard or an inspector that took its room. */
@@ -83,6 +85,7 @@ export const AdaptiveWorkspaceContext = createContext<AdaptiveWorkspaceLayoutVal
   registerWorkspaceInspector: () => () => undefined,
   setPrimarySidebarSearchQuery: () => undefined,
   showInspector: () => undefined,
+  closeInspectorSheet: () => undefined,
   toggleAuxiliaryPane: () => undefined,
   togglePrimarySidebar: () => undefined,
   revealPrimarySidebar: () => undefined,
