@@ -1069,6 +1069,8 @@ function IssueRoute(props: {
                     ? m(msg("Leave a comment"))
                     : (access?.blocked ?? m(msg("You cannot comment here.")))
                 }
+                ownerKey={JSON.stringify(["issue-comment", params])}
+                label={m(msg({ context: "noun, field label" })`Comment`)}
                 bottomInset={bottomInset}
                 onSend={sendComment}
               />
