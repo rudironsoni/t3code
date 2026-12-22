@@ -31,6 +31,7 @@ import { PullRequestFilterSearchScreen } from "../features/pull-requests/PullReq
 import { PullRequestGuideStopScreen } from "../features/pull-requests/guide/PullRequestGuideStopScreen.tsx";
 import { PullRequestInlineCommentScreen } from "../features/pull-requests/PullRequestInlineCommentScreen.tsx";
 import { PullRequestLabelsScreen } from "../features/pull-requests/PullRequestLabelsScreen.tsx";
+import { PullRequestLinkThreadScreen } from "../features/pull-requests/PullRequestLinkThreadScreen.tsx";
 import { PullRequestReviewersScreen } from "../features/pull-requests/PullRequestReviewersScreen.tsx";
 import { PullRequestReviewScreen } from "../features/pull-requests/PullRequestReviewScreen.tsx";
 import { PullRequestScreen } from "../features/pull-requests/PullRequestScreen.tsx";
@@ -187,6 +188,11 @@ export function detailScreens(m: MessageResolver) {
         name="PullRequestReviewers"
         component={PullRequestReviewersScreen}
         options={{ title: m(msg("Request review")) }}
+      />
+      <DetailStack.Screen
+        name="PullRequestLinkThread"
+        component={PullRequestLinkThreadScreen}
+        options={{ title: m(msg("Link to thread")) }}
       />
       <DetailStack.Screen
         name="ThreadTerminal"
