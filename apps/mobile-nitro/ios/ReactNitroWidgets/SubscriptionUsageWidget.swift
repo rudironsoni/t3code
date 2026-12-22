@@ -245,11 +245,13 @@ private struct SubscriptionUsageWidgetView: View {
       }
 
       if !accessory {
+        let connected = (props?.checkedAt ?? 0) > 0
         Spacer(minLength: 0)
         Text(footerText(checkedAt: props?.checkedAt ?? 0, asOfTemplate: asOfTemplate, tapToConnect: tapToConnectText))
           .font(.caption2)
           .foregroundStyle(secondaryColor)
-          .lineLimit(1)
+          .lineLimit(connected ? 1 : 3)
+          .minimumScaleFactor(connected ? 1 : 0.8)
       }
     }
     .widgetURL(deepLinkURL)
@@ -335,10 +337,11 @@ private struct SubscriptionUsageWidgetView: View {
 
     if accessory {
       VStack(alignment: .leading, spacing: 2) {
-        HStack(spacing: 4) {
+        HStack(spacing: tightest == nil ? 1 : 4) {
           Text(tightest != nil ? "\(provider.name) · \(tightest!.label)" : provider.name)
             .font(.caption.weight(.semibold))
             .lineLimit(1)
+            .layoutPriority(tightest == nil ? 2 : 0)
             .foregroundStyle(primaryColor)
           Spacer(minLength: 2)
           Text(
@@ -348,6 +351,8 @@ private struct SubscriptionUsageWidgetView: View {
           )
           .font(.caption.weight(.semibold))
           .lineLimit(1)
+          .minimumScaleFactor(tightest == nil ? 0.8 : 1)
+          .allowsTightening(tightest == nil)
           .layoutPriority(1)
           .foregroundStyle(primaryColor)
         }
@@ -368,7 +373,8 @@ private struct SubscriptionUsageWidgetView: View {
           Text(detail == subscriptionRemainingText ? " " : detail)
             .font(.caption2)
             .foregroundStyle(secondaryColor)
-            .lineLimit(1)
+            .lineLimit(shown.isEmpty ? 2 : 1)
+            .minimumScaleFactor(shown.isEmpty ? 0.8 : 1)
         }
 
         ForEach(shown) { window in
@@ -414,6 +420,7 @@ private struct SubscriptionUsageWidgetView: View {
             .font(.caption2)
             .foregroundStyle(secondaryColor)
             .lineLimit(1)
+            .minimumScaleFactor(0.8)
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
