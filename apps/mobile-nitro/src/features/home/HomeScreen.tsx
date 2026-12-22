@@ -400,6 +400,8 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
     threadGroupHeadingsEqual(left.data.heading, right.data.heading) &&
     left.data.sharedWakeLabelText === right.data.sharedWakeLabelText &&
     left.data.canEdit === right.data.canEdit &&
+    left.data.move?.canMoveUp === right.data.move?.canMoveUp &&
+    left.data.move?.canMoveDown === right.data.move?.canMoveDown &&
     left.data.canPin === right.data.canPin &&
     left.data.canSettle === right.data.canSettle &&
     left.data.canSnooze === right.data.canSnooze &&
@@ -1501,6 +1503,7 @@ function ChatsContent() {
               settlementEnvironmentIds,
               snoozeEnvironmentIds,
             }),
+            move: entry.move,
             snoozePresetSettings: listEnvironments.snoozePresetsByEnvironmentId.get(
               entry.heading.environmentIds[0]!,
             ),
