@@ -10,3 +10,9 @@ public final class T3WorkspaceOrientationSubscriber: ExpoAppDelegateSubscriber {
     return .allButUpsideDown
   }
 }
+
+public final class T3CutoutSideInsetsSubscriber: ExpoAppDelegateSubscriber {
+  public func subscriberDidRegister() {
+    T3CutoutSideInsets.install()
+  }
+}
