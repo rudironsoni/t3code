@@ -4,7 +4,14 @@ import type { MatrixEnvironment } from "@t3tools/client-runtime/environment-matr
 import type { ScopedSwitch } from "@t3tools/client-runtime/scoped-switch";
 import { plainTypedText } from "@t3tools/client-runtime/typed-text";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { type RefreshControl, Text, TextInput, View } from "nitro-ui-renderer";
+import {
+  type RefreshControl,
+  Text,
+  TextInput,
+  type TextInputRef,
+  type TextInputReturnKeyType,
+  View,
+} from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
 import { useSlow } from "../../lib/useSlow.ts";
@@ -409,6 +416,12 @@ export function FieldRow(props: {
   readonly onRemove?: () => void;
   /** Asked before an edit applies. True leaves the input as it was: the owner handles the edit. */
   readonly takesEdit?: (previous: string, next: string) => boolean;
+  readonly autoCorrect?: boolean;
+  /** Return on a single-line, non-secret field: its key label, and what it does with the text. */
+  readonly returnKeyType?: TextInputReturnKeyType;
+  readonly onSubmit?: (text: string) => void;
+  /** Receives the input of a non-secret field, to focus it from another row. */
+  readonly inputRef?: (input: TextInputRef | null) => void;
   readonly onChange: (text: string) => void;
 }) {
   const theme = useTheme();
@@ -418,7 +431,7 @@ export function FieldRow(props: {
   useLayoutEffect(() => {
     if (autoFocus) focus.current?.();
   }, [autoFocus]);
-  const { label } = props;
+  const { label, onSubmit } = props;
   const multiline = props.multiline === true;
   const disabled = props.disabled === true;
   const placeholder =
@@ -438,12 +451,16 @@ export function FieldRow(props: {
       <TextInput
         ref={(view) => {
           focus.current = view === null ? null : () => void view.focus();
+          props.inputRef?.(view);
         }}
         defaultValue={props.defaultValue}
         placeholder={placeholder}
         multiline={multiline}
         verbatim={props.verbatim}
         onTextChanged={(change) => props.onChange(change.text)}
+        {...(props.autoCorrect === undefined ? {} : { autoCorrect: props.autoCorrect })}
+        {...(props.returnKeyType === undefined ? {} : { returnKeyType: props.returnKeyType })}
+        {...(onSubmit === undefined ? {} : { onSubmitEditing: (change) => onSubmit(change.text) })}
         {...(disabled || props.verbatim === true
           ? {
               onBeforeTextChange: (edit) =>
