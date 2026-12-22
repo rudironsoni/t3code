@@ -531,8 +531,9 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const params = inspectorPreview ?? routeParams;
   const { environmentId, threadId } = params;
   // A short window has no height for the column's bar plus its tab strip, so it keeps the
-  // in-screen panel, whose one row holds both, even with the split expanded.
-  const shortWindow = screenSize.height > 0 && screenSize.height < 600;
+  // in-screen panel, whose one row holds both, even with the split expanded. Same cut as the
+  // composer's short window (a phone held landscape), so the two never disagree.
+  const shortWindow = screenSize.height > 0 && screenSize.height < 500;
   const canUseInspectorColumn =
     useCanUseSplitInspector() && inspectorPreview === undefined && !shortWindow;
   const canUseInspector = useCanUseInspectorSheet() && inspectorPreview === undefined;
