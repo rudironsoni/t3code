@@ -31,8 +31,10 @@ final class T3LayoutMetricsView: ExpoView {
       hasHinge = nil
       addInteraction(UIHingeInteraction { [weak self] _, update in
         guard let self, self.window != nil else { return }
-        // Capability survives temporary detachment and does not follow the hinge angle.
-        let hasHinge = self.hasHinge == true || update.hinge != nil
+        // Capability survives temporary detachment and does not follow the hinge angle. Phones
+        // without a hinge can still get an update after a presentation, with an unknown status.
+        let hingeReported = update.hinge.map { $0.status != .unknown } ?? false
+        let hasHinge = self.hasHinge == true || hingeReported
         guard self.hasHinge != hasHinge else { return }
         self.hasHinge = hasHinge
         self.updateWindowObserver()
