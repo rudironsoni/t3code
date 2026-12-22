@@ -337,6 +337,12 @@ function AdaptiveWorkspaceLayoutContent(
   const leftInset = insetLandscapeEdges ? edgeInsets.left : 0;
   const rightInset = insetLandscapeEdges ? edgeInsets.right : 0;
   const viewportWidth = windowWidth - leftInset - rightInset;
+  // The row that holds the columns is already clear of these sides, so nothing in it insets again.
+  const columnsInset = !iosPhone && (leftInset > 0 || rightInset > 0);
+  const columnInsets = useMemo(
+    () => (columnsInset ? { ...safeAreaInsets, left: 0, right: 0 } : safeAreaInsets),
+    [columnsInset, safeAreaInsets],
+  );
   // Android has no native metrics, so decide on the width its inset column row actually gets.
   const layoutWidth = Platform.OS === "android" ? viewportWidth : windowWidth;
   const workspacePage =
@@ -550,12 +556,17 @@ function AdaptiveWorkspaceLayoutContent(
       setPrimarySidebarPreferredVisible(visible);
     }
   };
+  // Resizing into a column closes the sheet without this, so the inspector moves into the column.
+  const dismissInspectorSheet = () => {
+    setFileInspectorPreferredVisible(false);
+    setInspectorSheetRoute(null);
+  };
   const togglePrimarySidebar = () => {
     if (primarySidebarPinned) {
       return;
     }
     if (!panes.primarySidebarVisible && panes.primarySidebarSuppressedByAuxiliary) {
-      setFileInspectorPreferredVisible(false);
+      dismissInspectorSheet();
       setPrimarySidebarPreferredVisible(true);
       return;
     }
@@ -563,7 +574,7 @@ function AdaptiveWorkspaceLayoutContent(
   };
   const revealPrimarySidebar = () => {
     if (panes.primarySidebarSuppressedByAuxiliary) {
-      setFileInspectorPreferredVisible(false);
+      dismissInspectorSheet();
     }
     setPrimarySidebarVisible(true);
   };
@@ -573,11 +584,6 @@ function AdaptiveWorkspaceLayoutContent(
   };
   const sidebarCommands = primarySidebarPinned ? [] : (["toggleSidebar"] as const);
   useHardwareKeyboardCommand(sidebarCommands, handleToggleSidebarCommand);
-  // Resizing into a column closes the sheet without this, so the inspector moves into the column.
-  const dismissInspectorSheet = () => {
-    setFileInspectorPreferredVisible(false);
-    setInspectorSheetRoute(null);
-  };
   const showInspector = () => {
     setFileInspectorPreferredVisible(true);
     if (fileInspector.supported) {
@@ -653,7 +659,10 @@ function AdaptiveWorkspaceLayoutContent(
       setFileInspectorPreferredVisible(false);
       setInspectorSheetRoute(null);
       if (layout.variant === "medium") setPrimarySidebarVisible(false);
-      workspace?.dispatch({ type: "select", tab: workspaceTabOf(detail.name) });
+      // On iOS a page opened from another tab's list keeps that list, for Back and beside it.
+      if (Platform.OS === "android") {
+        workspace?.dispatch({ type: "select", tab: workspaceTabOf(detail.name) });
+      }
       // A chat the user selects is theirs, also when the app had reopened that same chat.
       if (detail.name === "Thread") markWorkspaceThreadReopened(undefined);
       startOpeningDetail(detail);
@@ -757,6 +766,14 @@ function AdaptiveWorkspaceLayoutContent(
     !workspacePage &&
     !sidebarFloats;
   const sidebarSlotWidth = (layout.listPaneWidth ?? 0) + (layout.listPaneGap ?? 0);
+  const phoneSidebarWidth =
+    layout.listPaneWidth ?? workspaceListPaneWidth(Math.max(windowWidth, height));
+  const wrappedSidebarWidth =
+    panes.primarySidebarWhenExpanded && !panes.primarySidebarSuppressedByAuxiliary
+      ? phoneSidebarWidth
+      : 0;
+  const wrappedDetailWidth =
+    EXPANDED_LAYOUT_MIN_WIDTH - phoneSidebarWidth - navigationRailWidth - contentEndGap;
   // The pane takes its new width in the commit that starts the sidebar moving, so it rewraps as
   // the strip starts to slide rather than after it lands.
   const contentSpansSidebar = stripSidebar && !panes.primarySidebarVisible;
@@ -876,7 +893,16 @@ function AdaptiveWorkspaceLayoutContent(
   // commits the shadow tree every frame, and that starves a large React commit until it stops.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- animates the Reanimated rail and sidebar width shared values toward the layout's targets
   useEffect(() => {
-    if (nativeWorkspace || wrapColumns) return;
+    if (nativeWorkspace || iosPhone) return;
+    if (wrapAndroidColumns) {
+      // Nothing slides while the columns wrap; the strip starts from here when it takes over.
+      appliedViewportWidth.current = viewportWidth;
+      leavingWorkspacePage.current = false;
+      renderedRailWidth.set(navigationRailWidth);
+      renderedSidebarWidth.set(sidebarWidth);
+      animatedViewportWidth.set(viewportWidth);
+      return;
+    }
     const viewportResized =
       Platform.OS === "android" && appliedViewportWidth.current !== viewportWidth;
     appliedViewportWidth.current = viewportWidth;
@@ -909,7 +935,8 @@ function AdaptiveWorkspaceLayoutContent(
     );
   }, [
     nativeWorkspace,
-    wrapColumns,
+    iosPhone,
+    wrapAndroidColumns,
     navigationRailWidth,
     sidebarWidth,
     animatedViewportWidth,
@@ -956,14 +983,18 @@ function AdaptiveWorkspaceLayoutContent(
   // Showing or hiding the sidebar clips a fixed-width list. A hinge resize instead tracks the
   // animated edge, so the header actions slide with it rather than jumping or being covered.
   const listPaneGap = layout.listPaneGap ?? 0;
+  // Android phones move between the wrapped columns and the strip. Reanimated keeps the last values
+  // of a style that is removed, so these styles stay attached and return the wrapped geometry.
   const listPaneAnimatedStyle = useAnimatedStyle(() => ({
-    width: Math.min(
-      listPaneCeiling,
-      Math.max(
-        listPaneFloor,
-        (stripSidebar ? sidebarSlotWidth : visibleSidebarWidth.value) - listPaneGap,
-      ),
-    ),
+    width: wrapAndroidColumns
+      ? phoneSidebarWidth
+      : Math.min(
+          listPaneCeiling,
+          Math.max(
+            listPaneFloor,
+            (stripSidebar ? sidebarSlotWidth : visibleSidebarWidth.value) - listPaneGap,
+          ),
+        ),
   }));
   // How far the strip has slid: 0 with the sidebar shown, minus its width with it gone.
   const stripOffset = useDerivedValue(() =>
@@ -972,10 +1003,14 @@ function AdaptiveWorkspaceLayoutContent(
   const sidebarAnimatedStyle = useAnimatedStyle(() => ({
     // Fading a UIKit glass ancestor can leave remounted header effects missing.
     opacity:
-      stripSidebar || Platform.OS === "ios" || floatingTabsEnabled
+      wrapAndroidColumns || stripSidebar || Platform.OS === "ios" || floatingTabsEnabled
         ? 1
         : Math.min(1, visibleSidebarWidth.value / 80),
-    width: stripSidebar ? sidebarSlotWidth : visibleSidebarWidth.value,
+    width: wrapAndroidColumns
+      ? wrappedSidebarWidth
+      : stripSidebar
+        ? sidebarSlotWidth
+        : visibleSidebarWidth.value,
     flexShrink: stripSidebar ? 0 : 1,
     transform: [{ translateX: stripOffset.value }],
   }));
@@ -997,20 +1032,26 @@ function AdaptiveWorkspaceLayoutContent(
   // parent's bounds, so content may not slide out of its column. Every branch sets every key:
   // Reanimated keeps a key a branch drops, so a fold mid-slide would leave the column shifted.
   const androidContentSlotStyle = useAnimatedStyle(() =>
-    !androidSplit
-      ? { width: "100%" as const, marginRight: 0, transform: [{ translateX: 0 }] }
-      : stripSidebar
-        ? {
-            // Wide enough for the pane at either width; the margin gives the sidebar's share
-            // back to the row, so a column after it stays put while the strip slides.
-            width: Math.max(
-              0,
-              viewportWidth - renderedRailWidth.value - renderedInspectorWidth.value,
-            ),
-            marginRight: -sidebarSlotWidth,
-            transform: [{ translateX: stripOffset.value }],
-          }
-        : { width: renderedContentWidth.value, marginRight: 0, transform: [{ translateX: 0 }] },
+    wrapAndroidColumns
+      ? {
+          width: wrappedDetailWidth,
+          marginRight: contentEndGap,
+          transform: [{ translateX: 0 }],
+        }
+      : !androidSplit
+        ? { width: "100%" as const, marginRight: 0, transform: [{ translateX: 0 }] }
+        : stripSidebar
+          ? {
+              // Wide enough for the pane at either width; the margin gives the sidebar's share
+              // back to the row, so a column after it stays put while the strip slides.
+              width: Math.max(
+                0,
+                viewportWidth - renderedRailWidth.value - renderedInspectorWidth.value,
+              ),
+              marginRight: -sidebarSlotWidth,
+              transform: [{ translateX: stripOffset.value }],
+            }
+          : { width: renderedContentWidth.value, marginRight: 0, transform: [{ translateX: 0 }] },
   );
   // While the sidebar animates, clip the settled navigator instead of reflowing its text every frame.
   // In the strip it lifts entirely: the content outgrows its column, and a cap that follows
@@ -1018,7 +1059,8 @@ function AdaptiveWorkspaceLayoutContent(
   const androidNavigatorLimit = useAnimatedStyle(() => ({
     maxWidth: stripSidebar
       ? viewportWidth
-      : androidSplit &&
+      : !wrapAndroidColumns &&
+          androidSplit &&
           contentTargetWidth !== null &&
           renderedContentWidth.value < contentTargetWidth
         ? contentTargetWidth
@@ -1057,8 +1099,14 @@ function AdaptiveWorkspaceLayoutContent(
       setNativeInspectorWidthFraction(inspectorWidthFor(width / viewportWidth) / viewportWidth),
   });
   const contextValue = useMemo(
-    () => ({ ...actions, layout, nativeInspectorWidth, workspacePageWidth }),
-    [actions, layout, nativeInspectorWidth, workspacePageWidth],
+    () => ({
+      ...actions,
+      layout,
+      nativeInspectorWidth,
+      workspacePageWidth,
+      workspaceWidth: viewportWidth,
+    }),
+    [actions, layout, nativeInspectorWidth, workspacePageWidth, viewportWidth],
   );
   const sidebarToggleable = layout.usesSplitView && !primarySidebarPinned && !workspacePage;
   const paneState = useMemo(
@@ -1103,8 +1151,6 @@ function AdaptiveWorkspaceLayoutContent(
       </HomeListOptionsProvider>
     );
   }
-  const phoneSidebarWidth =
-    layout.listPaneWidth ?? workspaceListPaneWidth(Math.max(windowWidth, height));
   const renderSidebar = (sidebar?: ReactNode) =>
     iosPhone || (shouldRenderPrimarySidebar && layout.listPaneWidth !== null) ? (
       <Animated.View
@@ -1129,18 +1175,15 @@ function AdaptiveWorkspaceLayoutContent(
             ? {
                 height: "100%",
                 marginLeft: navigationRailWidth,
-                width:
-                  panes.primarySidebarWhenExpanded && !panes.primarySidebarSuppressedByAuxiliary
-                    ? phoneSidebarWidth
-                    : 0,
               }
-            : sidebarAnimatedStyle,
+            : null,
+          iosPhone ? { width: wrappedSidebarWidth } : sidebarAnimatedStyle,
         ]}
       >
         <Animated.View
           className={phoneSidebarDock ? "flex-1 bg-drawer" : "flex-1"}
           style={[
-            wrapColumns ? { width: phoneSidebarWidth } : listPaneAnimatedStyle,
+            iosPhone ? { width: phoneSidebarWidth } : listPaneAnimatedStyle,
             phoneSidebarDock && {
               paddingBottom: WORKSPACE_DOCK.height + WORKSPACE_DOCK.bottomGap,
             },
@@ -1184,21 +1227,14 @@ function AdaptiveWorkspaceLayoutContent(
             ? "overflow-hidden bg-screen"
             : "flex-1 overflow-hidden bg-screen"
       }
-      style={
-        wrapColumns
-          ? {
-              height: "100%",
-              width:
-                EXPANDED_LAYOUT_MIN_WIDTH - phoneSidebarWidth - navigationRailWidth - contentEndGap,
-              maxWidth: "100%",
-              marginRight: contentEndGap,
-              flexShrink: 0,
-              flexGrow: 1,
-            }
+      style={[
+        wrapColumns ? { height: "100%", maxWidth: "100%", flexShrink: 0, flexGrow: 1 } : null,
+        iosPhone
+          ? { width: wrappedDetailWidth }
           : Platform.OS === "android"
             ? androidContentSlotStyle
-            : undefined
-      }
+            : null,
+      ]}
       collapsable={false}
       importantForAccessibility={floatingSidebarOpen ? "no-hide-descendants" : "auto"}
       accessibilityElementsHidden={floatingSidebarOpen}
@@ -1215,7 +1251,7 @@ function AdaptiveWorkspaceLayoutContent(
                 marginRight: contentAnchor.end && !stripSidebar ? contentEndGap : 0,
               }
             : { flex: 1 },
-          Platform.OS === "android" && !wrapAndroidColumns ? androidNavigatorLimit : undefined,
+          Platform.OS === "android" ? androidNavigatorLimit : undefined,
         ]}
       >
         {/* Android holds the content still, so its floating controls keep its width. */}
@@ -1234,8 +1270,8 @@ function AdaptiveWorkspaceLayoutContent(
             <SafeAreaInsetsContext
               value={
                 compactAndroidSettings && !floatingTabsEnabled
-                  ? { ...safeAreaInsets, bottom: 0 }
-                  : safeAreaInsets
+                  ? { ...columnInsets, bottom: 0 }
+                  : columnInsets
               }
             >
               <AndroidHomeFabLayout
@@ -1270,97 +1306,101 @@ function AdaptiveWorkspaceLayoutContent(
     </Animated.View>
   );
   const renderColumns = (children: ReactNode, sidebar?: ReactNode) => (
-    <View
-      testID="adaptive-workspace-layout"
-      className={Platform.OS === "android" ? "flex-1 flex-row bg-header" : "flex-1 flex-row"}
-      style={[
-        !iosPhone && { marginLeft: leftInset, marginRight: rightInset },
-        // The strip slides the sidebar out to the left; clip it here, not in the cutout's margin.
-        stripSidebar && { overflow: "hidden" },
-        wrapAndroidColumns && {
-          flexDirection: "row-reverse",
-          flexWrap: "wrap",
-          overflow: "hidden",
-        },
-      ]}
-    >
-      <AndroidHingeObserver onChange={handleHingeChange} />
-      {iosPhone ? (
-        // The side panel takes the right edge's inset itself, so the chat beside it ends at the divider.
-        <SafeAreaView
-          edges={
-            inspectorActive &&
-            workspaceInspector?.content !== undefined &&
-            panes.auxiliaryPaneVisible &&
-            panes.auxiliaryPaneWidth !== null
-              ? ["left"]
-              : ["left", "right"]
-          }
-          style={{ flex: 1, flexDirection: "row-reverse", flexWrap: "wrap", overflow: "hidden" }}
-        >
-          {renderDetail(children)}
-          {renderSidebar(sidebar)}
-        </SafeAreaView>
-      ) : wrapAndroidColumns ? (
-        <>
-          {renderDetail(children)}
-          {renderSidebar(sidebar)}
-        </>
-      ) : (
-        <>
-          {shouldRenderNavigationRail ? (
-            <Animated.View className="shrink self-stretch" style={railAnimatedStyle} />
-          ) : null}
-          {renderSidebar(sidebar)}
-          {renderDetail(children)}
-        </>
-      )}
-      {sidebarFloats ? (
-        <Animated.View
-          className="absolute inset-0 bg-black"
-          pointerEvents={floatingSidebarOpen ? "auto" : "none"}
-          style={[{ zIndex: 1 }, scrimAnimatedStyle]}
-        >
-          <Pressable
-            accessibilityLabel={gt`Hide sidebar`}
-            className="flex-1"
-            onPress={() => setPrimarySidebarVisible(false)}
+    <SafeAreaInsetsContext value={columnInsets}>
+      <View
+        testID="adaptive-workspace-layout"
+        className={Platform.OS === "android" ? "flex-1 flex-row bg-header" : "flex-1 flex-row"}
+        style={[
+          !iosPhone && { marginLeft: leftInset, marginRight: rightInset },
+          // The strip slides the sidebar out to the left; clip it here, not in the cutout's margin.
+          stripSidebar && { overflow: "hidden" },
+          wrapAndroidColumns && {
+            flexDirection: "row-reverse",
+            flexWrap: "wrap",
+            overflow: "hidden",
+          },
+        ]}
+      >
+        <AndroidHingeObserver onChange={handleHingeChange} />
+        {iosPhone ? (
+          // The side panel takes the right edge's inset itself, so the chat beside it ends at the divider.
+          <SafeAreaView
+            edges={
+              inspectorActive &&
+              workspaceInspector?.content !== undefined &&
+              panes.auxiliaryPaneVisible &&
+              panes.auxiliaryPaneWidth !== null
+                ? ["left"]
+                : ["left", "right"]
+            }
+            style={{ flex: 1, flexDirection: "row-reverse", flexWrap: "wrap", overflow: "hidden" }}
+          >
+            {renderDetail(children)}
+            {renderSidebar(sidebar)}
+          </SafeAreaView>
+        ) : wrapAndroidColumns ? (
+          <>
+            {renderDetail(children)}
+            {renderSidebar(sidebar)}
+          </>
+        ) : (
+          <>
+            {shouldRenderNavigationRail ? (
+              <Animated.View className="shrink self-stretch" style={railAnimatedStyle} />
+            ) : null}
+            {renderSidebar(sidebar)}
+            {renderDetail(children)}
+          </>
+        )}
+        {sidebarFloats ? (
+          <Animated.View
+            className="absolute inset-0 bg-black"
+            pointerEvents={floatingSidebarOpen ? "auto" : "none"}
+            style={[{ zIndex: 1 }, scrimAnimatedStyle]}
+          >
+            <Pressable
+              accessibilityLabel={gt`Hide sidebar`}
+              className="flex-1"
+              onPress={() => setPrimarySidebarVisible(false)}
+            />
+          </Animated.View>
+        ) : null}
+        <PaneContext value="inspector">
+          <WorkspaceInspectorPane
+            renderedInspectorWidth={renderedInspectorWidth}
+            edgeInset={iosPhone ? rightInset : 0}
+            floating={wrapAndroidColumns}
+            active={workspaceInspector?.active ?? false}
+            panes={panes}
+            content={workspaceInspector?.content}
+            setAuxiliaryPaneWidth={setInspectorWidth}
+            onClose={dismissInspectorSheet}
+            onClosed={handleWorkspaceInspectorClosed}
           />
-        </Animated.View>
-      ) : null}
-      <PaneContext value="inspector">
-        <WorkspaceInspectorPane
-          renderedInspectorWidth={renderedInspectorWidth}
-          edgeInset={iosPhone ? rightInset : 0}
-          active={workspaceInspector?.active ?? false}
-          panes={panes}
-          content={workspaceInspector?.content}
-          setAuxiliaryPaneWidth={setInspectorWidth}
-          onClose={() => setFileInspectorPreferredVisible(false)}
-          onClosed={handleWorkspaceInspectorClosed}
-        />
-      </PaneContext>
-      {inspectorSheet}
-      {shouldRenderNavigationRail && navigationRailWidth > 0 ? (
-        // Its trailing inset clips the old rail as soon as Android fits the workspace to a cover display.
-        <View
-          className="absolute inset-y-0 left-0 overflow-hidden"
-          style={[
-            railOverlay
-              ? { right: 0 }
-              : { right: viewportWidth - navigationRailWidth, maxWidth: navigationRailWidth },
-            sidebarFloats ? { zIndex: 3, elevation: 8 } : null,
-          ]}
-        >
-          <AndroidWorkspaceNavigation
-            onNewThread={handleStartNewTask}
-            rail
-            onSelect={revealPrimarySidebar}
-            onOverlayChange={setRailOverlay}
-          />
-        </View>
-      ) : null}
-    </View>
+        </PaneContext>
+        {/* The sheet spans the window. */}
+        <SafeAreaInsetsContext value={safeAreaInsets}>{inspectorSheet}</SafeAreaInsetsContext>
+        {shouldRenderNavigationRail && navigationRailWidth > 0 ? (
+          // Its trailing inset clips the old rail as soon as Android fits the workspace to a cover display.
+          <View
+            className="absolute inset-y-0 left-0 overflow-hidden"
+            style={[
+              railOverlay
+                ? { right: 0 }
+                : { right: viewportWidth - navigationRailWidth, maxWidth: navigationRailWidth },
+              sidebarFloats ? { zIndex: 3, elevation: 8 } : null,
+            ]}
+          >
+            <AndroidWorkspaceNavigation
+              onNewThread={handleStartNewTask}
+              rail
+              onSelect={revealPrimarySidebar}
+              onOverlayChange={setRailOverlay}
+            />
+          </View>
+        ) : null}
+      </View>
+    </SafeAreaInsetsContext>
   );
 
   return (

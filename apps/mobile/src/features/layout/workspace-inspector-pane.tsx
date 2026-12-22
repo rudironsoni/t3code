@@ -33,6 +33,8 @@ export function WorkspaceInspectorPane(props: {
   readonly setAuxiliaryPaneWidth: (width: number) => void;
   /** The window's safe-area inset on the column's side; the column draws under it. */
   readonly edgeInset?: number;
+  /** Out of the row, where a closing pane would otherwise take part in the columns' wrapping. */
+  readonly floating?: boolean;
 }) {
   const gt = useGT();
   const { panes, setAuxiliaryPaneWidth } = props;
@@ -120,7 +122,10 @@ export function WorkspaceInspectorPane(props: {
           collapsable={false}
           importantForAccessibility={inspectorVisible ? "auto" : "no-hide-descendants"}
           pointerEvents={inspectorVisible ? "auto" : "none"}
-          style={inspectorStyle}
+          style={[
+            props.floating ? { position: "absolute", top: 0, bottom: 0, right: 0 } : null,
+            inspectorStyle,
+          ]}
         >
           <Animated.View className="flex-1" style={inspectorContentStyle}>
             {/* Its own padding keeps it off the edge; panes must not inset for either side again. */}
