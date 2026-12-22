@@ -68,7 +68,16 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, part, plural } from "gt-i18n";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Platform } from "nitro-ui-core";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
 import {
@@ -139,6 +148,7 @@ import { BrowserPreviewScreen, useOpenBrowserPreview } from "../browser/BrowserP
 import { LocalPreviewScreen } from "../browser/LocalPreviewScreen.tsx";
 import { ThreadBrowserFloat } from "../browser/ThreadBrowserFloat.tsx";
 import { DevicePreviewScreen } from "../devices/DevicePreviewScreen.tsx";
+import { PullRequestPane } from "../pull-requests/PullRequestPane.tsx";
 import { ThreadFilesInspectorPane } from "../files/FilesScreen.tsx";
 import { useThreadWorkspace } from "../files/threadWorkspace.ts";
 import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands.ts";
@@ -168,6 +178,7 @@ import {
   ThreadInspectorPreviewContext,
   type ThreadInspectorPreviewTarget,
 } from "./threadInspectorContext.ts";
+import { registerPullRequestPanel } from "./threadPullRequestPanel.ts";
 import { BackgroundWorkLines } from "./ThreadBackgroundWorkScreen.tsx";
 import { ThreadGuestShareBar, useThreadGuestShare } from "./ThreadGuestShareBar.tsx";
 import { useCanShareWithGuest } from "./ThreadGuestShareScreen.tsx";
@@ -617,6 +628,25 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     [canUseInspectorColumn, environmentId, split, threadId],
   );
 
+  const openPullRequestPreview = useEffectEvent((pullRequest: DetailRoutes["PullRequest"]) => {
+    if (!navigation.isFocused() || !canUseInspectorColumn || split === null) return false;
+    openInspectorPreview({
+      type: "pullRequest",
+      // Marks each opening, so the same pull request opened again returns to its start.
+      pullRequest: { ...pullRequest, navigationId: pullRequest.navigationId ?? Date.now() },
+      tab: { label: `#${pullRequest.number}`, icon: "pullRequest" },
+    });
+    return true;
+  });
+  const isPreview = inspectorPreview !== undefined;
+  useEffect(
+    () =>
+      isPreview
+        ? undefined
+        : registerPullRequestPanel(threadRef, (pullRequest) => openPullRequestPreview(pullRequest)),
+    [isPreview, threadRef],
+  );
+
   const threadInspectorShortcuts = useMemo(
     () =>
       canUseInspectorColumn ? (["agents", "files", "terminal", "review"] as const) : ([] as const),
@@ -852,9 +882,11 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       ? ""
       : previewTarget.type === "localPreview"
         ? `local:${previewTarget.environmentId}:${previewTarget.url}`
-        : previewTarget.type === "linkedThread"
-          ? `linked:${previewTarget.viaEnvironmentId}:${previewTarget.environmentId}:${previewTarget.threadId}:${previewTarget.fromAgents ? "agents" : ""}`
-          : `thread:${previewTarget.environmentId}:${previewTarget.threadId}:${previewTarget.fromAgents ? "agents" : ""}`;
+        : previewTarget.type === "pullRequest"
+          ? `pull-request:${previewTarget.pullRequest.navigationId}`
+          : previewTarget.type === "linkedThread"
+            ? `linked:${previewTarget.viaEnvironmentId}:${previewTarget.environmentId}:${previewTarget.threadId}:${previewTarget.fromAgents ? "agents" : ""}`
+            : `thread:${previewTarget.environmentId}:${previewTarget.threadId}:${previewTarget.fromAgents ? "agents" : ""}`;
   const shouldMountInspector =
     canUseInspector &&
     (canUseInspectorColumn || chosenInspectorMode !== null || split?.isInspectorVisible === true);
@@ -1001,9 +1033,14 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                   title:
                     previewTarget.type === "localPreview"
                       ? m(msg({ context: "screen title" })`Browser`)
-                      : (previewTarget.title ?? m(msg("Thread"))),
+                      : previewTarget.type === "pullRequest"
+                        ? `#${previewTarget.pullRequest.number}`
+                        : (previewTarget.title ?? m(msg("Thread"))),
                   headerShown: previewTarget.type !== "localPreview",
                   render: () => {
+                    if (previewTarget.type === "pullRequest") {
+                      return <PullRequestPane target={previewTarget.pullRequest} />;
+                    }
                     if (previewTarget.type === "localPreview") {
                       return (
                         <LocalPreviewScreen
