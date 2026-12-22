@@ -7216,6 +7216,7 @@
   ],
   "3d1fbdefaca61bc6": ["Rebase the remote branches from bottom to top onto ", ["base"], ". This rewrites branch history and may restart checks. If a layer fails, earlier updates remain."],
   "801cd3f59a6edbbd": "Fix",
+  "663bcafd7d4f9228": "Discard comment?",
   "592716dc71c8f2b6": "Fix",
   "b49050ab2461b353": "Ask agent",
   "0288142ab8609450": "Request about these lines",

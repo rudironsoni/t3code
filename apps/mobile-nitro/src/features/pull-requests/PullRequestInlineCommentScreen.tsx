@@ -1,12 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { randomUUID } from "../../platform/native.ts";
+import type { SheetSplitNavigationOptions } from "../../navigation/createSheetSplitNavigator.tsx";
 import type { DetailRoutes } from "../../routes.ts";
 import { formatQueryError, pullRequests } from "../../state/forge.ts";
 import { usePullRequestReviewDraft } from "../../state/pullRequestReviewDrafts.ts";
@@ -67,6 +68,45 @@ export function PullRequestInlineCommentScreen() {
     permissions.canInlineComment &&
     !busy;
 
+  // Set once leaving is settled: the comment was saved or deleted, or its text given up.
+  const leaving = useRef(false);
+  const hasUnsavedText = body.trim() !== "" && body !== saved?.body;
+  useLayoutEffect(() => {
+    if (!hasUnsavedText) return;
+    const options: Pick<SheetSplitNavigationOptions, "blocksDismissal" | "onAndroidBackPress"> = {
+      blocksDismissal: true,
+      // The system's Back closes the sheet before React hears of it.
+      onAndroidBackPress: () => navigation.goBack(),
+    };
+    navigation.setOptions(options);
+    let asking = false;
+    const unsubscribe = navigation.addListener("beforeRemove", (event) => {
+      if (leaving.current) return;
+      event.preventDefault();
+      if (asking || pending.current) return;
+      asking = true;
+      void confirmAlert({
+        title: mNow(msg("Discard comment?")),
+        message: mNow(msg("Your unsaved changes will be lost.")),
+        confirmTitle: mNow(msg({ context: "verb, discards a draft" })`Discard`),
+        destructive: true,
+      }).then((discard) => {
+        asking = false;
+        if (!discard) return;
+        leaving.current = true;
+        navigation.dispatch(event.data.action);
+      });
+    });
+    return () => {
+      unsubscribe();
+      const cleared: typeof options = {
+        blocksDismissal: undefined,
+        onAndroidBackPress: undefined,
+      };
+      navigation.setOptions(cleared);
+    };
+  }, [hasUnsavedText, navigation]);
+
   const save = async () => {
     if (pending.current || !canSave) return;
     pending.current = true;
@@ -92,7 +132,9 @@ export function PullRequestInlineCommentScreen() {
     const written = await store.flush();
     pending.current = false;
     setBusy(false);
-    if (written && navigation.isFocused()) navigation.goBack();
+    if (!written) return;
+    leaving.current = true;
+    if (navigation.isFocused()) navigation.goBack();
   };
 
   const remove = async () => {
@@ -108,6 +150,7 @@ export function PullRequestInlineCommentScreen() {
       ...draft,
       comments: draft.comments.filter((comment) => comment.id !== saved.id),
     }));
+    leaving.current = true;
     navigation.goBack();
   };
 
