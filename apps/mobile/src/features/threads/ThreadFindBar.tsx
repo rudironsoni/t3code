@@ -93,7 +93,7 @@ export function ThreadFindBar({
           : gt`${{ current: find.result.activeIndex + 1 }} of ${{ total: find.result.totalMatches }}`;
 
   return (
-    <View className="bg-screen px-2 py-1">
+    <View className="border-b border-border bg-screen px-2 py-1">
       <View className="flex-row items-center">
         <SearchField
           inputRef={inputRef}
