@@ -353,6 +353,7 @@ export const pierreSymbolIcons: Record<string, ImageLoader> = {
   "play.fill": pierre_play_fill,
   plus: pierre_plus,
   "plus.bubble": pierre_comment_plus,
+  "plus.forwardslash.minus": pierre_squircle_diffstat,
   "plus.magnifyingglass": pierre_magnifying_glass_plus,
   plusminus: pierre_squircle_diffstat,
   "point.3.connected.trianglepath.dotted": pierre_webhook,

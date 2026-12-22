@@ -18,6 +18,7 @@ import {
 } from "nitro-ui-renderer";
 
 import { KeyboardInset } from "./KeyboardInset.tsx";
+import { useFloatingBarInset } from "./floatingBarInset.ts";
 import { useSafeArea } from "./safeArea.ts";
 
 type Blocks = { block: { readonly node: ReactNode; readonly gap: number; readonly inset: number } };
@@ -78,6 +79,7 @@ export function ScrollPage(props: {
   readonly scrollTo?: { readonly key: string } | null;
 }) {
   const safeInsets = useSafeArea("left", "right");
+  const paddingBottom = (props.paddingBottom ?? 0) + useFloatingBarInset();
   const insets = props.safeArea === false ? { left: 0, right: 0 } : safeInsets;
   // A ScrollView renders the whole page in the screen's own commit. A List renders each block
   // later, one synchronous bind at a time, which holds the push until the blocks are drawn.
@@ -123,7 +125,7 @@ export function ScrollPage(props: {
             layout={{
               gap,
               paddingTop: props.paddingTop ?? 0,
-              paddingBottom: props.paddingBottom ?? 0,
+              paddingBottom,
               paddingLeft: insets.left + inset,
               paddingRight: insets.right + inset,
             }}
@@ -146,7 +148,7 @@ export function ScrollPage(props: {
           left: insets.left,
           right: insets.right,
           top: props.paddingTop ?? 0,
-          bottom: props.paddingBottom ?? 0,
+          bottom: paddingBottom,
         }}
         layout={{ flex: 1 }}
         {...(scrollTo === null || scrollTo === reached

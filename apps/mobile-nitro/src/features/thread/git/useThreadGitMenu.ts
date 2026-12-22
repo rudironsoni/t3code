@@ -140,6 +140,7 @@ export function useThreadGitMenu(input: {
     readonly totalCount: number;
     readonly hasOverflow: boolean;
   };
+  readonly changedFileCount: number;
 } {
   const { threadRef, projection, navigation } = input;
   const m = useMessages();
@@ -381,5 +382,7 @@ export function useThreadGitMenu(input: {
       totalCount: linkedPrPlan.totalCount,
       hasOverflow: linkedPrPlan.hasOverflow,
     },
+    changedFileCount:
+      status === null ? 0 : (status.workingTree.fileCount ?? status.workingTree.files.length),
   };
 }
