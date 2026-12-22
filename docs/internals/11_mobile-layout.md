@@ -4,6 +4,7 @@
 
 - Feature screens never branch on width or platform. Keep selection in the [stack](../../apps/mobile/src/Stack.tsx).
   Declare `<Inspector>` and call `showInspector()`. The shell chooses sheet or column.
+  A sideways phone gets the column once page and column both keep their minimum widths; the sidebar steps aside.
   iPhone (except the unfolded Duo) and iPadOS 18–25 share JS columns with Android.
 - Android and iPhone mount Home twice. For Back, accept focus or `usePaneRole() === "sidebar"`.
   Use [selectWorkspaceDetail](../../apps/mobile/src/features/layout/workspace/workspace-detail-selection.ts)
