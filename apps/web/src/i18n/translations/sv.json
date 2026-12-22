@@ -12512,5 +12512,12 @@
   "c92bbabf1eecd3d7": "Förfrågningar om att gå med i T3 Connect",
   "af82430ae1f4707a": "Visa en avisering när en maskin vill ansluta. Om du stänger aviseringen eller avslår förfrågan tystas nya aviseringar i 24 timmar.",
   "01a419e11bbdf6df": "Lägg till maskin",
-  "db97f5806fa2df30": "Rapporterat namn"
+  "db97f5806fa2df30": "Rapporterat namn",
+  "7737084b366844d3": ["Merga #", ["number"], " in i ", ["branch"], " med ", ["kind", "select", { "fastForward": "fast-forward", "merge": "merge", "other": [["method"]], "rebase": "rebase", "squash": "squash" }], "."],
+  "1979bbf40d54e473": [["term", "select", { "cr": "Ändringsbegäran", "mr": "Merge requesten", "other": "Pull requesten" }], " har ändrats. Uppdatera innan du mergar."],
+  "55dac0629cce8b71": [["count", "plural", { "one": ["Stäng ", ["count"], " merge request?"], "other": ["Stäng ", ["count"], " merge requests?"] }]],
+  "014e4bcbad06de36": [["count", "plural", { "one": ["Stäng ", ["count"], " ändringsbegäran?"], "other": ["Stäng ", ["count"], " ändringsbegäranden?"] }]],
+  "3e2fb6d97ffb01e0": [["count", "plural", { "one": ["Stäng ", ["count"], " pull request?"], "other": ["Stäng ", ["count"], " pull requests?"] }]],
+  "831b2bc7ee483c63": "De stängs utan att slås samman. Du kan öppna dem igen senare.",
+  "449b51b9cc28c4f7": [["count", "plural", { "one": [["count"], " till kunde inte stängas"], "other": [["count"], " till kunde inte stängas"] }]]
 }
