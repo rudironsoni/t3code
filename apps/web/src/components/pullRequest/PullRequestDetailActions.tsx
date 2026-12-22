@@ -39,7 +39,7 @@ import { toastManager } from "../ui/toast";
 import { readableFailure, type resolvePullRequestPrimaryControl } from "./pullRequestDetail.logic";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import { ApprovalNote, type resolvePullRequestState } from "./pullRequestPresentation";
-import type { PickableEnvironment } from "./pullRequestProjectAssignment.logic";
+import type { PickableEnvironment } from "@t3tools/client-runtime/pull-request-environments";
 import {
   pullRequestReviewKey,
   usePendingReviewComments,

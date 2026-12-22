@@ -45,14 +45,32 @@ export function pullRequestAgentPrompt(
   }
 }
 
+/** The task as one short line for a phone's composer, with the prompt it stands for. */
+export function pullRequestAgentRequest(
+  task: Exclude<PullRequestAgentTask, "ask">,
+  terminology: ChangeRequestTerminology,
+) {
+  const { singular } = terminology;
+  const requests = {
+    explain: `Explain this ${singular}.`,
+    feedback: `Address the feedback on this ${singular}.`,
+    conflicts: `Resolve this ${singular}'s conflicts with its base branch.`,
+    watch: `Watch this ${singular}.`,
+  };
+  return {
+    request: requests[task],
+    instructions: pullRequestAgentPrompt(task, terminology),
+    /** An earlier question's "do not change any code" has to go. */
+    mayChangeCode: task !== "explain",
+  };
+}
+
 /** Puts the task's prompt after `text`, replacing the prompt a previous helper added. */
 export function appendPullRequestAgentPrompt(
   text: string,
-  task: PullRequestAgentTask,
-  terminology: ChangeRequestTerminology,
+  prompt: string,
   previousPrompt?: string,
 ): string {
-  const prompt = pullRequestAgentPrompt(task, terminology);
   const kept = !previousPrompt
     ? text
     : text === previousPrompt

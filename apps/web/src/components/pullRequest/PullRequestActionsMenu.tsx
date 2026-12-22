@@ -56,7 +56,7 @@ import {
   readableFailure,
 } from "./pullRequestDetail.logic";
 import { PullRequestGlyph } from "./pullRequestIcons";
-import type { PickableEnvironment } from "./pullRequestProjectAssignment.logic";
+import type { PickableEnvironment } from "@t3tools/client-runtime/pull-request-environments";
 import { PullRequestThreadLinks } from "./PullRequestThreadLinks";
 import { useInlineActionConfirm } from "./useInlineActionConfirm";
 

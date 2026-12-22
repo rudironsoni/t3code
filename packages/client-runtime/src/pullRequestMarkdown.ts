@@ -3,6 +3,9 @@ import { blankMarkdownCode, markdownLinkDestinationScanner } from "@t3tools/shar
 import * as Effect from "effect/Effect";
 import * as Atom from "effect/reactivity/Atom";
 import githubShortcodes from "emojibase-data/en/shortcodes/github.json" with { type: "json" };
+import remarkGfm from "remark-gfm";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
 import { sourceControlClients } from "./sourceControlClients.ts";
 
 /** `id` is positional on purpose: the same attachment can be embedded twice in one body. */
@@ -751,4 +754,33 @@ export function expandGithubEmojiAliasesInMarkdown(markdown: string): string {
     markdown,
     aliases.filter((alias) => prose[alias.index] === ":"),
   );
+}
+
+const plainTextParser = unified().use(remarkParse).use(remarkGfm).freeze();
+/** Previews show a few lines, so a long comment is not parsed whole. */
+const PLAIN_TEXT_SOURCE_LENGTH = 2_000;
+
+interface PlainTextNode {
+  readonly type: string;
+  readonly value?: string;
+  readonly alt?: string | null | undefined;
+  readonly children?: ReadonlyArray<PlainTextNode>;
+}
+
+function plainText(node: PlainTextNode): string {
+  if (node.type === "html")
+    return (node.value ?? "").replace(/<!--[\s\S]*?(?:-->|$)|<[^>]*>/gu, " ");
+  if (node.type === "break") return " ";
+  if (!node.children) return node.value ?? node.alt ?? "";
+  const inline = /^(?:paragraph|heading|emphasis|strong|delete|link|linkReference)$/u.test(
+    node.type,
+  );
+  return node.children.map(plainText).join(inline ? "" : " ");
+}
+
+/** A comment's words on one line, for a preview that cannot render Markdown. */
+export function pullRequestCommentPreview(body: string): string {
+  return plainText(plainTextParser.parse(body.slice(0, PLAIN_TEXT_SOURCE_LENGTH)))
+    .replace(/\s+/gu, " ")
+    .trim();
 }

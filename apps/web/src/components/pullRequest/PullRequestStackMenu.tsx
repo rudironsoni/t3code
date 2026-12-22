@@ -4,6 +4,10 @@ import type {
   PullRequestStack,
   PullRequestMergeMethod,
 } from "@t3tools/contracts/pullRequest";
+import {
+  pullRequestStackRebaseConfirmation,
+  pullRequestStackRebaseScope,
+} from "@t3tools/client-runtime/pull-request-stack";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { ClockIcon, RefreshCwIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { useMessages, msg, T, useGT, Var, plural, part, select } from "gt-react";
@@ -84,17 +88,19 @@ export function PullRequestStackMenu({
   >(null);
   const [pending, setPending] = useState(false);
   const runAction = useAtomCommand(pullRequestEnvironment.runAction, { reportFailure: false });
-  const top = stack.layers.at(-1);
-  const unmerged = stack.layers.filter((layer) => layer.state !== "merged");
-  const hasClosed = unmerged.some((layer) => layer.state !== "open");
+  const rebase = pullRequestStackRebaseScope(stack);
+  const rebaseConfirmation = pullRequestStackRebaseConfirmation(
+    {
+      count: rebase.layers.length,
+      base: stack.base,
+      term: changeRequestTermKind(terminology),
+    },
+    m,
+  );
   const position = stack.layers.findIndex((layer) => layer.number === reference.number) + 1;
   const mergeLayers = stack.layers.slice(0, position).filter((layer) => layer.state !== "merged");
   const selectedLayer = stack.layers[position - 1];
   const mergeHasClosed = mergeLayers.some((layer) => layer.state !== "open");
-  const expectedStackHeads = unmerged.flatMap((layer) =>
-    layer.headSha ? [{ number: layer.number, headSha: layer.headSha }] : [],
-  );
-  const hasUnknownHead = expectedStackHeads.length !== unmerged.length;
   const mergeDisabled =
     pending ||
     stale ||
@@ -104,7 +110,7 @@ export function PullRequestStackMenu({
     mergeLayers.length === 0 ||
     mergeLayers.some((layer) => layer.isDraft);
   const staleReason = notice ?? gt`Checking the stack with the host…`;
-  const rebaseDisabled = pending || stale || hasUnknownHead || hasClosed || unmerged.length === 0;
+  const rebaseDisabled = pending || stale || !rebase.canRebase;
   const run = async () => {
     if (
       pending ||
@@ -118,9 +124,9 @@ export function PullRequestStackMenu({
       return;
     const action = confirmation;
     const merging = action !== "update-branch";
-    const target = merging ? selectedLayer : top;
+    const target = merging ? selectedLayer : rebase.top;
     if (!target?.headSha) return;
-    const actionHeads = (merging ? mergeLayers : unmerged).flatMap((layer) =>
+    const actionHeads = (merging ? mergeLayers : rebase.layers).flatMap((layer) =>
       layer.headSha ? [{ number: layer.number, headSha: layer.headSha }] : [],
     );
     setPending(true);
@@ -212,7 +218,7 @@ export function PullRequestStackMenu({
       });
     }
   };
-  const confirmationLayers = confirmation === "update-branch" ? unmerged : mergeLayers;
+  const confirmationLayers = confirmation === "update-branch" ? rebase.layers : mergeLayers;
   const leadsWithAutoMerge = canAutoMerge && preferAutoMerge;
   return (
     <>
@@ -416,34 +422,14 @@ export function PullRequestStackMenu({
                         )}?`,
                       },
                     )}`
-                  : gt`${plural(
-                      { count: unmerged.length },
-                      {
-                        one: part`Rebase ${{ count: unmerged.length }} ${select(
-                          { term: changeRequestTermKind(terminology) },
-                          {
-                            mr: "merge request",
-                            cr: "change request",
-                            other: "pull request",
-                          },
-                        )}?`,
-                        other: part`Rebase ${{ count: unmerged.length }} ${select(
-                          { term: changeRequestTermKind(terminology) },
-                          {
-                            mr: "merge requests",
-                            cr: "change requests",
-                            other: "pull requests",
-                          },
-                        )}?`,
-                      },
-                    )}`}
+                  : rebaseConfirmation.title}
             </DialogTitle>
             <DialogDescription>
               {confirmation === "merge"
                 ? gt`Merge #${{ number: reference.number }} and its unmerged layers below into ${{ base: stack.base }} using ${{ method: mergeMethod }}. ${{ host: hostLabel }} checks their rules before merging or queueing them and rebases the remaining stack after merging.`
                 : confirmation === "enable-auto-merge"
                   ? gt`Merge #${{ number: reference.number }} and its unmerged layers below into ${{ base: stack.base }} using ${{ method: mergeMethod }} once every one of them meets the requirements on ${{ host: hostLabel }}. This may happen immediately.`
-                  : gt`Rebase the remote branches from bottom to top onto ${{ base: stack.base }}. This rewrites branch history and may restart checks. If a layer fails, earlier updates remain.`}
+                  : rebaseConfirmation.description}
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
