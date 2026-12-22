@@ -133,9 +133,11 @@ import { canTurnThreadIntoProject, turnThreadIntoProject } from "./turnThreadInt
 import {
   addThreadToNewGroup,
   joinThreadGroup,
+  moveThreadGroup,
   removeThreadFromGroup,
   runThreadGroupHeadingAction,
   ungroupThreadGroup,
+  type MoveThreadGroup,
   type ThreadGroupHeadingChoice,
 } from "./threadGroupActions";
 import type { BulkThreadListHandlers } from "./ThreadListSelectionBar";
@@ -157,6 +159,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-list";
 import { scopedProjectKey } from "@t3tools/client-runtime/environment";
 import { threadGroupPinnable } from "@t3tools/client-runtime/state/thread-groups";
+import type { ThreadMoveAvailability } from "@t3tools/client-runtime/state/thread-order";
 import { threadCanArchive } from "../home/threadArchive";
 import {
   threadCanChangeProject,
@@ -761,6 +764,8 @@ const GROUP_MENU_ACTION_IDS = {
   newThread: "group:new-thread",
   edit: "group:edit",
   ungroup: "group:ungroup",
+  moveUp: "group:move-up",
+  moveDown: "group:move-down",
   pin: "group:pin",
   settle: "group:settle",
   wake: "group:wake",
@@ -779,14 +784,16 @@ export type ThreadGroupHeadingActions = Pick<
 >;
 
 /**
- * A thread group's heading: toggles its rows, and long press or ⋯ starts a thread in it, pins,
- * settles, snoozes, renames or ungroups it.
+ * A thread group's heading: toggles its rows, and long press or ⋯ starts a thread in it, moves,
+ * pins, settles, snoozes, renames or ungroups it.
  */
 export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: {
   readonly heading: ThreadListGroupHeading;
   readonly sharedWakeLabelText: string | undefined;
   /** Every machine under the heading lets this connection change its threads. */
   readonly canEdit: boolean;
+  /** The whole group's place in Pinned or Active. Unset where it cannot be reordered. */
+  readonly move: ThreadMoveAvailability | undefined;
   /** Every machine under the heading supports pinning and lets this connection change threads. */
   readonly canPin: boolean;
   /** Every machine under the heading supports settling and lets this connection triage. */
@@ -800,6 +807,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   /** The projects and machines a new thread in the group can start in. */
   readonly newThreadDestinations: ReadonlyArray<ThreadGroupDestination>;
   readonly onNewThreadInGroup: (group: ThreadGroup, projectRef: ScopedProjectRef) => void;
+  readonly onMoveThread: MoveThreadGroup;
   readonly pane?: "screen" | "sidebar";
   readonly onToggle: (heading: ThreadListGroupHeading) => void;
 }) {
@@ -845,6 +853,22 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
           image: "square.and.pencil",
           attributes: { disabled: destinations.length === 0 },
         },
+    ...(props.move
+      ? [
+          {
+            id: GROUP_MENU_ACTION_IDS.moveUp,
+            title: gt`Move up`,
+            image: "arrow.up",
+            attributes: { disabled: !props.canEdit || !props.move.canMoveUp },
+          } satisfies MenuAction,
+          {
+            id: GROUP_MENU_ACTION_IDS.moveDown,
+            title: gt`Move down`,
+            image: "arrow.down",
+            attributes: { disabled: !props.canEdit || !props.move.canMoveDown },
+          } satisfies MenuAction,
+        ]
+      : []),
     ...(threadGroupPinnable(heading.section)
       ? [
           {
@@ -914,6 +938,9 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
     }
     if (event === GROUP_MENU_ACTION_IDS.edit) navigation.navigate("ThreadGroupEdit", heading.group);
     if (event === GROUP_MENU_ACTION_IDS.ungroup) ungroupThreadGroup(heading.group, m);
+    if (event === GROUP_MENU_ACTION_IDS.moveUp) moveThreadGroup(heading, "up", props.onMoveThread);
+    if (event === GROUP_MENU_ACTION_IDS.moveDown)
+      moveThreadGroup(heading, "down", props.onMoveThread);
     if (event === GROUP_MENU_ACTION_IDS.pin && props.canPin) run("pin");
     if (event === GROUP_MENU_ACTION_IDS.settle && props.canSettle) run("settle");
     if (event === GROUP_MENU_ACTION_IDS.wake && props.canSnooze) run("wake");
