@@ -427,6 +427,51 @@ index a1e022a6178ed7a443aef77c4b223dcad689a020..3031697beaf5bf47e16472785a7ed09c
      view.line = line
      let size = line?.size(displayScale: view.displayScale) ?? .zero
      guard size != lineSize else { return }
+diff --git a/Sources/NitroUIRenderer/Components/HybridScrollView.swift b/Sources/NitroUIRenderer/Components/HybridScrollView.swift
+--- a/Sources/NitroUIRenderer/Components/HybridScrollView.swift
++++ b/Sources/NitroUIRenderer/Components/HybridScrollView.swift
+@@ -13,7 +13,7 @@
+ final class HybridScrollView: HybridScrollViewSpec {
+   typealias AllowedChildrenType = any ScrollViewContent
+ 
+-  let view = UIScrollView()
++  let view = PageScrollView()
+ 
+   private var scrollDelegate: ScrollEventDelegate?
+ 
+@@ -50,3 +50,32 @@
+   // Only Android uses this.
+   var isNestedScrollingEnabled: Bool?
+ }
++
++/// `.automatic` only adjusts the axes that scroll, so a page shorter than its screen, beside a
++/// split view's sidebar, would draw under its navigation bar. A vertical page under a bar always
++/// bounces vertically so it gets the bar's inset. Rows, menus and other nested scroll views that
++/// no bar covers keep UIKit's default and never take a drag on the other axis.
++final class PageScrollView: UIScrollView {
++  override var contentSize: CGSize {
++    didSet { updateVerticalBounce() }
++  }
++
++  override func safeAreaInsetsDidChange() {
++    super.safeAreaInsetsDidChange()
++    updateVerticalBounce()
++  }
++
++  override func layoutSubviews() {
++    super.layoutSubviews()
++    updateVerticalBounce()
++  }
++
++  private func updateVerticalBounce() {
++    let underBar = safeAreaInsets.top > 0 && contentInsetAdjustmentBehavior != .never
++    // A sideways row is as tall as itself; only a page shorter than its screen needs the bounce.
++    let shortPage =
++      contentSize.width <= bounds.width + 0.5 && contentSize.height < bounds.height - 0.5
++    let bounce = underBar && shortPage
++    if alwaysBounceVertical != bounce { alwaysBounceVertical = bounce }
++  }
++}
 diff --git a/Sources/NitroUIRenderer/Components/Image/CustomImageView.swift b/Sources/NitroUIRenderer/Components/Image/CustomImageView.swift
 index e0ae5c9a6fc45bbb39a8084dda811c5a6ffe2f79..d2171c2df55e66b34cbd9a73492a4f98b4525ea2 100644
 --- a/Sources/NitroUIRenderer/Components/Image/CustomImageView.swift
