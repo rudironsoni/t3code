@@ -11,7 +11,8 @@ import {
   resolveChangeRequestMediaUrl,
   resolveRelativeArtifactLink,
 } from "@t3tools/client-runtime/pull-request-references";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { markdownHtmlComments } from "@t3tools/shared/markdownHtmlComments";
 import { normalizeMarkdownLinkDestination } from "@t3tools/shared/markdownLinks";
 import { msg } from "gt-i18n";
 import {
@@ -52,6 +53,17 @@ import { openImagePreview } from "../files/openImagePreview.ts";
 
 const WEB_URL = /^(?:https?:)?\/\//i;
 const pullRequestMediaKind = makePullRequestMediaKindAtom(fetch);
+
+/** The native renderer shows a comment that shares its line with text. */
+function withoutHtmlComments(markdown: string): string {
+  let shown = "";
+  let from = 0;
+  for (const { start, end } of markdownHtmlComments(markdown)) {
+    shown += markdown.slice(from, start);
+    from = end;
+  }
+  return shown + markdown.slice(from);
+}
 
 export const ForgeMediaContext = createContext<ForgeMediaLocation | null>(null);
 
@@ -287,10 +299,15 @@ export const ForgeMarkdown = memo(function ForgeMarkdown(props: {
 }) {
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const params = useRoute().params as
-    | { readonly environmentId?: EnvironmentId; readonly projectId?: string }
+    | {
+        readonly environmentId?: EnvironmentId;
+        readonly projectId?: string;
+        readonly originThreadId?: ThreadId;
+      }
     | undefined;
   const environmentId = params?.environmentId;
   const projectId = params?.projectId;
+  const originThreadId = params?.originThreadId;
   const location = useForgeMediaLocation();
   const changeRequest = useContext(ForgeChangeRequestContext);
   const resolveUrl = useCallback(
@@ -309,15 +326,18 @@ export const ForgeMarkdown = memo(function ForgeMarkdown(props: {
       } else if (WEB_URL.test(url)) {
         const web = url.startsWith("//") ? `https:${url}` : url;
         if (environmentId === undefined || projectId === undefined) openUrl(web);
-        else openThreadPullRequest(navigation, { environmentId, projectId }, web);
+        else openThreadPullRequest(navigation, { environmentId, projectId, originThreadId }, web);
       } else if (/^(?:mailto|tel):/i.test(url)) {
         openUrl(url);
       }
     },
-    [navigation, environmentId, projectId, props.artifactUrl, resolveUrl],
+    [navigation, environmentId, projectId, originThreadId, props.artifactUrl, resolveUrl],
   );
 
-  const expanded = useMemo(() => expandGithubEmojiAliasesInMarkdown(props.text), [props.text]);
+  const expanded = useMemo(
+    () => expandGithubEmojiAliasesInMarkdown(withoutHtmlComments(props.text)),
+    [props.text],
+  );
   const segments = useMemo(
     () => splitPullRequestBody(expanded, markdownReferenceDefinitions, resolveUrl),
     [expanded, resolveUrl],

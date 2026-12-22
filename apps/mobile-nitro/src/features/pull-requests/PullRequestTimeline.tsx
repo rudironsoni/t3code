@@ -2,6 +2,11 @@ import {
   isGitLabApprovalWithdrawal,
   type ActivityFilter,
 } from "@t3tools/client-runtime/pull-request-activity-filter";
+import {
+  type PullRequestChatSubject,
+  visibleBody,
+} from "@t3tools/client-runtime/pull-request-handoff";
+import { pullRequestThreadSubject } from "@t3tools/client-runtime/pull-request-remarks";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type {
   PullRequestComment,
@@ -29,6 +34,11 @@ import { RelativeTimeText } from "../../ui/RelativeTimeText.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
 import { PullRequestBody, PullRequestBodyToggle } from "./PullRequestBody.tsx";
 import { pullRequestTarget, type PullRequestParams } from "./pullRequestDiff.ts";
+import {
+  RemarkAction,
+  RemarkHandoffActions,
+  useCanHandOffRemarks,
+} from "./PullRequestHandoffs.tsx";
 import type { PullRequestPermissions } from "./pullRequestPermissions.ts";
 import { Avatar } from "./PullRequestUI.tsx";
 
@@ -70,10 +80,16 @@ const EVENT_HEADER_LAYOUT = {
   alignItems: "center" as const,
   gap: 8,
 };
-const EVENT_HEADER_TEXT_LAYOUT = { flex: 1, flexDirection: "row" as const, gap: 4 };
+const EVENT_HEADER_TEXT_LAYOUT = {
+  flex: 1,
+  flexDirection: "row" as const,
+  flexWrap: "wrap" as const,
+  columnGap: 4,
+};
 const FLEX_SHRINK_1 = { flexShrink: 1 } as const;
 const FLEX_1 = { flex: 1 } as const;
 const COMMENT_CARD_LAYOUT = { padding: 12, gap: 8 } as const;
+const LINKED_CARD_LAYOUT = { ...COMMENT_CARD_LAYOUT, borderWidth: 1 } as const;
 const DISCUSSION_CARD_LAYOUT = { padding: 12, gap: 8 } as const;
 const DISCUSSION_ROW_LAYOUT = {
   flexDirection: "row" as const,
@@ -86,14 +102,6 @@ const FOOTER_LAYOUT = {
   flexWrap: "wrap" as const,
   alignItems: "center" as const,
   gap: 6,
-};
-const EDIT_BUTTON_LAYOUT = {
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  gap: 4,
-  height: 30,
-  paddingLeft: 10,
-  paddingRight: 4,
 };
 
 type TimelineThemeStyles = {
@@ -155,7 +163,7 @@ export function PullRequestReactionPills(props: {
   return <ReactionPills reactions={props.reactions} canReact={props.canReact} onReact={onReact} />;
 }
 
-/** Reactions and the edit button under a comment, like apps/mobile's PullRequestCommentFooter. */
+/** Reactions, the agent actions and the edit button under a comment, like apps/mobile's PullRequestCommentFooter. */
 export function CommentFooter(props: {
   readonly collapsed?: boolean;
   readonly params: PullRequestParams;
@@ -165,17 +173,19 @@ export function CommentFooter(props: {
     "id" | "kind" | "body" | "author" | "canEdit" | "reactions"
   >;
   readonly permissions: PullRequestPermissions;
+  /** What the agent actions send; absent where the whole conversation has its own. */
+  readonly handoff?: { readonly subject: PullRequestChatSubject; readonly fixable: boolean };
 }) {
-  const theme = useTheme();
   const m = useMessages();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
+  const canHandOff = useCanHandOffRemarks() && props.handoff !== undefined;
   const { comment } = props;
   const reactions = comment.reactions ?? [];
   const editableKind = comment.kind === "review" ? null : comment.kind;
   const canEdit = editableKind !== null && props.permissions.canEditComment(comment);
   const canReact = props.permissions.canReactComment(comment);
   const showReactions = !props.collapsed && (reactions.length > 0 || canReact);
-  if (!showReactions && !canEdit) return null;
+  if (!showReactions && !canEdit && !canHandOff) return null;
   return (
     <View layout={FOOTER_LAYOUT}>
       {showReactions ? (
@@ -186,9 +196,12 @@ export function CommentFooter(props: {
           canReact={canReact}
         />
       ) : null}
-      {canEdit && editableKind !== null ? <View layout={FLEX_1} /> : null}
+      <View layout={FLEX_1} />
+      {props.handoff === undefined ? null : <RemarkHandoffActions {...props.handoff} />}
       {canEdit && editableKind !== null ? (
-        <Pressable
+        <RemarkAction
+          icon="pencil"
+          label={m(msg({ context: "verb, edit a comment" })`Edit`)}
           onPress={() =>
             navigation.push("PullRequestEdit", {
               ...props.params,
@@ -202,13 +215,7 @@ export function CommentFooter(props: {
               },
             })
           }
-          layout={EDIT_BUTTON_LAYOUT}
-        >
-          <Icon name="pencil" size={13} color={theme.iconMuted} />
-          <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
-            {m(msg({ context: "verb, edit a comment" })`Edit`)}
-          </Text>
-        </Pressable>
+        />
       ) : null}
     </View>
   );
@@ -292,6 +299,8 @@ export const TimelineCommentRow = memo(function TimelineCommentRow(props: {
   readonly pr: PullRequestDetail | null;
   readonly permissions: PullRequestPermissions;
   readonly expanded: boolean;
+  /** The comment a followed link names. */
+  readonly linked?: boolean;
   readonly onToggleExpanded: () => void;
 }) {
   const theme = useTheme();
@@ -343,7 +352,10 @@ export const TimelineCommentRow = memo(function TimelineCommentRow(props: {
         </Text>
       ) : null}
       {!hasBody ? null : (
-        <View layout={COMMENT_CARD_LAYOUT} style={styles.card}>
+        <View
+          layout={props.linked ? LINKED_CARD_LAYOUT : COMMENT_CARD_LAYOUT}
+          style={props.linked ? { ...styles.card, borderColor: theme.primary } : styles.card}
+        >
           <PullRequestBody
             text={collapsed ? commentPreviewMarkdown(comment.body) : comment.body}
             collapsed={collapsed}
@@ -358,6 +370,14 @@ export const TimelineCommentRow = memo(function TimelineCommentRow(props: {
         pr={props.pr}
         comment={comment}
         permissions={props.permissions}
+        {...(visibleBody(comment.body) === null
+          ? {}
+          : {
+              handoff: {
+                subject: { kind: "comment" as const, comment },
+                fixable: comment.kind !== "issue-comment" && !approved,
+              },
+            })}
       />
       {long && expanded ? (
         <PullRequestBodyToggle expanded onToggle={props.onToggleExpanded} />
@@ -377,6 +397,7 @@ export const TimelineDiscussionRow = memo(function TimelineDiscussionRow(props: 
   const { thread } = props;
   const first = thread.comments[0];
   const count = thread.commentCount ?? thread.comments.length;
+  const subject = pullRequestThreadSubject(thread);
   return (
     <TimelineEvent icon="text.bubble" {...(thread.isResolved ? { tone: "success" as const } : {})}>
       <EventHeader
@@ -422,18 +443,34 @@ export const TimelineDiscussionRow = memo(function TimelineDiscussionRow(props: 
             .join(" · ")}
         </Text>
       </Pressable>
+      {subject === null ? null : (
+        <View layout={FOOTER_LAYOUT}>
+          <View layout={FLEX_1} />
+          <RemarkHandoffActions
+            subject={subject}
+            fixable={thread.path !== null && !thread.isResolved}
+          />
+        </View>
+      )}
     </TimelineEvent>
   );
 });
 
 export const TimelineCommitRow = memo(function TimelineCommitRow(props: {
   readonly commit: PullRequestCommit;
+  readonly params: PullRequestParams;
 }) {
   const theme = useTheme();
+  const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const { commit } = props;
   return (
     <TimelineEvent icon="smallcircle.filled.circle">
-      <View layout={COMMIT_ROW_LAYOUT}>
+      <Pressable
+        onPress={() =>
+          navigation.push("PullRequestDiff", { ...props.params, path: "", commit: commit.oid })
+        }
+        layout={COMMIT_ROW_LAYOUT}
+      >
         <Avatar actor={commit.authors?.[0] ?? null} size={22} />
         <Text
           fontSize={14}
@@ -447,7 +484,8 @@ export const TimelineCommitRow = memo(function TimelineCommitRow(props: {
         <Text fontSize={11} color={theme.secondary}>
           {commit.oid.slice(0, 7)}
         </Text>
-      </View>
+        <Icon name="chevron.right" size={12} color={theme.iconMuted} />
+      </Pressable>
     </TimelineEvent>
   );
 });
