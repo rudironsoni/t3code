@@ -14,6 +14,7 @@ const modal: Options = { presentation: "fullScreenModal" };
 const presentations: Partial<Record<keyof TabStackRoutes | keyof SettingsRoutes, Options>> = {
   PullRequestFiles: sheet(0.6),
   PullRequestReviewers: sheet(0.75),
+  PullRequestLinkThread: sheet(0.75),
   PullRequestLabels: sheet(0.75),
   PullRequestFilterSearch: sheet(0.75),
   PullRequestInlineComment: sheet(0.75),

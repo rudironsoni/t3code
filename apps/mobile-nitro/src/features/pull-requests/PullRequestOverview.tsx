@@ -34,6 +34,7 @@ import { singlePullRequestMergeAllowed } from "@t3tools/client-runtime/pull-requ
 import { labelColor, TextButton } from "../forge/ForgeUI.tsx";
 import { updatedAgo } from "@t3tools/client-runtime/relative-time";
 import { PullRequestBody, PullRequestBodyToggle } from "./PullRequestBody.tsx";
+import { canFixCheck, FixCheckAction } from "./PullRequestHandoffs.tsx";
 import {
   changeRequestTermKind,
   PR_ACTION_ICONS,
@@ -62,7 +63,11 @@ import {
   resolveMergeMethod,
   toneColor,
 } from "./pullRequestPresentation.ts";
-import { pullRequestStackMerge, type PullRequestStackState } from "./pullRequestStack.ts";
+import {
+  pullRequestStackMerge,
+  type PullRequestStackRebase,
+  type PullRequestStackState,
+} from "./pullRequestStack.ts";
 import { PullRequestReactionPills } from "./PullRequestTimeline.tsx";
 import {
   Avatar,
@@ -88,6 +93,7 @@ export type OverviewContextValue = {
   readonly guidesEnabled: boolean;
   readonly artifactsEnabled: boolean;
   readonly stack: PullRequestStackState;
+  readonly stackRebase: PullRequestStackRebase;
   readonly expanded: ReadonlySet<string>;
   readonly toggleExpanded: (key: string) => void;
 };
@@ -330,6 +336,10 @@ function ChecksRow(props: { readonly pr: PullRequestDetail }) {
             .map((check) => {
               const status = checkStatus(check, m);
               const url = check.url;
+              const fixable = canFixCheck(check);
+              const detail = [fixable ? status.label : null, check.description]
+                .filter(Boolean)
+                .join(" · ");
               return (
                 <CardRow
                   key={`${check.name}:${url}`}
@@ -337,8 +347,10 @@ function ChecksRow(props: { readonly pr: PullRequestDetail }) {
                   title={check.name}
                   icon={status.icon}
                   tint={toneColor(theme, status.tone)}
-                  value={status.label}
-                  {...(check.description ? { detail: check.description } : {})}
+                  {...(detail ? { detail } : {})}
+                  {...(fixable
+                    ? { action: <FixCheckAction check={check} /> }
+                    : { value: status.label })}
                   {...(url ? { onPress: () => openUrl(url) } : {})}
                 />
               );
@@ -916,7 +928,7 @@ export function PullRequestStackCard(props: { readonly number: number }) {
   const theme = useTheme();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const m = useMessages();
-  const { params, stack: state, expanded, toggleExpanded } = useOverview();
+  const { params, stack: state, stackRebase, expanded, toggleExpanded } = useOverview();
   const stack = state.stack;
   if (stack === null) return null;
   const open = expanded.has("stack");
@@ -965,6 +977,9 @@ export function PullRequestStackCard(props: { readonly number: number }) {
                             ...(params.host ? { host: params.host } : {}),
                             repository: params.repository,
                             number: layer.number,
+                            ...(params.originThreadId
+                              ? { originThreadId: params.originThreadId }
+                              : {}),
                             title: layer.title ?? `#${layer.number}`,
                           }),
                       })}
@@ -972,6 +987,15 @@ export function PullRequestStackCard(props: { readonly number: number }) {
               );
             })
           : null}
+        {open && stackRebase.visible ? (
+          <CardRow
+            key="rebase"
+            title={stackRebase.busy ? m(msg("Rebasing stack...")) : m(msg("Rebase stack"))}
+            icon="arrow.clockwise"
+            disabled={!stackRebase.enabled}
+            {...(stackRebase.enabled ? { onPress: () => void stackRebase.run() } : {})}
+          />
+        ) : null}
         {open ? (
           <Text
             key="base"
