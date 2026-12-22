@@ -36,6 +36,8 @@ export interface NativeReviewDiffRow {
   readonly oldLineNumber?: number | null;
   readonly newLineNumber?: number | null;
   readonly wordDiffRanges?: ReadonlyArray<NativeReviewDiffWordDiffRange>;
+  /** Replaces the "Comment on" title of a card that opens instead of folding. */
+  readonly commentTitle?: string;
   readonly commentText?: string;
   readonly commentRangeLabel?: string;
   readonly commentSectionTitle?: string;
@@ -74,4 +76,6 @@ export interface NativeReviewDiffTheme {
   readonly deleteText: string;
   readonly warningText: string;
   readonly warningBackground: string;
+  /** Selected lines: a tint over the row and a bar at its edge. */
+  readonly selection: string;
 }
