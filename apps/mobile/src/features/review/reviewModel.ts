@@ -97,6 +97,8 @@ export interface ReviewRenderableFile {
   readonly deletions: number;
   readonly languageHint: string | null;
   readonly hunks?: FileDiffMetadata["hunks"];
+  /** The hunks as the host sent them, when `hunks` leaves out whitespace changes. */
+  readonly hostHunks?: FileDiffMetadata["hunks"];
   readonly additionLines: ReadonlyArray<string>;
   readonly deletionLines: ReadonlyArray<string>;
   // Only populated after validating the entire raw file block against its original hunk count.
@@ -366,9 +368,8 @@ function fallbackHunkHeader(hunk: FileDiffMetadata["hunks"][number]): string {
   return `@@ -${hunk.deletionStart},${hunk.deletionCount} +${hunk.additionStart},${hunk.additionCount} @@`;
 }
 
-export function buildRenderableRows(
-  file: Pick<ReviewRenderableFile, "additionLines" | "deletionLines"> &
-    Pick<FileDiffMetadata, "hunks">,
+function buildRenderableRows(
+  file: FileDiffMetadata,
   fileId: string,
 ): ReadonlyArray<ReviewRenderableRow> {
   const rows: ReviewRenderableRow[] = [];
@@ -750,15 +751,16 @@ export function buildReviewParsedDiff(
     const files = Function.pipe(
       parsedPatches,
       Arr.flatMap((patch) => patch.files),
-      Arr.map((file, index) =>
-        mapRenderableFile(
+      Arr.map((file, index) => ({
+        ...mapRenderableFile(
           ignoreWhitespace ? hideWhitespaceChanges(file) : file,
           `${patchId}:f${index.toString(36)}`,
           rawFiles.get(
             `diff --git ${quoteGitPatchPath(`a/${file.name}`)} ${quoteGitPatchPath(`b/${file.name}`)}`,
           ),
         ),
-      ),
+        ...(ignoreWhitespace ? { hostHunks: file.hunks } : {}),
+      })),
     );
 
     if (files.length === 0) {

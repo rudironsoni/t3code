@@ -237,6 +237,7 @@ function useStableActions(actions: Required<AdaptiveWorkspaceActions>): Adaptive
       latest.current.registerWorkspaceInspector(content, routeKey, revealKey),
     setPrimarySidebarSearchQuery: (query) => latest.current.setPrimarySidebarSearchQuery(query),
     showInspector: () => latest.current.showInspector(),
+    closeInspectorSheet: () => latest.current.closeInspectorSheet(),
     toggleAuxiliaryPane: () => latest.current.toggleAuxiliaryPane(),
     togglePrimarySidebar: () => latest.current.togglePrimarySidebar(),
     revealPrimarySidebar: () => latest.current.revealPrimarySidebar(),
@@ -972,6 +973,10 @@ function AdaptiveWorkspaceLayoutContent(
     registerWorkspaceInspector,
     setPrimarySidebarSearchQuery,
     showInspector,
+    closeInspectorSheet: () => {
+      // Under another route the sheet is hidden but remembered, so `inspectorSheetOpen` is false.
+      if (!fileInspector.supported && inspectorSheetRoute !== null) dismissInspectorSheet();
+    },
     toggleAuxiliaryPane,
     togglePrimarySidebar,
     revealPrimarySidebar,
