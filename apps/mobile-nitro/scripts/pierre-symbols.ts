@@ -194,6 +194,7 @@ const SYMBOLS: Record<string, string> = {
   "play.fill": "IconPlay:fill",
   plus: "IconPlus",
   "plus.bubble": "IconCommentPlus",
+  "plus.forwardslash.minus": "IconSquircleDiffstat",
   "plus.magnifyingglass": "IconMagnifyingGlassPlus",
   plusminus: "IconSquircleDiffstat",
   "point.3.connected.trianglepath.dotted": "IconWebhook",
