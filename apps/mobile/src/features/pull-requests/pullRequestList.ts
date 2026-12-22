@@ -30,11 +30,14 @@ export {
   pullRequestLabelColor,
   pullRequestLabelColors,
   pullRequestListCoveredRepositories,
+  pullRequestHostChoices,
   pullRequestListFacets,
+  pullRequestListHosts,
   pullRequestListKey,
   pullRequestListRowsAreEqual,
   pullRequestProjectChoices,
   toggledPullRequestLabels,
+  withPullRequestListHost,
   withoutScratchProjectScope,
   type PullRequestListControls,
 } from "@t3tools/client-runtime/pull-request-list";
@@ -258,6 +261,7 @@ export function pullRequestListInput(
     filters: boundPullRequestFilters(combinePullRequestFilters(controls.filters, parsed.filters)),
     limit: PR_LIST_PAGE_SIZE,
     ...(controls.projectId ? { projectId: ProjectId.make(controls.projectId) } : {}),
+    ...(controls.host ? { host: controls.host } : {}),
     ...(parsed.text ? { query: parsed.text } : {}),
   };
 }
