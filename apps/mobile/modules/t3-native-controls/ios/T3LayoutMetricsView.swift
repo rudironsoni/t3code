@@ -96,7 +96,11 @@ final class T3LayoutMetricsView: ExpoView {
     guard let window, let hasHinge else { return }
     let source: UIView = usesWindowGeometry ? window : self
     let frame = source.bounds
-    let insets = source.safeAreaInsets
+    // The window's own insets miss what T3CutoutSideInsets trims; its root view spans it and has them.
+    let insets =
+      usesWindowGeometry
+      ? (window.rootViewController?.viewIfLoaded?.safeAreaInsets ?? window.safeAreaInsets)
+      : safeAreaInsets
     guard frame.width > 0, frame.height > 0 else { return }
     var verticalBarEdge = "none"
     var regions: [[String: Any]] = []
