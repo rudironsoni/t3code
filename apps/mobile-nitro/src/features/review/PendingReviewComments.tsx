@@ -32,7 +32,13 @@ export function PendingReviewComments(props: {
             layout={{ flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 12 }}
           >
             <Icon
-              name={isFileQuoteReviewComment(record) ? quoteIcon : "text.bubble"}
+              name={
+                record.sectionId.startsWith("pull-request:")
+                  ? "arrow.triangle.pull"
+                  : isFileQuoteReviewComment(record)
+                    ? quoteIcon
+                    : "text.bubble"
+              }
               size={12}
               color={theme.foreground}
             />

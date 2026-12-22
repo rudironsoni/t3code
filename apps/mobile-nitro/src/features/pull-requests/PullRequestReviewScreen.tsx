@@ -1,15 +1,27 @@
+import { pullRequestCommentPreview } from "@t3tools/client-runtime/pull-request-markdown";
 import { useAtomValue } from "@effect/atom-react";
 import { clearSubmittedReview } from "@t3tools/client-runtime/pull-request-review-drafts";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import {
+  pullRequestActionFailureHints,
+  pullRequestActionFailureLabels,
+  readableFailure,
+} from "@t3tools/client-runtime/pull-request-action-copy";
+import { canPerformPullRequestAction } from "@t3tools/client-runtime/pull-request-actions";
+import { trimCommentBody } from "@t3tools/client-runtime/pull-request-handoff";
+import {
+  isAtomCommandInterrupted,
+  runAtomCommand,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
 import type { PullRequestReviewVerdict } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { msg, part, plural, select, type Msg } from "gt-i18n";
 import { useRef, useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
-import { Text, TextInput, View } from "nitro-ui-renderer";
+import { Text, View } from "nitro-ui-renderer";
 
-import { useMessages } from "../../i18n/messages.ts";
+import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { commandError, formatQueryError, pullRequests } from "../../state/forge.ts";
 import { usePullRequestReviewDraft } from "../../state/pullRequestReviewDrafts.ts";
@@ -19,14 +31,18 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { dismissKeyboard } from "../../ui/uikit.ts";
-import { changeRequestTerm, changeRequestTermKind } from "./pullRequestActions.ts";
+import { confirmAction, dismissKeyboard, showAlert } from "../../ui/uikit.ts";
 import {
-  PullRequestCompletionSuggestions,
-  usePullRequestCompletions,
-} from "./PullRequestCompletions.tsx";
+  changeRequestTerm,
+  changeRequestTermKind,
+  refreshPullRequest,
+} from "./pullRequestActions.ts";
 import { pullRequestTarget } from "./pullRequestDiff.ts";
 import { reviewPositionLabel } from "./pullRequestDiffComments.ts";
+import {
+  PullRequestMarkdownField,
+  usePullRequestMarkdownField,
+} from "./PullRequestMarkdownField.tsx";
 import { usePullRequestPermissions } from "./pullRequestPermissions.ts";
 import { ErrorText, PrimaryButton } from "./PullRequestUI.tsx";
 
@@ -53,12 +69,6 @@ export function PullRequestReviewScreen() {
     store.update((draft) =>
       reviewing ? { ...draft, summary: text } : { ...draft, comment: text },
     );
-  const completions = usePullRequestCompletions({
-    environmentId: params.environmentId,
-    projectId: params.projectId,
-    support: pr?.capabilities ?? null,
-    onChangeText: setBody,
-  });
   const lineComments = store.draft.comments;
   const stale = pr !== null && lineComments.some((comment) => comment.headSha !== pr.headSha);
   const canSubmitComments = lineComments.length === 0 || permissions.canInlineComment;
@@ -71,11 +81,30 @@ export function PullRequestReviewScreen() {
     verdict !== undefined && pr !== null
       ? sourceControlClients.get(pr.provider).reviewSummaryRequired(verdict.value)
       : false;
-  const [busy, setBusy] = useState(false);
+  const [submitting, setSubmitting] = useState<"submit" | "close" | "reopen" | null>(null);
+  const busy = submitting !== null;
+  const field = usePullRequestMarkdownField({
+    environmentId: params.environmentId,
+    projectId: params.projectId,
+    pr,
+    ownerKey: JSON.stringify([
+      `pr-${params.mode}`,
+      params.environmentId,
+      params.projectId,
+      params.repository,
+      params.number,
+    ]),
+    label: reviewing ? m(msg("Summary")) : m(msg({ context: "noun, field label" })`Comment`),
+    ready: store.ready,
+    busy,
+    text: body,
+    onChangeText: setBody,
+  });
   const pending = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const canSubmit =
     store.ready &&
+    !field.blocksSubmission &&
     (reviewing
       ? !stale &&
         canSubmitComments &&
@@ -84,6 +113,14 @@ export function PullRequestReviewScreen() {
           ? body.trim() !== ""
           : verdict.value === "approve" || body.trim() !== "" || lineComments.length > 0)
       : permissions.canComment && body.trim() !== "");
+  const followUp =
+    reviewing || pr === null || !permissions.canWrite
+      ? null
+      : canPerformPullRequestAction(pr, "close")
+        ? ("close" as const)
+        : canPerformPullRequestAction(pr, "reopen")
+          ? ("reopen" as const)
+          : null;
   const loadError =
     detailResult._tag === "Failure" && pr === null ? formatQueryError(detailResult.cause) : null;
 
@@ -95,7 +132,7 @@ export function PullRequestReviewScreen() {
     }
     pending.current = true;
     dismissKeyboard();
-    setBusy(true);
+    setSubmitting("submit");
     setError(null);
     const submitted = store.draft;
     void (
@@ -125,7 +162,7 @@ export function PullRequestReviewScreen() {
           )
     ).then((result) => {
       pending.current = false;
-      setBusy(false);
+      setSubmitting(null);
       const failure = commandError(result);
       if (failure !== null) {
         setError(failure);
@@ -139,19 +176,83 @@ export function PullRequestReviewScreen() {
       void store.flush();
       appAtomRegistry.refresh(pullRequests.detail(target));
       appAtomRegistry.refresh(pullRequests.activity(target));
-      navigation.goBack();
+      if (navigation.isFocused()) navigation.goBack();
     });
   };
 
-  const label = busy
-    ? m(msg("Submitting…"))
-    : reviewing
-      ? verdict?.value === "approve"
-        ? m(msg({ context: "review verdict" })`Approve`)
-        : verdict?.value === "request-changes"
-          ? m(msg("Request changes"))
-          : m(msg("Submit review"))
-      : m(msg("Post comment"));
+  const submitWith = async (action: "close" | "reopen") => {
+    if (pending.current || !canSubmit) return;
+    pending.current = true;
+    dismissKeyboard();
+    const term = changeRequestTermKind(changeRequestTerm(pr?.provider));
+    if (
+      action === "close" &&
+      !(await confirmAction({
+        title: mNow(msg("Close with comment")),
+        message: mNow(
+          msg`Close this ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} without merging its changes?`,
+        ),
+        actionTitle: mNow(msg("Close with comment")),
+        destructive: true,
+      }))
+    ) {
+      pending.current = false;
+      return;
+    }
+    setSubmitting(action);
+    setError(null);
+    const submitted = store.draft.comment;
+    const posted = await runAtomCommand(
+      appAtomRegistry,
+      pullRequests.comment,
+      { ...target, input: { ...target.input, body: trimCommentBody(submitted) } },
+      { reportFailure: false },
+    );
+    const commentFailure = commandError(posted);
+    if (commentFailure !== null) {
+      pending.current = false;
+      setSubmitting(null);
+      setError(commentFailure);
+      return;
+    }
+    // Cleared before the state changes, so a refused close can't post the comment twice.
+    store.update((current) => ({
+      ...current,
+      comment: current.comment === submitted ? "" : current.comment,
+    }));
+    void store.flush();
+    const changed = await runAtomCommand(
+      appAtomRegistry,
+      pullRequests.runAction,
+      { ...target, input: { ...target.input, action } },
+      { reportFailure: false },
+    );
+    pending.current = false;
+    setSubmitting(null);
+    refreshPullRequest(params);
+    if (changed._tag !== "Success") {
+      // Awaited because dismissing the sheet would take the alert with it.
+      await showAlert(
+        pullRequestActionFailureLabels(term, mNow)[action],
+        readableFailure(
+          isAtomCommandInterrupted(changed) ? undefined : squashAtomCommandFailure(changed),
+          pullRequestActionFailureHints(term, mNow)[action],
+        ),
+      );
+    }
+    if (navigation.isFocused()) navigation.goBack();
+  };
+
+  const label =
+    submitting === "submit"
+      ? m(msg("Submitting…"))
+      : reviewing
+        ? verdict?.value === "approve"
+          ? m(msg({ context: "review verdict" })`Approve`)
+          : verdict?.value === "request-changes"
+            ? m(msg("Request changes"))
+            : m(msg("Submit review"))
+        : m(msg("Post comment"));
   return (
     <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
       <NavigationBar
@@ -186,28 +287,19 @@ export function PullRequestReviewScreen() {
         <Text key="label" fontSize={12} color={theme.secondary} layout={{ paddingLeft: 16 }}>
           {reviewing ? m(msg("Summary")) : m(msg({ context: "noun, field label" })`Comment`)}
         </Text>
-        <PullRequestCompletionSuggestions key="completions" completions={completions} />
-        <View
+        <PullRequestMarkdownField
           key="input"
-          style={{ background: theme.groupedCard, cornerRadius: 20 }}
-          layout={{ paddingLeft: 16, paddingRight: 16, paddingTop: 8, paddingBottom: 8 }}
-        >
-          <TextInput
-            // Remounts with the saved draft once the file is read.
-            key={store.ready ? "ready" : "loading"}
-            {...(store.ready ? completions.inputProps : { isUserInteractionEnabled: false })}
-            multiline
-            defaultValue={body}
-            placeholder={
-              reviewing
-                ? summaryRequired
-                  ? m(msg("Summary required to request changes…"))
-                  : m(msg("Summarize your review…"))
-                : m(msg("Write a comment…"))
-            }
-            layout={{ height: undefined, minHeight: 144, maxHeight: 320 }}
-          />
-        </View>
+          field={field}
+          placeholder={
+            reviewing
+              ? summaryRequired
+                ? m(msg("Summary required to request changes…"))
+                : m(msg("Summarize your review…"))
+              : m(msg("Write a comment…"))
+          }
+          minHeight={144}
+          maxHeight={320}
+        />
         {reviewing && lineComments.length > 0 ? (
           <View key="comments" layout={{ gap: 8 }}>
             <Text fontSize={15} fontWeight="medium" color={theme.foreground}>
@@ -239,10 +331,10 @@ export function PullRequestReviewScreen() {
                   style={{ background: theme.groupedCard, cornerRadius: 20 }}
                 >
                   <Text fontSize={12} color={theme.secondary} numberOfLines={1} iosRenderer="label">
-                    {`${draft.path} · ${reviewPositionLabel(draft.position, m)}`}
+                    {`${draft.path} · ${reviewPositionLabel(draft, m)}`}
                   </Text>
                   <Text fontSize={15} color={theme.foreground} numberOfLines={3}>
-                    {draft.body}
+                    {pullRequestCommentPreview(draft.body)}
                   </Text>
                   <Text fontSize={11} color={theme.secondary}>
                     {outdated
@@ -260,6 +352,23 @@ export function PullRequestReviewScreen() {
           enabled={canSubmit && !busy && pr !== null}
           onPress={submit}
         />
+        {followUp === null ? null : (
+          <PrimaryButton
+            key="follow-up"
+            tone="secondary"
+            label={
+              followUp === "close"
+                ? submitting === "close"
+                  ? m(msg("Closing..."))
+                  : m(msg("Close with comment"))
+                : submitting === "reopen"
+                  ? m(msg("Reopening..."))
+                  : m(msg("Reopen with comment"))
+            }
+            enabled={canSubmit && !busy}
+            onPress={() => void submitWith(followUp)}
+          />
+        )}
         <ErrorText
           key="error"
           message={

@@ -2,6 +2,12 @@ import { useAtomValue } from "@effect/atom-react";
 import type { FileDiffMetadata } from "@pierre/diffs";
 import { parsePatchFiles } from "@pierre/diffs/utils/parsePatchFiles";
 import {
+  buildDiffReviewComment,
+  diffReviewSelectionId,
+  resolveDiffReviewAnchor,
+} from "@t3tools/client-runtime/diff-review-comment";
+import { buildAskAboutGuideStopHandoff } from "@t3tools/client-runtime/pull-request-handoff";
+import {
   excerptRows,
   fileDiffRows,
   letterStopNotes,
@@ -9,15 +15,18 @@ import {
   stepTourPosition,
   stopFilePaths,
 } from "@t3tools/client-runtime/review-guide-tour";
+import type { PullRequestReviewGuideExcerpt } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../../i18n/messages.ts";
+import { usePaneControls } from "../../../navigation/paneControls.ts";
 import type { DetailRoutes } from "../../../routes.ts";
 import { pullRequests } from "../../../state/forge.ts";
+import { usePullRequestReviewDraft } from "../../../state/pullRequestReviewDrafts.ts";
 import { Icon } from "../../../ui/Icon.tsx";
 import { NavigationBar } from "../../../ui/NavigationBar.tsx";
 import { Pressable } from "../../../ui/Pressable.tsx";
@@ -25,8 +34,12 @@ import { ScrollPage } from "../../../ui/ScrollPage.tsx";
 import { useTheme } from "../../../ui/theme.ts";
 import { ForgeChangeRequest, ForgeMarkdown } from "../../forge/ForgeMarkdown.tsx";
 import type { PullRequestDiffPage } from "../../review/pullRequestDiffPages.ts";
+import { usePullRequestAgent } from "../pullRequestAgent.ts";
 import { pullRequestTarget, usePullRequestDiff } from "../pullRequestDiff.ts";
+import { diffLineRange, guideLine, isDraftOnLine } from "../pullRequestDiffComments.ts";
+import { useLineSelectionControls } from "../PullRequestLineSelection.tsx";
 import { usePullRequestPermissions } from "../pullRequestPermissions.ts";
+import { RemarkAction } from "../PullRequestHandoffs.tsx";
 import { CardGroup, CardRow, ErrorText } from "../PullRequestUI.tsx";
 import { CodeExcerpt, GuideNoticeCard } from "./PullRequestGuide.tsx";
 import { guideNoticeState, useReviewGuide } from "./useReviewGuide.ts";
@@ -55,6 +68,17 @@ function diffFilesByPath(pages: ReadonlyArray<PullRequestDiffPage>) {
   return files;
 }
 
+/** Rows picked in one of the stop's excerpts; `anchor` is the first one tapped. */
+interface PickedLines {
+  readonly excerpt: string;
+  readonly anchor: number;
+  readonly end: number;
+}
+
+function excerptKey(excerpt: PullRequestReviewGuideExcerpt) {
+  return JSON.stringify(excerpt);
+}
+
 /** apps/mobile's PullRequestGuideStopScreen: one stop of the review guide's tour. */
 export function PullRequestGuideStopScreen() {
   const m = useMessages();
@@ -67,6 +91,7 @@ export function PullRequestGuideStopScreen() {
     () => null,
   );
   const permissions = usePullRequestPermissions(params.environmentId, pr);
+  const { canHandOff, handOff } = usePullRequestAgent(params, pr);
   const canReview = permissions.verdicts.length > 0 && pr?.headSha === params.guideHeadSha;
   const { guide, stale } = reviewGuideState(state.data);
   const stopCount = guide?.stops.length ?? 0;
@@ -87,6 +112,9 @@ export function PullRequestGuideStopScreen() {
     guide !== null &&
     (guide.headSha !== params.guideHeadSha || guide.generatedAt !== params.guideGeneratedAt);
   const notice = guideNoticeState(state, m);
+  const reviewDraft = usePullRequestReviewDraft(params);
+  const besideChat = usePaneControls() !== null;
+  const [picked, setPicked] = useState<PickedLines | null>(null);
   const hasNext = guide !== null && position < guide.stops.length - 1;
 
   const next = () => {
@@ -103,6 +131,122 @@ export function PullRequestGuideStopScreen() {
       });
     else navigation.popTo("PullRequest", params);
   };
+
+  /** Sends the stop to a thread's composer with `question`, or with none for the reader to write. */
+  const ask = (question: string) => {
+    if (pr === null || stop === undefined) return;
+    void handOff(() =>
+      buildAskAboutGuideStopHandoff({
+        number: pr.number,
+        title: pr.title,
+        url: pr.url,
+        headBranch: pr.headBranch,
+        baseBranch: pr.baseBranch,
+        state: pr.state,
+        isDraft: pr.isDraft,
+        stop: {
+          index: position,
+          title: stop.title,
+          summary: stop.summary,
+          attention: stop.attention?.note ?? null,
+          excerpts: stop.excerpts,
+        },
+        question,
+      }),
+    );
+  };
+
+  const canComment =
+    permissions.canInlineComment && !stale && !changedGuide && pr?.headSha === params.guideHeadSha;
+  const canCommentOnRange = canComment && pr.capabilities.review.rangeComment === true;
+  const pickedExcerpt = stop?.excerpts.find((excerpt) => excerptKey(excerpt) === picked?.excerpt);
+  const pickedFile = pickedExcerpt && files.get(pickedExcerpt.path);
+  const pickedRows =
+    picked === null || !pickedExcerpt || !pickedFile || stale
+      ? []
+      : excerptRows(fileDiffRows(pickedFile), pickedExcerpt).slice(
+          Math.min(picked.anchor, picked.end),
+          Math.max(picked.anchor, picked.end) + 1,
+        );
+  const firstRow = pickedRows[0];
+  const lastRow = pickedRows.at(-1);
+  const range = firstRow && lastRow ? diffLineRange(guideLine(firstRow), guideLine(lastRow)) : null;
+  const pickedComment =
+    range && pickedFile
+      ? buildDiffReviewComment({
+          id: `pull-request-guide:${diffReviewSelectionId(pickedFile.name, range)}`,
+          sectionId: `pull-request-guide:${pickedFile.name}`,
+          // oxlint-disable-next-line t3code/no-untranslated-copy -- context title sent to the agent
+          sectionTitle: "Review guide",
+          filePath: pickedFile.name,
+          fileDiff: pickedFile,
+          range,
+          text: "",
+        })
+      : null;
+  const anchor =
+    range && pickedFile && canComment
+      ? resolveDiffReviewAnchor(pickedFile, range, canCommentOnRange)
+      : null;
+  const pressRow = (excerpt: string, index: number) =>
+    setPicked((current) => {
+      const extending = current?.excerpt === excerpt && (canHandOff || canCommentOnRange);
+      if (!extending) return { excerpt, anchor: index, end: index };
+      // Tapping the only picked line again lets go of it.
+      return current.anchor === index && current.end === index ? null : { ...current, end: index };
+    });
+  const commentOnPicked = () => {
+    if (anchor === null || pickedFile === undefined) return;
+    setPicked(null);
+    const text = (row: (typeof pickedRows)[number]) => row.text.replace(/\r?\n$/, "");
+    navigation.push("PullRequestInlineComment", {
+      ...params,
+      path: pickedFile.name,
+      ...(pickedFile.prevName && pickedFile.prevName !== pickedFile.name
+        ? { oldPath: pickedFile.prevName }
+        : {}),
+      ...anchor,
+      headSha: params.guideHeadSha,
+      code: (anchor.startPosition ? pickedRows : pickedRows.slice(-1)).map(text).join("\n"),
+    });
+  };
+
+  const selection = useLineSelectionControls(
+    pickedComment === null
+      ? null
+      : {
+          label: `${pickedComment.filePath.split("/").at(-1)} · ${pickedComment.rangeLabel}`,
+          single: pickedRows.length === 1 && (canHandOff || canCommentOnRange),
+          onClear: () => setPicked(null),
+          actions: [
+            ...(anchor !== null && (pickedRows.length === 1 || canCommentOnRange)
+              ? [
+                  {
+                    label: m(msg({ context: "button, write a comment" })`Comment`),
+                    icon: "text.bubble",
+                    onPress: commentOnPicked,
+                  },
+                ]
+              : []),
+            ...(canHandOff
+              ? [
+                  {
+                    label: m(msg("Ask agent")),
+                    icon: "sparkles",
+                    onPress: () => {
+                      setPicked(null);
+                      navigation.push("PullRequestAskAgent", {
+                        ...params,
+                        comment: pickedComment,
+                        ...(besideChat ? { besideChat } : {}),
+                      });
+                    },
+                  },
+                ]
+              : []),
+          ],
+        },
+  );
 
   const body = !state.enabled ? (
     <Text fontSize={15} color={theme.foreground}>
@@ -138,6 +282,15 @@ export function PullRequestGuideStopScreen() {
         {stop.title}
       </Text>
       {stop.summary.trim() === "" ? null : <ForgeMarkdown key="summary" text={stop.summary} />}
+      {canHandOff ? (
+        <View key="ask" layout={{ flexDirection: "row" }}>
+          <RemarkAction
+            icon="bubble.left.and.text.bubble.right"
+            label={m(msg("Ask about this stop"))}
+            onPress={() => ask("")}
+          />
+        </View>
+      ) : null}
       {stop.attention ? (
         <View
           key="attention"
@@ -160,13 +313,40 @@ export function PullRequestGuideStopScreen() {
       ) : (
         stop.excerpts.map((excerpt) => {
           const file = files.get(excerpt.path);
+          const key = excerptKey(excerpt);
           return (
-            <View key={JSON.stringify(excerpt)} layout={{ gap: 12 }}>
+            <View key={key} layout={{ gap: 12 }}>
               {excerpt.caption.trim() === "" ? null : <ForgeMarkdown text={excerpt.caption} />}
               <CodeExcerpt
                 path={excerpt.path}
                 range={`${excerpt.start}–${excerpt.end}`}
                 rows={file ? excerptRows(fileDiffRows(file), excerpt) : []}
+                picked={
+                  picked?.excerpt === key
+                    ? {
+                        start: Math.min(picked.anchor, picked.end),
+                        end: Math.max(picked.anchor, picked.end),
+                      }
+                    : null
+                }
+                {...(canComment || canHandOff
+                  ? { onPressRow: (index: number) => pressRow(key, index) }
+                  : {})}
+                draftsOn={(row) =>
+                  reviewDraft.draft.comments.filter(
+                    (draft) =>
+                      draft.path === file?.name &&
+                      draft.headSha === params.guideHeadSha &&
+                      isDraftOnLine(draft, guideLine(row)),
+                  )
+                }
+                onOpenDraft={(draft) =>
+                  navigation.push("PullRequestInlineComment", {
+                    ...params,
+                    ...draft,
+                    draftId: draft.id,
+                  })
+                }
                 placeholder={
                   diff.pending || (missing && diff.nextCursor !== null)
                     ? m(msg`Loading ${{ path: excerpt.path }}…`)
@@ -238,9 +418,23 @@ export function PullRequestGuideStopScreen() {
           <Text fontSize={15} fontWeight="semibold" color={theme.foreground}>
             {m(msg("Questions to consider"))}
           </Text>
-          {stop.questions.map((question) => (
-            <ForgeMarkdown key={question} text={question} />
-          ))}
+          {stop.questions.map((question) =>
+            canHandOff ? (
+              <Pressable
+                key={question}
+                onPress={() => ask(question)}
+                layout={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12 }}
+                style={{ background: theme.groupedCard, cornerRadius: 12 }}
+              >
+                <View layout={{ flex: 1 }}>
+                  <ForgeMarkdown text={question} />
+                </View>
+                <Icon name="bubble.left.and.text.bubble.right" size={15} color={theme.iconMuted} />
+              </Pressable>
+            ) : (
+              <ForgeMarkdown key={question} text={question} />
+            ),
+          )}
         </View>
       ) : null}
       <View
@@ -287,16 +481,18 @@ export function PullRequestGuideStopScreen() {
             ),
             subtitle: `#${params.number} · ${params.repository}`,
           }}
+          {...selection.header}
         />
         <ScrollPage
           gap={20}
           paddingTop={16}
-          paddingBottom={32}
+          paddingBottom={32 + selection.clearance}
           paddingHorizontal={16}
           background={theme.screen}
         >
           {body}
         </ScrollPage>
+        {selection.bar}
       </View>
     </ForgeChangeRequest>
   );

@@ -22,6 +22,7 @@ import { NewChatRepositoriesScreen } from "../features/newChat/NewChatRepositori
 import { NewChatScreen } from "../features/newChat/NewChatScreen.tsx";
 import { ThreadWorkspaceFolderScreen } from "../features/projects/AddProjectScreens.tsx";
 import { addProjectScreens } from "../features/projects/addProjectStack.tsx";
+import { PullRequestAskAgentScreen } from "../features/pull-requests/PullRequestAskAgentScreen.tsx";
 import { PullRequestDiffScreen } from "../features/pull-requests/PullRequestDiffScreen.tsx";
 import { PullRequestDiscussionScreen } from "../features/pull-requests/PullRequestDiscussionScreen.tsx";
 import { PullRequestEditScreen } from "../features/pull-requests/PullRequestEditScreen.tsx";
@@ -122,7 +123,9 @@ export function detailScreens(m: MessageResolver) {
         name="PullRequestDiff"
         component={SideSafePullRequestDiff}
         options={({ route }) => ({
-          title: m(msg`#${{ number: route.params.number }} changes`),
+          title: route.params.commit
+            ? m(msg("Commit changes"))
+            : m(msg`#${{ number: route.params.number }} changes`),
         })}
       />
       <DetailStack.Screen
@@ -136,6 +139,11 @@ export function detailScreens(m: MessageResolver) {
         name="PullRequestInlineComment"
         component={PullRequestInlineCommentScreen}
         options={{ title: m(msg("Review comment")) }}
+      />
+      <DetailStack.Screen
+        name="PullRequestAskAgent"
+        component={PullRequestAskAgentScreen}
+        options={{ title: m(msg("Ask agent about these lines")) }}
       />
       <DetailStack.Screen
         name="PullRequestReview"
