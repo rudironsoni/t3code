@@ -44,6 +44,7 @@ import {
 import {
   applyPendingThreadOrder,
   reconcilePendingThreadOrder,
+  threadGroupMoveKey,
   type PendingThreadOrder,
   type ThreadMoveAvailability,
 } from "./threadOrder.ts";
@@ -650,6 +651,31 @@ export function threadGroupHeadingPermissions(input: {
   };
 }
 
+// In the heading's order, so pinning keeps the group's order. The keys date from the last
+// render, so a thread that has since left the group is dropped.
+function threadGroupHeadingMembers(
+  heading: Pick<ThreadListGroupHeading, "group" | "threadKeys">,
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+) {
+  const byKey = new Map<string, EnvironmentThreadShell>(
+    threads.map((thread) => [`${thread.environmentId}:${thread.id}`, thread]),
+  );
+  return heading.threadKeys.flatMap((key) => {
+    const thread = byKey.get(key);
+    return thread?.group?.id === heading.group.id ? [thread] : [];
+  });
+}
+
+/** The thread to move the whole group with. A pinned group's unpinned threads hold no place. */
+export function threadGroupMoveLead(
+  heading: Pick<ThreadListGroupHeading, "section" | "group" | "threadKeys">,
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+) {
+  return threadGroupHeadingMembers(heading, threads).find(
+    (thread) => (thread.pinnedAt != null) === (heading.section === "pinned"),
+  );
+}
+
 /**
  * What a group heading's menu item does to the current threads under it, as the web sidebar's
  * group menu does: Pin and Settle turn into Unpin and Reopen in their own sections.
@@ -662,15 +688,7 @@ export function resolveThreadGroupHeadingAction(input: {
   readonly now: string;
 }): ThreadGroupHeadingActionPlan {
   const { heading, action } = input;
-  const byKey = new Map<string, EnvironmentThreadShell>(
-    input.threads.map((thread) => [`${thread.environmentId}:${thread.id}`, thread]),
-  );
-  // In the heading's order, so pinning keeps the group's order. The keys date from the last
-  // render, so a thread that has since left the group is dropped.
-  const members = heading.threadKeys.flatMap((key) => {
-    const thread = byKey.get(key);
-    return thread?.group?.id === heading.group.id ? [thread] : [];
-  });
+  const members = threadGroupHeadingMembers(heading, input.threads);
   switch (action) {
     case "pin":
       return {
@@ -766,7 +784,7 @@ function layoutThreadGroupSection(input: {
       headings.push({
         index: input.startIndex + shown.length,
         heading: {
-          key: `group:${section}:${group.id}${folderKey === undefined ? "" : `:${folderKey}`}`,
+          key: `${threadGroupMoveKey(section, group.id)}${folderKey === undefined ? "" : `:${folderKey}`}`,
           folderKey,
           group: icon ? { ...group, icon } : group,
           section,
@@ -829,6 +847,8 @@ export interface ThreadListGroupListItem {
   readonly key: string;
   readonly heading: ThreadListGroupHeading;
   readonly sharedWakeLabelText: string | undefined;
+  /** Unset where the whole group cannot be reordered. */
+  readonly move: ThreadMoveAvailability | undefined;
 }
 
 export interface ThreadListThreadRow {
@@ -1018,6 +1038,8 @@ export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
       return (
         previous.type === "list-group" &&
         previous.sharedWakeLabelText === item.sharedWakeLabelText &&
+        previous.move?.canMoveUp === item.move?.canMoveUp &&
+        previous.move?.canMoveDown === item.move?.canMoveDown &&
         threadGroupHeadingsEqual(previous.heading, item.heading)
       );
     case "list-pending":
@@ -1196,6 +1218,7 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
       heading.sharedWakeAt !== null && input.snoozeLabelNow !== undefined
         ? snoozeWakeLabel(heading.sharedWakeAt, { now: input.snoozeLabelNow }, resolve)
         : undefined,
+    move: input.moveAvailability?.get(heading.key),
   });
   const section = (start: number, end: number, sections: ReadonlyArray<ThreadListSection>) =>
     withThreadGroupHeadings(threadItems, start, end, headings, sections, toGroupItem);
