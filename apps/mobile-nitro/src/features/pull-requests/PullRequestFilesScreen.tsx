@@ -19,14 +19,19 @@ import { fileIconName, Icon } from "../../ui/Icon.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { ListMessage, TextButton } from "../forge/ForgeUI.tsx";
+import { ListMessage } from "../forge/ForgeUI.tsx";
+import { LoadMoreFiles } from "./PullRequestUI.tsx";
 import type { ReviewRenderableFile } from "../review/reviewModel.ts";
 import {
   pullRequestTarget,
   usePullRequestDiff,
   usePullRequestFilesViewed,
-  withoutTestFiles,
 } from "./pullRequestDiff.ts";
+import {
+  hiddenFilesLabels,
+  type PullRequestFileFilter,
+  usePullRequestFileFilter,
+} from "./usePullRequestFileFilter.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 
 type Rows = {
@@ -37,8 +42,14 @@ type Rows = {
     readonly viewed: boolean;
     readonly selected: boolean;
   };
-  more: { readonly busy: boolean };
-  message: { readonly icon: string; readonly title: string; readonly detail: string };
+  more: { readonly busy: boolean; readonly error: string | null };
+  message: {
+    readonly icon: string;
+    readonly title: string;
+    readonly detail: string;
+    readonly actionLabel?: string;
+    readonly onAction?: () => void;
+  };
 };
 
 type Actions = {
@@ -135,10 +146,7 @@ function DirectoryRow(props: Rows["directory"]) {
 
 function LoadMore(props: Rows["more"]) {
   const actions = useContext(ActionsContext);
-  const m = useMessages();
-  return (
-    <TextButton label={m(msg("Load more files"))} busy={props.busy} onPress={actions.loadMore} />
-  );
+  return <LoadMoreFiles {...props} onPress={actions.loadMore} />;
 }
 
 const renderers: ListRenderers<Rows> = {
@@ -173,8 +181,9 @@ export interface PullRequestFilesInspector {
   readonly diff?: ReturnType<typeof usePullRequestDiff>;
   readonly selectedPath?: string | null;
   readonly onSelectPath?: (path: string) => void;
-  readonly hideTests?: boolean;
-  readonly onToggleHideTests?: () => void;
+  /** The diff's viewed marks and hidden files, so both show the same ones. */
+  readonly viewed?: ReturnType<typeof usePullRequestFilesViewed>;
+  readonly filter?: PullRequestFileFilter;
 }
 
 /** apps/mobile's PullRequestFiles: the changed files by directory, each opening the diff there. */
@@ -192,14 +201,14 @@ export function PullRequestFilesScreen(props?: { readonly inspector?: PullReques
   );
   const ownDiff = usePullRequestDiff(params);
   const diff = inspector?.diff ?? ownDiff;
-  const viewed = usePullRequestFilesViewed(params, detail);
-  const [ownHideTests, setOwnHideTests] = useState(false);
-  const hideTests = inspector?.hideTests ?? ownHideTests;
-  const toggleHideTests = inspector?.onToggleHideTests ?? (() => setOwnHideTests((hide) => !hide));
+  const ownViewed = usePullRequestFilesViewed(params, detail);
+  const viewed = inspector?.viewed ?? ownViewed;
+  const ownFilter = usePullRequestFileFilter(diff.parsed, viewed);
+  const { parsed, hiddenTests, hiddenViewed, viewedCount, showAll, ...filter } =
+    inspector?.filter ?? ownFilter;
   const selectedPath = inspector?.selectedPath ?? null;
   const onSelectPath = inspector?.onSelectPath;
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  const parsed = withoutTestFiles(diff.parsed, hideTests);
   const [rows] = useState(
     () =>
       new ListDataSource<Rows>({
@@ -212,11 +221,13 @@ export function PullRequestFilesScreen(props?: { readonly inspector?: PullReques
             left.data.file === right.data.file &&
             left.data.viewed === right.data.viewed &&
             left.data.selected === right.data.selected,
-          more: (left, right) => left.data.busy === right.data.busy,
+          more: (left, right) =>
+            left.data.busy === right.data.busy && left.data.error === right.data.error,
           message: (left, right) =>
             left.data.icon === right.data.icon &&
             left.data.title === right.data.title &&
-            left.data.detail === right.data.detail,
+            left.data.detail === right.data.detail &&
+            left.data.actionLabel === right.data.actionLabel,
         },
       }),
   );
@@ -230,9 +241,9 @@ export function PullRequestFilesScreen(props?: { readonly inspector?: PullReques
           if (!next.delete(directory)) next.add(directory);
           return next;
         }),
-      loadMore: diff.loadMore,
+      loadMore: diff.error === null ? diff.loadMore : diff.retry,
     }),
-    [diff.loadMore, navigation, params, onSelectPath],
+    [diff.error, diff.loadMore, diff.retry, navigation, params, onSelectPath],
   );
 
   // The native List owns its rows outside React.
@@ -255,24 +266,35 @@ export function PullRequestFilesScreen(props?: { readonly inspector?: PullReques
       ]);
       return;
     }
-    const viewedCount = parsed.files.filter((file) => viewed.isViewed(file.path)).length;
     const summary = [
       m(
         msg`${plural({ count: parsed.fileCount }, { one: part`${{ count: parsed.fileCount }} file`, other: part`${{ count: parsed.fileCount }} files` })}`,
       ),
       `+${parsed.additions} −${parsed.deletions}`,
-      viewed.supported
+      viewed.supported && hiddenViewed === 0
         ? m(
             msg`${plural({ count: viewedCount }, { one: part`${{ count: viewedCount }} viewed`, other: part`${{ count: viewedCount }} viewed` })}`,
           )
         : null,
-      hideTests ? m(msg("test files hidden")) : null,
+      ...hiddenFilesLabels({ hiddenTests, hiddenViewed }, m),
     ]
       .filter(Boolean)
       .join(" · ");
     const items: Array<ListItem<Rows>> = [
       { type: "summary", key: "summary", data: { text: viewed.error ?? summary } },
     ];
+    if (parsed.files.length === 0 && diff.nextCursor === null)
+      items.push({
+        type: "message",
+        key: "all-hidden",
+        data: {
+          icon: "line.3.horizontal.decrease.circle",
+          title: m(msg("All files are hidden")),
+          detail: "",
+          actionLabel: m(msg("Show all files")),
+          onAction: showAll,
+        },
+      });
     parsed.files.forEach((file, index) => {
       const directory = fileDirectory(file.path);
       if (index === 0 || directory !== fileDirectory(parsed.files[index - 1]!.path)) {
@@ -291,7 +313,7 @@ export function PullRequestFilesScreen(props?: { readonly inspector?: PullReques
       }
     });
     if (diff.nextCursor !== null) {
-      items.push({ type: "more", key: "more", data: { busy: diff.pending } });
+      items.push({ type: "more", key: "more", data: { busy: diff.pending, error: diff.error } });
     }
     if (parsed.notice)
       items.push({ type: "summary", key: "notice", data: { text: parsed.notice } });
@@ -302,7 +324,10 @@ export function PullRequestFilesScreen(props?: { readonly inspector?: PullReques
     diff.pending,
     diff.nextCursor,
     collapsed,
-    hideTests,
+    hiddenTests,
+    hiddenViewed,
+    viewedCount,
+    showAll,
     selectedPath,
     rows,
     viewed,
@@ -314,17 +339,7 @@ export function PullRequestFilesScreen(props?: { readonly inspector?: PullReques
       <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
         <NavigationBar
           {...(inspector === undefined ? {} : { title: { text: m(msg("Files changed")) } })}
-          filters={{
-            items: [
-              {
-                id: "hide-tests",
-                title: m(msg("Hide test files")),
-                group: m(msg("Files")),
-                on: hideTests,
-              },
-            ],
-            onSelect: toggleHideTests,
-          }}
+          filters={{ items: filter.menuItems, onSelect: filter.onSelect }}
         />
         <List
           dataSource={rows}
