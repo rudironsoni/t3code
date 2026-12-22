@@ -467,11 +467,7 @@ function openMessageLink(
         ?.projection.thread.projectId;
       if (projectId == null) openUrl(target.url);
       else {
-        openThreadPullRequest(
-          navigation,
-          { environmentId: threadRef.environmentId, projectId },
-          target.url,
-        );
+        openThreadPullRequest(navigation, { ...threadRef, projectId }, target.url);
       }
       return;
     }
@@ -907,6 +903,15 @@ function InlineResolvedMarkdown(props: {
   );
 }
 
+/** Links only the caller can draw and open, such as a message's context chips. */
+export interface OwnMessageLinks {
+  readonly linksJson: string;
+  readonly menusJson: string;
+  /** Both return false for a link that is not the caller's. */
+  readonly onPress: (url: string) => boolean;
+  readonly onMenuAction: (url: string, id: string) => boolean;
+}
+
 interface MessageMarkdownProps {
   readonly onCite?: ((text: string, start: number, end: number) => void) | undefined;
   readonly threadRef: ScopedThreadRef;
@@ -919,6 +924,7 @@ interface MessageMarkdownProps {
   readonly variant?: MarkdownStyleVariant;
   /** Sizes the server read for the message's local images; placeholders take them before loading. */
   readonly mediaSizes?: OrchestrationV2MessageMediaSizes | undefined;
+  readonly ownLinks?: OwnMessageLinks;
   /** Optional workspace root from TimelineContext to avoid redundant atom subscriptions per cell. */
   readonly workspaceRoot?: string | null;
   /** Draws the templates Codex saved, in text an agent wrote. Keep its identity across renders. */
@@ -960,11 +966,12 @@ export const MessageMarkdown = memo(function MessageMarkdown(props: MessageMarkd
 function LiveLinkMarkdown(props: MessageMarkdownProps) {
   const chips = useThreadLinkChips(props.text, props.threadRef.environmentId, props.variant);
   const mentions = useMentionLinks(props.threadRef, props.text, props.variant);
+  const linksJson = joinLinksJson(mentions.linksJson, chips.linksJson);
   return props.workspaceRoot === undefined ? (
     <MessageMarkdownWithWorkspaceRoot
       {...props}
       text={chips.text}
-      linksJson={joinLinksJson(mentions.linksJson, chips.linksJson)}
+      linksJson={linksJson}
       mentionTarget={mentions.target}
     />
   ) : (
@@ -972,7 +979,7 @@ function LiveLinkMarkdown(props: MessageMarkdownProps) {
       {...props}
       workspaceRoot={props.workspaceRoot}
       text={chips.text}
-      linksJson={joinLinksJson(mentions.linksJson, chips.linksJson)}
+      linksJson={linksJson}
       mentionTarget={mentions.target}
     />
   );
@@ -986,6 +993,8 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
   },
 ) {
   const { threadRef, directory = null, mentionTarget, mediaSizes, workspaceRoot } = props;
+  const { ownLinks } = props;
+  const textLinksJson = joinLinksJson(props.linksJson ?? "", ownLinks?.linksJson ?? "");
   const navigation = useNavigation<Navigation>();
   const m = useMessages();
   const windowsDrivePaths = useAtomValue(
@@ -996,6 +1005,7 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
   // apps/mobile: a model mention says what it is, a skill mention opens its instructions.
   const onLinkPress = useCallback(
     (url: string) => {
+      if (ownLinks?.onPress(url) === true) return;
       const mention = mentionTarget?.(url) ?? null;
       if (mention === null) {
         openLink(url);
@@ -1010,7 +1020,7 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
         if (paths !== null) navigation.push("ThreadFile", { ...threadRef, path: paths.open });
       }
     },
-    [mentionTarget, openLink, navigation, threadRef],
+    [ownLinks, mentionTarget, openLink, navigation, threadRef],
   );
   const text = useMemo(() => renderCodexInlineDirectivesAsMarkdown(props.text), [props.text]);
 
@@ -1023,9 +1033,9 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
   );
   const linksJson =
     appIcons.size === 0
-      ? props.linksJson
+      ? textLinksJson
       : joinLinksJson(
-          props.linksJson ?? "",
+          textLinksJson,
           JSON.stringify(
             Array.from(appIcons, ([url, icon]) => markdownAppLink(url, fileLinkColor(theme), icon)),
           ),
@@ -1119,9 +1129,12 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
     hasLinkMenus ? environmentThreadDetails.checkpointSummariesAtom(diffRef) : null,
   );
   const linkMenusJson = useMemo(() => {
-    const links = hasLinkMenus
-      ? threadLinkMenusJson(text, threadRef, directory, workspaceRoot, checkpoints ?? [], m)
-      : "";
+    const links = joinLinksJson(
+      ownLinks?.menusJson ?? "",
+      hasLinkMenus
+        ? threadLinkMenusJson(text, threadRef, directory, workspaceRoot, checkpoints ?? [], m)
+        : "",
+    );
     if (!videoLinks?.aliases.length) return links;
     // Default menus copy the rendered destination, even during streaming.
     const items = [
@@ -1132,9 +1145,20 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
       items.push({ id: "share-video", label: m(msg("Share link")), icon: "square.and.arrow.up" });
     }
     return joinLinksJson(JSON.stringify(videoLinks.aliases.map((url) => ({ url, items }))), links);
-  }, [hasLinkMenus, text, videoLinks, threadRef, directory, workspaceRoot, checkpoints, m]);
+  }, [
+    ownLinks,
+    hasLinkMenus,
+    text,
+    videoLinks,
+    threadRef,
+    directory,
+    workspaceRoot,
+    checkpoints,
+    m,
+  ]);
   const onLinkMenuAction = useCallback(
     (url: string, id: string) => {
+      if (ownLinks?.onMenuAction(url, id) === true) return;
       const target = videoLinks?.targets.get(url);
       if (id === "open-video") return openInlineLink(url);
       if (id === "copy-video" && target) return copyText(target.href);
@@ -1151,6 +1175,7 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
       );
     },
     [
+      ownLinks,
       videoLinks,
       openInlineLink,
       threadRef,
