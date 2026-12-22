@@ -3,6 +3,8 @@ import { msg } from "gt-i18n";
 import { View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
+import { MenuOverlay } from "../../ui/MenuButton.tsx";
+import { usePullRequestActingEnvironment } from "./pullRequestActingEnvironment.ts";
 import { usePullRequestAgent } from "./pullRequestAgent.ts";
 import type { PullRequestParams } from "./pullRequestDiff.ts";
 import { CardGroup, CardRow, SectionHeading } from "./PullRequestUI.tsx";
@@ -17,11 +19,39 @@ export function PullRequestAgentCard(props: {
 }) {
   const agent = usePullRequestAgent(props.params, props.pr);
   const m = useMessages();
-  if (!agent.canAsk && agent.threads.length === 0) return null;
+  const { options, acting, choose } = usePullRequestActingEnvironment(props.params);
+  if (!agent.canAsk && agent.threads.length === 0 && options.length === 0) return null;
   const helpers = agent.actions.filter((action) => action.task !== "ask" && !action.disabled);
   return (
     <View layout={{ gap: 12, paddingLeft: 16, paddingRight: 16, paddingBottom: 20 }}>
       <SectionHeading title={m(msg("Agent"))} />
+      {options.length > 0 ? (
+        <CardGroup>
+          <View key="environment">
+            <CardRow
+              menu
+              title={m(msg("Environment"))}
+              icon="desktopcomputer"
+              value={
+                options.find((option) => option.environmentId === acting.environmentId)?.label ?? ""
+              }
+            />
+            <MenuOverlay
+              accessibilityTitle={m(msg("Environment"))}
+              items={options.map((option) => ({
+                id: option.environmentId,
+                title: option.label,
+                group: m(msg("Environment")),
+                on: option.environmentId === acting.environmentId,
+              }))}
+              onSelect={(id) => {
+                const picked = options.find((option) => option.environmentId === id);
+                if (picked) choose(picked.environmentId);
+              }}
+            />
+          </View>
+        </CardGroup>
+      ) : null}
       {agent.canAsk ? (
         <CardGroup>
           <CardRow
