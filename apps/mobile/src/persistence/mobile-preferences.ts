@@ -136,6 +136,8 @@ export interface Preferences {
   readonly sharedSlotTab?: "pullRequests" | "issues";
   readonly pullRequestHideTestFiles?: boolean;
   readonly pullRequestHideViewedFiles?: boolean;
+  readonly diffIgnoreWhitespace?: boolean;
+  readonly diffLayout?: "stacked" | "split";
   /** Which hidden-by-default PR activity is shown: bot comments and resolved or dismissed ones. */
   readonly pullRequestActivityVisibility?: PullRequestActivityVisibility;
   readonly pullRequestNewestFirst?: boolean;
@@ -271,6 +273,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     sharedSlotTab?: "pullRequests" | "issues";
     pullRequestHideTestFiles?: boolean;
     pullRequestHideViewedFiles?: boolean;
+    diffIgnoreWhitespace?: boolean;
+    diffLayout?: "stacked" | "split";
     pullRequestActivityVisibility?: PullRequestActivityVisibility;
     pullRequestNewestFirst?: boolean;
     pullRequestMergeMethod?: PullRequestMergeMethod;
@@ -360,6 +364,14 @@ function sanitizePreferences(parsed: Preferences): Preferences {
 
   if (typeof parsed.pullRequestHideViewedFiles === "boolean") {
     preferences.pullRequestHideViewedFiles = parsed.pullRequestHideViewedFiles;
+  }
+
+  if (typeof parsed.diffIgnoreWhitespace === "boolean") {
+    preferences.diffIgnoreWhitespace = parsed.diffIgnoreWhitespace;
+  }
+
+  if (parsed.diffLayout === "stacked" || parsed.diffLayout === "split") {
+    preferences.diffLayout = parsed.diffLayout;
   }
 
   if (isPullRequestActivityVisibility(parsed.pullRequestActivityVisibility)) {
