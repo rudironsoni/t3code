@@ -50,7 +50,6 @@ import {
 } from "@t3tools/client-runtime/pull-request-review-drafts";
 import { use, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
 import { AppBar, type AppBarMenu } from "../../components/ui/AppBar";
 import { useContentTopInset } from "../../components/ui/useBarInset";
@@ -83,7 +82,6 @@ import { usePullRequestHandoffs } from "./usePullRequestHandoffs";
 import { subscribePullRequestFileJump } from "./pullRequestFileJump";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
-import { usePullRequestToolbarHeight } from "./usePullRequestToolbarHeight";
 
 type PullRequestFileRouteProps = StaticScreenProps<PullRequestFileParams>;
 
@@ -108,9 +106,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
   const navigation = useNavigation();
   const gt = useGT();
   const messages = useMessages();
-  const insets = useSafeAreaInsets();
   const contentTopInset = useContentTopInset();
-  const [measuredToolbarHeight, setToolbarHeight] = usePullRequestToolbarHeight(insets.bottom);
   const commit = route.params.commit;
   const detail = useEnvironmentQuery(composerPullRequests.detail(requestTarget(route.params)));
   const terminology = sourceControlClients.get(
@@ -605,7 +601,6 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
     filePath: visibleFile?.path,
     menu: diffMenu,
     onOpenFiles: () => navigation.navigate("PullRequestFiles", route.params),
-    onHeightChange: setToolbarHeight,
     selection:
       selection.ranging && selectedLines
         ? {
@@ -624,7 +619,6 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
           }
         : null,
   });
-  const toolbarHeight = controls.compact ? insets.bottom : measuredToolbarHeight;
   const topBar = staleDiff || find.active;
   return (
     <View className="flex-1 android:bg-header ios:bg-screen">
@@ -811,7 +805,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
                   rowHeight={nativeReviewDiffStyle.rowHeight}
                   contentWidth={NATIVE_REVIEW_DIFF_CONTENT_WIDTH}
                   contentInsetTop={topBar ? 0 : contentTopInset}
-                  contentInsetBottom={Platform.OS === "android" ? toolbarHeight : insets.bottom}
+                  contentInsetBottom={controls.bottomInset}
                   contentResetKey={`pull-request:${route.params.environmentId}:${route.params.repository}:${route.params.number}:${commit ?? "all"}`}
                 />
               ) : null}
