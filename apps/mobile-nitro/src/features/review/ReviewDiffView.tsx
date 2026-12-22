@@ -1,5 +1,15 @@
+import type { DiffSearchMarks } from "@t3tools/client-runtime/diff-rows";
 import { T3ReviewDiffView } from "app-t3reviewdiff";
-import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { Platform } from "nitro-ui-core";
+import {
+  type Ref,
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { registerView, type SharedViewProps, viewPropsSetters } from "nitro-ui-renderer";
 
 import { resolveCodeSurfaceMetrics } from "../../state/preferences.logic.ts";
@@ -12,6 +22,7 @@ import {
   NATIVE_REVIEW_DIFF_ROW_HEIGHT,
   type NativeReviewDiffData,
 } from "./nativeReviewDiffAdapter.ts";
+import type { NativeReviewDiffRow } from "./nativeReviewDiffTypes.ts";
 import { useNativeReviewDiffHighlighting } from "./useNativeReviewDiffHighlighting.ts";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
@@ -23,6 +34,7 @@ interface NativeProps extends SharedViewProps {
   collapsedFileIdsJson?: string;
   viewedFileIdsJson?: string;
   selectedRowIdsJson?: string;
+  searchMatchesJson?: string;
   collapsedCommentIdsJson?: string;
   appearanceScheme?: string;
   themeJson?: string;
@@ -60,6 +72,9 @@ const NativeReviewDiff = registerView("T3ReviewDiffView", () => new T3ReviewDiff
   selectedRowIdsJson: (view, value) => {
     view.selectedRowIdsJson = value ?? "[]";
   },
+  searchMatchesJson: (view, value) => {
+    view.searchMatchesJson = value ?? "";
+  },
   collapsedCommentIdsJson: (view, value) => {
     view.collapsedCommentIdsJson = value ?? "[]";
   },
@@ -89,6 +104,26 @@ const NativeReviewDiff = registerView("T3ReviewDiffView", () => new T3ReviewDiff
   },
 });
 
+/** A row to scroll to; another `request` scrolls to the same row again. */
+export interface ReviewDiffScrollTarget {
+  readonly rowId: string;
+  readonly request: number;
+}
+
+/** What the native view takes as a row's index: among all rows, on Android the shown ones. */
+export function nativeRowIndex(
+  rows: ReadonlyArray<NativeReviewDiffRow>,
+  rowId: string,
+  collapsedIds: ReadonlyArray<string>,
+): number {
+  const index = rows.findIndex((row) => row.id === rowId);
+  if (Platform.OS !== "android" || index < 0) return index;
+  const collapsed = new Set(collapsedIds);
+  const hides = (row: NativeReviewDiffRow) =>
+    row.kind !== "file" && row.fileId !== undefined && collapsed.has(row.fileId);
+  return index - rows.slice(0, index).filter(hides).length;
+}
+
 export interface ReviewDiffHandle {
   readonly scrollToFile: (fileId: string) => void;
 }
@@ -98,7 +133,7 @@ interface ReviewDiffEvents {
   readonly onToggleFile?: (fileId: string) => void;
   readonly onToggleViewedFile?: (fileId: string) => void;
   readonly onPressLine?: (rowId: string, gesture: "tap" | "longPress") => void;
-  readonly onPressNotice?: (fileId: string) => void;
+  readonly onPressNotice?: (fileId: string, rowId: string) => void;
   readonly onToggleComment?: (commentId: string) => void;
   readonly onPullToRefresh?: () => void;
 }
@@ -116,10 +151,13 @@ export function ReviewDiffView(
     readonly viewedFileIds: ReadonlyArray<string>;
     /** Rows drawn as selected, such as a review comment's range. */
     readonly selectedRowIds?: ReadonlyArray<string>;
+    /** What a search found, drawn on the code. */
+    readonly searchMarks?: DiffSearchMarks | null;
     readonly collapsedCommentIds?: ReadonlyArray<string>;
     readonly initialFileId?: string;
     /** The row to show first once rows arrive. */
     readonly initialRowIndex?: number;
+    readonly scrollTarget?: ReviewDiffScrollTarget | null;
     /** A source file rather than a diff: no change bar. */
     readonly source?: boolean;
     readonly wordWrap: boolean;
@@ -170,6 +208,11 @@ export function ReviewDiffView(
       ...(props.source === true ? { changeBarWidth: 0 } : {}),
     });
   }, [props.wordWrap, props.source, typography, lineNumberDigits]);
+  const { searchMarks } = props;
+  const searchMatchesJson = useMemo(
+    () => (searchMarks ? JSON.stringify(searchMarks) : ""),
+    [searchMarks],
+  );
   const refreshable = props.onPullToRefresh !== undefined;
   const scheme = dark ? "dark" : "light";
   const collapsedFileIdsKey = props.collapsedFileIds.join("\n");
@@ -203,7 +246,7 @@ export function ReviewDiffView(
     native.setOnPressLine((rowId, _fileId, gesture) =>
       events.current.onPressLine?.(rowId, gesture === "longPress" ? "longPress" : "tap"),
     );
-    native.setOnPressNotice((_rowId, fileId) => events.current.onPressNotice?.(fileId));
+    native.setOnPressNotice((rowId, fileId) => events.current.onPressNotice?.(fileId, rowId));
     native.setOnToggleComment((commentId) => events.current.onToggleComment?.(commentId));
     native.setOnVisibleRowRange((firstRowIndex, lastRowIndex) =>
       highlightingEvents.current.updateVisibleRange({ firstRowIndex, lastRowIndex }),
@@ -245,6 +288,24 @@ export function ReviewDiffView(
     view.setOnPullToRefresh(refreshable ? () => events.current.onPullToRefresh?.() : undefined);
   }, [view, refreshable]);
 
+  const { scrollTarget } = props;
+  const scrollToTarget = useEffectEvent((native: T3ReviewDiffView, rowId: string) => {
+    const row = props.data.rows.find((entry) => entry.id === rowId);
+    if (row === undefined) return;
+    if (row.kind === "file") {
+      native.scrollToFile(row.fileId ?? "", false);
+      return;
+    }
+    // The view scrolls each time its first row changes; left at none, new content starts at the top.
+    native.initialRowIndex = -1;
+    native.initialRowIndex = nativeRowIndex(props.data.rows, rowId, props.collapsedFileIds);
+    native.initialRowIndex = -1;
+  });
+  // After the commit, so a file opened for the target is already unfolded.
+  useEffect(() => {
+    if (view !== null && scrollTarget) scrollToTarget(view, scrollTarget.rowId);
+  }, [view, scrollTarget]);
+
   useImperativeHandle(
     props.handle,
     () => ({ scrollToFile: (fileId) => view?.scrollToFile(fileId, false) }),
@@ -260,6 +321,7 @@ export function ReviewDiffView(
       collapsedFileIdsJson={JSON.stringify(props.collapsedFileIds)}
       viewedFileIdsJson={JSON.stringify(props.viewedFileIds)}
       selectedRowIdsJson={JSON.stringify(props.selectedRowIds ?? [])}
+      searchMatchesJson={searchMatchesJson}
       collapsedCommentIdsJson={JSON.stringify(props.collapsedCommentIds ?? [])}
       appearanceScheme={dark ? "dark" : "light"}
       themeJson={themeJson}
