@@ -16,7 +16,9 @@ import { IssueInvolvement, IssueListSort, IssueListState } from "@t3tools/contra
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
 import {
+  DEFAULT_CLIENT_SETTINGS,
   DiffColorScheme,
+  DiffLayout,
   SidebarProjectGroupingMode,
   ToolCallVisibility,
 } from "@t3tools/contracts/settings";
@@ -284,6 +286,10 @@ const Preferences = Schema.Struct({
   pullRequestListFilters: PullRequestListPreferences,
   pullRequestMergeMethod: Schema.NullOr(PullRequestMergeMethod),
   pullRequestNewestFirst: Schema.Boolean,
+  pullRequestHideTestFiles: Schema.Boolean,
+  pullRequestHideViewedFiles: Schema.Boolean,
+  /** Side by side where the screen is wide enough; stacked everywhere else. */
+  pullRequestDiffLayout: DiffLayout,
   pullRequestSavedViews: Schema.Array(PullRequestSavedView),
   issueSavedViews: Schema.Array(IssueSavedView),
   workingShelfEnabled: Schema.Boolean,
@@ -368,6 +374,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
   pullRequestListFilters: { environmentId: null, controls: {} },
   pullRequestMergeMethod: null,
   pullRequestNewestFirst: true,
+  pullRequestHideTestFiles: false,
+  pullRequestHideViewedFiles: false,
+  pullRequestDiffLayout: DEFAULT_CLIENT_SETTINGS.diffLayout,
   pullRequestSavedViews: [],
   issueSavedViews: [],
   workingShelfEnabled: true,
@@ -552,6 +561,19 @@ export function decodePreferences(raw: string | undefined): Preferences {
     pullRequestNewestFirst: boolOr(
       record.pullRequestNewestFirst,
       DEFAULT_PREFERENCES.pullRequestNewestFirst,
+    ),
+    pullRequestHideTestFiles: boolOr(
+      record.pullRequestHideTestFiles,
+      DEFAULT_PREFERENCES.pullRequestHideTestFiles,
+    ),
+    pullRequestHideViewedFiles: boolOr(
+      record.pullRequestHideViewedFiles,
+      DEFAULT_PREFERENCES.pullRequestHideViewedFiles,
+    ),
+    pullRequestDiffLayout: fieldOr(
+      DiffLayout,
+      record.pullRequestDiffLayout,
+      DEFAULT_PREFERENCES.pullRequestDiffLayout,
     ),
     // One unreadable view drops only itself, as apps/mobile's decoder does.
     pullRequestSavedViews:

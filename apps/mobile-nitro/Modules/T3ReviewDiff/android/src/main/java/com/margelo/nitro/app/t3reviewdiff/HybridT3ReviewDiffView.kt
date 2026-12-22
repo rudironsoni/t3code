@@ -59,6 +59,13 @@ private constructor(
       diffView.setSelectedRowIdsJson(value)
     }
 
+  override var searchMatchesJson: String = ""
+    set(value) {
+      if (field == value) return
+      field = value
+      diffView.setSearchMatchesJson(value)
+    }
+
   override var collapsedCommentIdsJson: String = "[]"
     set(value) {
       if (field == value) return
