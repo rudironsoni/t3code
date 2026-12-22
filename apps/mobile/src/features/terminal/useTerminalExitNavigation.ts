@@ -11,12 +11,22 @@ export function useTerminalExitNavigation(target: {
   readonly environmentId: string;
   readonly threadId: string;
   readonly readFallbackTerminalId: () => string | null;
+  /** A terminal in the side panel switches or closes its tab instead of navigating. */
+  readonly pane?: {
+    readonly onClose: () => void;
+    readonly onSelectTerminal: (terminalId: string) => void;
+  };
 }) {
   const navigation = useNavigation();
   const pendingRef = useRef(false);
 
   const navigateAway = useEffectEvent(() => {
     const fallbackTerminalId = target.readFallbackTerminalId();
+    if (target.pane) {
+      if (fallbackTerminalId !== null) target.pane.onSelectTerminal(fallbackTerminalId);
+      else target.pane.onClose();
+      return;
+    }
     if (fallbackTerminalId !== null) {
       navigation.dispatch(
         StackActions.replace("ThreadTerminal", {
