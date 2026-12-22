@@ -1,4 +1,4 @@
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import { mSource, type M } from "gt-i18n";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -63,6 +63,75 @@ it("keeps flat project-folder rows in send order when threads share a hidden gro
     isWorking: () => false,
   });
   expect(activeThreads.map((row) => row.id)).toEqual(["latest", "middle-grouped", "older-grouped"]);
+});
+
+it("lists a thread group under a heading in each project folder that holds its threads", () => {
+  const thread = (id: string, project: string, minute: number, grouped = true) => ({
+    ...active!,
+    id: ThreadId.make(id),
+    projectId: ProjectId.make(project),
+    createdAt: "2026-06-01T00:00:00.000Z",
+    latestUserAuthoredMessageAt: `2026-06-01T00:0${minute}:00.000Z`,
+    group: grouped ? { id: "shared", name: "Shared" } : null,
+  });
+  const threads = [
+    thread("a-late", "a", 5),
+    // Sent between the group's threads: it must not split them.
+    thread("a-alone", "a", 4, false),
+    thread("a-early", "a", 3),
+    thread("b", "b", 2),
+  ];
+  const rows = (toggledGroupKeys: ReadonlySet<string> = new Set()) => {
+    const layout = buildThreadListItems({
+      threads,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      isWorking: () => false,
+      toggledGroupKeys,
+      selectedThreadKey: `${active!.environmentId}:b`,
+      projectFolders: {
+        groups: ["a", "b"].map((key) => ({
+          key,
+          memberProjectRefs: [
+            { environmentId: active!.environmentId, projectId: ProjectId.make(key) },
+          ],
+        })),
+        collapsedKeys: new Set(),
+        showAllKeys: new Set(),
+      },
+    });
+    return buildThreadListRowItems({ ...layout, pendingTasks: [] });
+  };
+  const labels = (items: ReturnType<typeof rows>) =>
+    items.map((row) =>
+      row.type === "list-thread"
+        ? `${row.item.thread.id}${row.item.groupEnd ? ":end" : ""}`
+        : row.type === "list-group"
+          ? `group:${row.heading.count}`
+          : row.type,
+    );
+  const folder = "list-project-folder";
+  const open = rows();
+  expect(labels(open)).toEqual([
+    folder,
+    "group:2",
+    "a-late",
+    "a-early:end",
+    "a-alone",
+    folder,
+    "group:1",
+    "b:end",
+  ]);
+  expect(new Set(open.map((row) => row.key)).size).toBe(open.length);
+  expect(labels(rows(new Set(["shared"])))).toEqual([
+    folder,
+    "group:2",
+    "a-alone",
+    folder,
+    "group:1",
+    "b:end",
+  ]);
 });
 
 it("swaps Snooze into full swipe without promoting the second button when snooze is gated", () => {
