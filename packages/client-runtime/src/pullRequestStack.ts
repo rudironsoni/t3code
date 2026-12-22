@@ -1,6 +1,8 @@
 import type { PullRequestRef, PullRequestStack } from "@t3tools/contracts/pullRequest";
 import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
-import { mSource, msg, part, plural, type M } from "gt-i18n";
+import { mSource, msg, part, plural, select, type M } from "gt-i18n";
+
+import type { ChangeRequestTermKind } from "./changeRequestTerm.ts";
 
 /** Why a stack cannot merge through a layer; each client words it. */
 export type PullRequestStackMergeBlocker =
@@ -30,6 +32,50 @@ export function pullRequestStackMergeScope(stack: PullRequestStack, number: numb
               ? "missing-revisions"
               : null;
   return { position: position + 1, layers, heads, blocker };
+}
+
+/** What a rebase moves: every unmerged layer, sent as the top layer's `update-branch`. */
+export function pullRequestStackRebaseScope(stack: PullRequestStack) {
+  const layers = stack.layers.filter((layer) => layer.state !== "merged");
+  const heads = layers.flatMap((layer) =>
+    layer.headSha ? [{ number: layer.number, headSha: layer.headSha }] : [],
+  );
+  return {
+    top: stack.layers.at(-1),
+    layers,
+    heads,
+    canRebase:
+      layers.length > 0 &&
+      heads.length === layers.length &&
+      layers.every((layer) => layer.state === "open"),
+  };
+}
+
+export function pullRequestStackRebaseConfirmation(
+  input: { readonly count: number; readonly base: string; readonly term: ChangeRequestTermKind },
+  resolve: M = mSource,
+) {
+  const { count, base, term } = input;
+  return {
+    title: resolve(
+      msg`${plural(
+        { count },
+        {
+          one: part`Rebase ${{ count }} ${select(
+            { term },
+            { mr: "merge request", cr: "change request", other: "pull request" },
+          )}?`,
+          other: part`Rebase ${{ count }} ${select(
+            { term },
+            { mr: "merge requests", cr: "change requests", other: "pull requests" },
+          )}?`,
+        },
+      )}`,
+    ),
+    description: resolve(
+      msg`Rebase the remote branches from bottom to top onto ${{ base }}. This rewrites branch history and may restart checks. If a layer fails, earlier updates remain.`,
+    ),
+  };
 }
 
 /** Saved membership supplies navigation while offline, never revisions for a merge. */
