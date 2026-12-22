@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
 
-import { describePreviewError } from "./errorCodeMessages";
+import { describePreviewError } from "@t3tools/client-runtime/state/previewTabs";
 
 interface Props {
   url: string;
