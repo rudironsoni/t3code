@@ -14,12 +14,12 @@ import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { dismissKeyboard } from "../../ui/uikit.ts";
-import {
-  PullRequestCompletionSuggestions,
-  usePullRequestCompletions,
-} from "./PullRequestCompletions.tsx";
 import { changeRequestTerm, changeRequestTermKind } from "./pullRequestActions.ts";
 import { pullRequestTarget } from "./pullRequestDiff.ts";
+import {
+  PullRequestMarkdownField,
+  usePullRequestMarkdownField,
+} from "./PullRequestMarkdownField.tsx";
 import { usePullRequestPermissions } from "./pullRequestPermissions.ts";
 import { ErrorText, PrimaryButton } from "./PullRequestUI.tsx";
 
@@ -46,16 +46,33 @@ export function PullRequestEditScreen() {
         : (pr?.body ?? null);
   const [draft, setDraft] = useState<string | null>(null);
   const value = draft ?? original ?? "";
-  // Titles take no mentions or references, as in apps/mobile.
-  const completions = usePullRequestCompletions({
-    environmentId: params.environmentId,
-    projectId: params.projectId,
-    support: params.field === "title" ? null : (pr?.capabilities ?? null),
-    onChangeText: setDraft,
-  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
+  const title =
+    params.field === "title"
+      ? m(msg("Edit title"))
+      : params.field === "body"
+        ? m(msg("Edit description"))
+        : m(msg("Edit comment"));
+  const field = usePullRequestMarkdownField({
+    environmentId: params.environmentId,
+    projectId: params.projectId,
+    pr,
+    ownerKey: JSON.stringify([
+      `pr-edit-${params.field}`,
+      params.environmentId,
+      params.projectId,
+      params.repository,
+      params.number,
+      params.field === "comment" ? params.comment.id : null,
+    ]),
+    label: title,
+    ready: original !== null,
+    busy,
+    text: value,
+    onChangeText: setDraft,
+  });
   const allowed =
     params.field === "comment"
       ? permissions.canEditComment(params.comment)
@@ -76,7 +93,7 @@ export function PullRequestEditScreen() {
   const unchanged = draft === null || draft === original;
   const invalid = params.field === "title" && value.trim() === "";
   const save = () => {
-    if (!allowed || unchanged || invalid || inFlight.current) return;
+    if (!allowed || unchanged || invalid || field.blocksSubmission || inFlight.current) return;
     inFlight.current = true;
     dismissKeyboard();
     setBusy(true);
@@ -119,17 +136,11 @@ export function PullRequestEditScreen() {
       }
       if (params.field === "comment") appAtomRegistry.refresh(pullRequests.activity(target));
       else appAtomRegistry.refresh(pullRequests.detail(target));
-      navigation.goBack();
+      if (navigation.isFocused()) navigation.goBack();
     });
   };
   const loadError =
     detailResult._tag === "Failure" && pr === null ? formatQueryError(detailResult.cause) : null;
-  const title =
-    params.field === "title"
-      ? m(msg("Edit title"))
-      : params.field === "body"
-        ? m(msg("Edit description"))
-        : m(msg("Edit comment"));
   return (
     <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
       <NavigationBar
@@ -143,38 +154,45 @@ export function PullRequestEditScreen() {
         paddingHorizontal={16}
         background={theme.screen}
       >
-        <PullRequestCompletionSuggestions key="completions" completions={completions} />
-        <View
-          key="input"
-          style={{ background: theme.groupedCard, cornerRadius: 20 }}
-          layout={{ paddingLeft: 16, paddingRight: 16, paddingTop: 8, paddingBottom: 8 }}
-        >
-          {original === null ? (
-            <View layout={{ height: params.field === "title" ? 44 : 192 }} />
-          ) : (
-            // Keyed so the host's copy fills the field once it loads.
-            <TextInput
-              key="loaded"
-              {...completions.inputProps}
-              multiline={params.field !== "title"}
-              defaultValue={value}
-              placeholder={
-                params.field === "title"
-                  ? m(msg({ context: "field placeholder" })`Title`)
-                  : m(msg("Write in Markdown…"))
-              }
-              layout={
-                params.field === "title"
-                  ? { height: 44 }
-                  : { height: undefined, minHeight: 192, maxHeight: 420 }
-              }
-            />
-          )}
-        </View>
+        {params.field === "title" ? (
+          <View
+            key="input"
+            style={{ background: theme.groupedCard, cornerRadius: 20 }}
+            layout={{ paddingLeft: 16, paddingRight: 16, paddingTop: 8, paddingBottom: 8 }}
+          >
+            {original === null ? (
+              <View layout={{ height: 44 }} />
+            ) : (
+              // Keyed so the host's copy fills the field once it loads.
+              <TextInput
+                key="loaded"
+                onTextChanged={(change) => setDraft(change.text)}
+                defaultValue={value}
+                placeholder={m(msg({ context: "field placeholder" })`Title`)}
+                layout={{ height: 44 }}
+              />
+            )}
+          </View>
+        ) : (
+          <PullRequestMarkdownField
+            key="input"
+            field={field}
+            placeholder={m(msg("Write in Markdown…"))}
+            minHeight={192}
+            maxHeight={420}
+          />
+        )}
         <PrimaryButton
           key="save"
           label={busy ? m(msg("Saving…")) : m(msg("Save"))}
-          enabled={allowed && !unchanged && !invalid && original !== null && !busy}
+          enabled={
+            allowed &&
+            !unchanged &&
+            !invalid &&
+            !field.blocksSubmission &&
+            original !== null &&
+            !busy
+          }
           onPress={save}
         />
         {readOnlyReason === null ? null : (
