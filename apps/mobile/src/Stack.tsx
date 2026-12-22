@@ -887,7 +887,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     ThreadAgents: createNativeStackScreen({
       screen: ThreadAgentsSheet,
-      options: sheetRoute({ detent: 0.5, androidMaxDetent: 0.9 }),
+      options: sheetRoute({ detent: "full" }),
     }),
     LinkedThread: createNativeStackScreen({
       screen: LinkedThreadSheet,
@@ -917,12 +917,12 @@ const RootStackConfig = createWorkspaceStackNavigator({
     GitOverview: createNativeStackScreen({
       screen: GitOverviewSheet,
       linking: `${THREAD_LINKING_PREFIX}/git`,
-      options: sheetRoute({ detent: 0.55 }),
+      options: sheetRoute({ detent: "full" }),
     }),
     ThreadPullRequests: createNativeStackScreen({
       screen: ThreadPullRequestsSheet,
       linking: `${THREAD_LINKING_PREFIX}/pull-requests`,
-      options: sheetRoute({ detent: 0.55 }),
+      options: sheetRoute({ detent: "full" }),
     }),
     GitCommit: createNativeStackScreen({
       screen: GitCommitSheet,
