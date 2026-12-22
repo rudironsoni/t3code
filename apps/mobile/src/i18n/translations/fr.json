@@ -7956,6 +7956,7 @@
   ],
   "3d1fbdefaca61bc6": ["Faire le rebase des branches distantes de bas en haut sur ", ["base"], ". Cela réécrit l’historique des branches et peut relancer les checks. Si une couche échoue, les mises à jour précédentes restent en place."],
   "801cd3f59a6edbbd": "Corriger",
+  "663bcafd7d4f9228": "Supprimer le commentaire ?",
   "592716dc71c8f2b6": "Corriger",
   "b49050ab2461b353": "Demander à l’agent",
   "0288142ab8609450": "Demande sur ces lignes",

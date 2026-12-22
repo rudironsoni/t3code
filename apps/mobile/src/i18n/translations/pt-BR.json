@@ -7896,6 +7896,7 @@
   ],
   "3d1fbdefaca61bc6": ["Faz rebase dos branches remotos, de baixo para cima, sobre ", ["base"], ". Isso reescreve o histórico dos branches e pode reiniciar as verificações. Se uma camada falhar, as atualizações anteriores permanecem."],
   "801cd3f59a6edbbd": "Corrigir",
+  "663bcafd7d4f9228": "Descartar comentário?",
   "592716dc71c8f2b6": "Corrigir",
   "b49050ab2461b353": "Perguntar ao agente",
   "0288142ab8609450": "Pedido sobre estas linhas",
