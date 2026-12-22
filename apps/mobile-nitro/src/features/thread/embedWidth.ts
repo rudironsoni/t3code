@@ -42,6 +42,8 @@ export function useThreadContentInsets(): {
   readonly left: number;
   readonly right: number;
   readonly contentWidth: number;
+  /** The screen's own right safe area, which `right` includes. */
+  readonly safeRight: number;
 } {
   const { width, height } = useScreenSize();
   // Android portrait has no horizontal system bars or cutouts; skipping left/right safe area
@@ -57,7 +59,11 @@ export function useThreadContentInsets(): {
     splitExpanded,
     isAndroid: Platform.OS === "android",
   });
-  return panelWidth === 0 ? sides : { ...sides, right: sides.right + panelWidth };
+  return {
+    ...sides,
+    right: sides.right + panelWidth,
+    safeRight: insets.right,
+  };
 }
 
 /**
