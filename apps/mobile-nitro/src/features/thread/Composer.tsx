@@ -225,7 +225,7 @@ import {
 } from "./sendPresentation.ts";
 import { resolveComposerSendPresentation } from "./sendPresentation.ts";
 import { m as mNow, useFormattingLocale, useMessages } from "../../i18n/messages.ts";
-import { useThreadContentInsets } from "./embedWidth.ts";
+import { ComposerFocusedContext, useIsShortWindow, useThreadContentInsets } from "./embedWidth.ts";
 import { PendingUserInputCard, StopOverlay } from "./RequestCards.tsx";
 import { useBarLineBeside } from "../../ui/bottomInsets.ts";
 
@@ -233,6 +233,8 @@ import { useBarLineBeside } from "../../ui/bottomInsets.ts";
 const BUTTON = 44;
 // About six lines before the draft scrolls inside the composer.
 const MAX_INPUT_HEIGHT = 140;
+// A phone held landscape: about three lines, so the conversation stays in view.
+const SHORT_WINDOW_MAX_INPUT_HEIGHT = 90;
 // apps/mobile's body role; the inset centres one line on the 44 pt buttons.
 const FONT_SIZE = 16;
 const LINE_HEIGHT = 23;
@@ -730,6 +732,7 @@ export const Composer = memo(function Composer(props: {
   const { uiFonts } = useAppearanceTypography();
   const m = useMessages();
   const sides = useThreadContentInsets();
+  const shortWindow = useIsShortWindow();
   const splitExpanded = useIsSplitExpanded();
   const barLine = useBarLineBeside();
   const chromePosture = useIOSChromePosture();
@@ -783,6 +786,7 @@ export const Composer = memo(function Composer(props: {
   } | null>(null);
   // Changes only when the `/`, `$` or `@` word under the caret does, not on every keystroke.
   const [trigger, setTrigger] = useState<ComposerTrigger | null>(null);
+  const [editorFocused, setEditorFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [usageOpenedAt, setUsageOpenedAt] = useState<number | null>(null);
   const [resuming, setResuming] = useState(false);
@@ -1720,7 +1724,9 @@ export const Composer = memo(function Composer(props: {
   const suggestion = suggestionSize?.runId === offerId ? suggestionSize : null;
   const expandedForSuggestion = suggestion?.expanded === true;
   // apps/mobile's expanded editor: a multi-line draft takes the row and the controls move below.
-  const expanded = expandedForSuggestion || (draft !== "" && textSize.expanded);
+  // On a phone held landscape it stays one row tall until it is tapped, to leave the chat in view.
+  const folded = shortWindow && !editorFocused;
+  const expanded = !folded && (expandedForSuggestion || (draft !== "" && textSize.expanded));
   const textHeight =
     draft === ""
       ? (suggestion?.height ?? textSize.height)
@@ -1754,8 +1760,14 @@ export const Composer = memo(function Composer(props: {
     keptAttachments.length > 0 ||
     (expanded && attachments.length > 0) ||
     attachments.some((attachment) => voiceMessageDuration(attachment) !== null);
-  const editorHeight = Math.min(MAX_INPUT_HEIGHT, Math.max(BUTTON, textHeight + 2 * TEXT_INSET));
-  const editorScrolls = textHeight + 2 * TEXT_INSET > MAX_INPUT_HEIGHT;
+  const maxInputHeight = folded
+    ? BUTTON
+    : shortWindow
+      ? SHORT_WINDOW_MAX_INPUT_HEIGHT
+      : MAX_INPUT_HEIGHT;
+  const wantedEditorHeight = Math.max(BUTTON, textHeight + 2 * TEXT_INSET);
+  const editorHeight = Math.min(maxInputHeight, wantedEditorHeight);
+  const editorScrolls = wantedEditorHeight > maxInputHeight;
 
   // apps/mobile's onPasteText: a paste too long for the draft becomes a text attachment.
   const pasteText = async (text: string, state: ComposerEditorState) => {
@@ -2057,7 +2069,9 @@ export const Composer = memo(function Composer(props: {
       />
       <ComposerBacking bottom={composerBottom} />
       {recording || transcribing ? <DictationLevelPill levels={dictation.levels} /> : null}
-      {props.accessory}
+      <ComposerFocusedContext.Provider value={editorFocused}>
+        {props.accessory}
+      </ComposerFocusedContext.Provider>
       {props.run?.userInput ? (
         <PendingUserInputCard
           key={props.run.userInput.requestId}
@@ -2214,9 +2228,10 @@ export const Composer = memo(function Composer(props: {
                 }
                 textPasteThresholdBytes={PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES}
                 maxInputChars={PROVIDER_SEND_TURN_MAX_INPUT_CHARS}
-                {...(props.onFocusChange === undefined
-                  ? {}
-                  : { onFocusChange: props.onFocusChange })}
+                onFocusChange={(focused) => {
+                  setEditorFocused(focused);
+                  props.onFocusChange?.(focused);
+                }}
                 onAttach={(handle) => {
                   editor.current = handle;
                   const text = draftRef.current;
@@ -2231,6 +2246,7 @@ export const Composer = memo(function Composer(props: {
                   );
                   return () => {
                     if (editor.current === handle) editor.current = null;
+                    setEditorFocused(false);
                     props.onFocusChange?.(false);
                   };
                 }}
