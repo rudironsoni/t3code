@@ -24,7 +24,16 @@ private extension T3ReviewDiffView {
       check(abs(top - frame.minY - intra) < 0.01, "\(reason): intra-row position changed")
       check(contentView.verticalOffset == scrollView.contentOffset.y, "Viewport and UIScrollView must agree")
     }
+    setVerticalContentOffset(0, animated: false)
+    for inset: CGFloat in [45, 80] {
+      setContentInsetTop(inset)
+      check(abs(scrollView.contentOffset.y + inset) < 0.01, "Content at its top must stay there when the inset changes")
+    }
     position(7)
+    setContentInsetTop(45)
+    assertPosition(7, "smaller inset")
+    setContentInsetTop(80)
+    assertPosition(7, "larger inset")
     isProgrammaticScrollActive = true
     contentView.isVerticalScrollActive = true
     setStyleJson("{\"wordWrap\":true}")
