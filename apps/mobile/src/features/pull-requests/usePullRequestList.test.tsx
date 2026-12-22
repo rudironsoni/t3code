@@ -87,7 +87,7 @@ function setup(ids: readonly string[], onList: ListOverride | null = null) {
   }));
   let latest: ReturnType<typeof usePullRequestList>;
   function Probe() {
-    const result = usePullRequestList(targets);
+    const result = usePullRequestList(targets, false);
     useLayoutEffect(() => {
       latest = result;
     });
