@@ -676,12 +676,14 @@ function ThreadTerminal(props: {
   }
   const isAccessoryDismissed = accessory.dismissed;
   const isAccessoryVisible = canOperateTerminal && isKeyboardVisible && !isAccessoryDismissed;
+  // Beside the chat the pane remounts on every rotation, and a keyboard it raised mid-rotation comes
+  // up unseen by the keyboard state: no key row, no inset. There the user's tap raises it.
+  const waitsForTap = SHOWCASE_ENABLED || pane !== undefined;
   // Android's terminal owns an EditText; turning off autoFocus also clears its native focus.
   const terminalAutoFocus =
     Platform.OS === "android"
-      ? !isAccessoryDismissed &&
-        (!SHOWCASE_ENABLED || keyboardFocusRequest > 0 || isKeyboardVisible)
-      : !SHOWCASE_ENABLED;
+      ? !isAccessoryDismissed && (!waitsForTap || keyboardFocusRequest > 0 || isKeyboardVisible)
+      : !waitsForTap;
   const terminalBottomInset =
     (isKeyboardVisible ? keyboardHeight : 0) + (isAccessoryVisible ? TERMINAL_ACCESSORY_HEIGHT : 0);
 
