@@ -13,7 +13,12 @@ import { readSearchQueryHistory } from "@t3tools/client-runtime/search-query-his
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { IssueInvolvement, IssueListSort, IssueListState } from "@t3tools/contracts/issue";
 import { PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
-import { SidebarProjectGroupingMode, ToolCallVisibility } from "@t3tools/contracts/settings";
+import {
+  SidebarProjectGroupingMode,
+  DEFAULT_CLIENT_SETTINGS,
+  DiffLayout,
+  ToolCallVisibility,
+} from "@t3tools/contracts/settings";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { MOBILE_THEME_IDS, type MobileThemeId } from "@t3tools/shared/mobileTheme";
@@ -261,6 +266,11 @@ const Preferences = Schema.Struct({
   pullRequestListFilters: PullRequestListPreferences,
   pullRequestMergeMethod: Schema.NullOr(PullRequestMergeMethod),
   pullRequestNewestFirst: Schema.Boolean,
+  pullRequestHideTestFiles: Schema.Boolean,
+  pullRequestHideViewedFiles: Schema.Boolean,
+  pullRequestHideWhitespace: Schema.Boolean,
+  /** Side by side where the screen is wide enough; stacked everywhere else. */
+  pullRequestDiffLayout: DiffLayout,
   pullRequestSavedViews: Schema.Array(PullRequestSavedView),
   issueSavedViews: Schema.Array(IssueSavedView),
   sidebarThreadGroupTint: Schema.Boolean,
@@ -335,6 +345,10 @@ export const DEFAULT_PREFERENCES: Preferences = {
   pullRequestListFilters: { environmentId: null, controls: {} },
   pullRequestMergeMethod: null,
   pullRequestNewestFirst: true,
+  pullRequestHideTestFiles: false,
+  pullRequestHideViewedFiles: false,
+  pullRequestHideWhitespace: DEFAULT_CLIENT_SETTINGS.diffIgnoreWhitespace,
+  pullRequestDiffLayout: DEFAULT_CLIENT_SETTINGS.diffLayout,
   pullRequestSavedViews: [],
   issueSavedViews: [],
   sidebarThreadGroupTint: false,
@@ -504,6 +518,23 @@ export function decodePreferences(raw: string | undefined): Preferences {
     pullRequestNewestFirst: boolOr(
       record.pullRequestNewestFirst,
       DEFAULT_PREFERENCES.pullRequestNewestFirst,
+    ),
+    pullRequestHideTestFiles: boolOr(
+      record.pullRequestHideTestFiles,
+      DEFAULT_PREFERENCES.pullRequestHideTestFiles,
+    ),
+    pullRequestHideViewedFiles: boolOr(
+      record.pullRequestHideViewedFiles,
+      DEFAULT_PREFERENCES.pullRequestHideViewedFiles,
+    ),
+    pullRequestHideWhitespace: boolOr(
+      record.pullRequestHideWhitespace,
+      DEFAULT_PREFERENCES.pullRequestHideWhitespace,
+    ),
+    pullRequestDiffLayout: fieldOr(
+      DiffLayout,
+      record.pullRequestDiffLayout,
+      DEFAULT_PREFERENCES.pullRequestDiffLayout,
     ),
     // One unreadable view drops only itself, as apps/mobile's decoder does.
     pullRequestSavedViews:
