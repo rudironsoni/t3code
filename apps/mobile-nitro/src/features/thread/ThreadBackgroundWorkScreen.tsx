@@ -612,9 +612,10 @@ export function ThreadBackgroundWorkScreen() {
         repository: link.repository,
         number: link.number,
         title: link.snapshot?.title ?? `#${link.number}`,
+        originThreadId: threadRef.threadId,
       });
     },
-    [environmentId, navigation, projectId],
+    [environmentId, navigation, projectId, threadRef],
   );
 
   return (
