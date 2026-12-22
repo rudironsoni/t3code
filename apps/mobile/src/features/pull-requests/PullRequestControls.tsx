@@ -30,7 +30,7 @@ import {
   usePullRequestSelectionLabels,
   type PullRequestSelectionActions,
 } from "./PullRequestSelectionToolbar";
-import { COMPACT_WINDOW_HEIGHT, pullRequestToolbarGap } from "./usePullRequestToolbarHeight";
+import { COMPACT_WINDOW_HEIGHT, PullRequestBottomBar } from "./PullRequestBottomBar";
 
 export function PullRequestCardGroup(props: { readonly children: ReactNode }) {
   return (
@@ -123,7 +123,7 @@ function usePullRequestVerticalControls() {
 }
 
 /**
- * A pull request screen's tools: `bar` for its app bar and `toolbar` over the content's bottom.
+ * A pull request screen's tools: `bar` for its app bar and `toolbar`, laid out after the content.
  * A short window has no toolbar; its main action joins the app bar and the rest the actions menu.
  */
 export function usePullRequestControls(props: {
@@ -137,12 +137,11 @@ export function usePullRequestControls(props: {
   /** The screen's actions menu; the vertical bar shows it here with the toolbar's tools. */
   readonly menu: AppBarMenu;
   readonly onOpenFiles: () => void;
-  readonly onHeightChange: (height: number) => void;
 }): {
   readonly bar: Pick<AppBarProps, "actions" | "menus">;
   readonly toolbar: ReactNode;
-  /** The app bar holds every tool, so nothing floats over the content. */
-  readonly compact: boolean;
+  /** What the content must clear below: the system's inset, unless the toolbar sits there. */
+  readonly bottomInset: number;
 } {
   const navigation = useNavigation();
   const gt = useGT();
@@ -189,18 +188,12 @@ export function usePullRequestControls(props: {
   if (selection && !compact)
     return {
       bar,
-      compact,
-      toolbar: (
-        <PullRequestSelectionToolbar
-          {...selection}
-          verticalControls={verticalControls}
-          onHeightChange={props.onHeightChange}
-        />
-      ),
+      bottomInset: verticalControls ? insets.bottom : 0,
+      toolbar: <PullRequestSelectionToolbar {...selection} verticalControls={verticalControls} />,
     };
   if (selection)
     return {
-      compact,
+      bottomInset: insets.bottom,
       toolbar: null,
       bar: {
         actions: [
@@ -240,7 +233,7 @@ export function usePullRequestControls(props: {
   if (!props.pr)
     return {
       bar,
-      compact,
+      bottomInset: insets.bottom,
       toolbar: verticalControls ? (
         <Toolbar placement="bottom">{createNativeHeaderMenu(props.menu)}</Toolbar>
       ) : null,
@@ -298,7 +291,7 @@ export function usePullRequestControls(props: {
           ]
         : [];
     return {
-      compact,
+      bottomInset: insets.bottom,
       toolbar: null,
       bar: {
         actions:
@@ -330,25 +323,23 @@ export function usePullRequestControls(props: {
       },
     };
   }
-  if (Platform.OS === "android") {
+  if (!verticalControls) {
     const primary = (
       <Button
+        fullWidth
         label={primaryLabel}
         tone="primary"
         disabled={primaryDisabled}
         onPress={primaryPress}
       />
     );
-    const toolbar = (
-      <View
-        pointerEvents="box-none"
-        className="absolute inset-x-0 bottom-0 z-10 items-center px-4 pt-2"
-        style={{ paddingBottom: pullRequestToolbarGap(insets.bottom) }}
-        onLayout={(event) => props.onHeightChange(event.nativeEvent.layout.height)}
-      >
-        <Toolbar>
-          <View className="flex-row items-center gap-2">
-            {showAgentControls ? (
+    return {
+      bar,
+      bottomInset: 0,
+      toolbar: (
+        <PullRequestBottomBar
+          leading={
+            showAgentControls ? (
               <Menu
                 title={gt`AI helpers`}
                 actions={agentActions.map((action) => agent.menuAction(action.task))}
@@ -362,32 +353,31 @@ export function usePullRequestControls(props: {
                   />
                 </View>
               </Menu>
-            ) : null}
-            {showPrimary ? (
-              <View className="min-w-0 shrink">
-                {!pendingReview && chooseThread ? (
-                  <Menu
-                    title={gt`Open thread`}
-                    actions={threadMenuItems}
-                    onPressAction={({ nativeEvent }) => agent.select(nativeEvent.event)}
-                  >
-                    <View pointerEvents="none">{primary}</View>
-                  </Menu>
-                ) : (
-                  primary
-                )}
-              </View>
-            ) : null}
+            ) : null
+          }
+          primary={
+            !showPrimary ? null : !pendingReview && chooseThread ? (
+              <Menu
+                title={gt`Open thread`}
+                actions={threadMenuItems}
+                onPressAction={({ nativeEvent }) => agent.select(nativeEvent.event)}
+              >
+                <View pointerEvents="none">{primary}</View>
+              </Menu>
+            ) : (
+              primary
+            )
+          }
+          trailing={
             <IconButton
               icon="file.diff"
               accessibilityLabel={gt`Changed files`}
               onPress={openFiles}
             />
-          </View>
-        </Toolbar>
-      </View>
-    );
-    return { bar, compact, toolbar };
+          }
+        />
+      ),
+    };
   }
   const primaryControl = showPrimary ? (
     !pendingReview && chooseThread ? (
@@ -396,7 +386,7 @@ export function usePullRequestControls(props: {
         title={primaryLabel}
         accessibilityLabel={primaryLabel}
         variant="prominent"
-        icon={verticalControls ? primaryIcon : undefined}
+        icon={primaryIcon}
         tintColor={colors["--color-prominent-action"]}
         disabled={primaryDisabled}
         separateBackground
@@ -409,7 +399,7 @@ export function usePullRequestControls(props: {
         label={primaryLabel}
         accessibilityLabel={primaryLabel}
         variant="prominent"
-        icon={verticalControls ? primaryIcon : undefined}
+        icon={primaryIcon}
         tintColor={colors["--color-prominent-action"]}
         disabled={primaryDisabled}
         onPress={primaryPress}
@@ -417,59 +407,15 @@ export function usePullRequestControls(props: {
       />
     )
   ) : null;
-  const agentControl = showAgentControls ? (
-    <Toolbar.Menu
-      identifier="pull-request-agent"
-      icon="ellipsis.bubble"
-      title={gt`AI helpers`}
-      accessibilityLabel={agentActionsLabel}
-      disabled={agent.disabled}
-      separateBackground
-    >
-      {agentActions.map((action) =>
-        chooseThread && !action.disabled ? (
-          <Toolbar.Menu key={action.task} title={action.title} icon={action.icon}>
-            {renderThreadMenuItems(agent.threadActions(action.task), agent.select)}
-          </Toolbar.Menu>
-        ) : (
-          <Toolbar.MenuAction
-            key={action.task}
-            icon={action.icon}
-            disabled={action.disabled}
-            onPress={() => agent.start(action.task)}
-          >
-            <Toolbar.Label>{action.title}</Toolbar.Label>
-          </Toolbar.MenuAction>
-        ),
-      )}
-    </Toolbar.Menu>
-  ) : null;
-  const filesControl = (
-    <Toolbar.Button
-      identifier="workspace-trailing-action"
-      icon={{ type: "image", source: require("../../../assets/icons/file-diff.png") }}
-      accessibilityLabel={gt`Changed files`}
-      onPress={openFiles}
-      separateBackground
-    />
-  );
   // The vertical bar never overflows into a menu, and with a Live Activity it fits about three
   // buttons above the workspace tabs: back, the primary action and one menu.
   return {
     bar,
-    compact,
-    toolbar: verticalControls ? (
+    bottomInset: insets.bottom,
+    toolbar: (
       <Toolbar placement="bottom">
         {primaryControl}
         {createNativeHeaderMenu(toolsMenu)}
-      </Toolbar>
-    ) : (
-      <Toolbar placement="bottom">
-        {agentControl}
-        <Toolbar.Spacer flexible />
-        {primaryControl}
-        <Toolbar.Spacer flexible />
-        {filesControl}
       </Toolbar>
     ),
   };
