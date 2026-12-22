@@ -6,7 +6,7 @@ import { msg } from "gt-i18n";
 import { useEffect, useRef, useState } from "react";
 import { useNavigation, useRoute } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
-import { Text, View } from "nitro-ui-renderer";
+import { Text, type TextInputRef, View } from "nitro-ui-renderer";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { t3Platform } from "../../platform/native.ts";
@@ -57,6 +57,7 @@ export function AddEnvironmentScreen() {
   const [code, setCode] = useState(() => parsePairingUrl(linkedPairingUrl).code);
   // Remounts the uncontrolled fields when a scan or a pasted link fills them.
   const [fieldsKey, setFieldsKey] = useState(0);
+  const codeInput = useRef<TextInputRef>(null);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cameraGranted, setCameraGranted] = useState(() => cameraPermission() === "granted");
@@ -123,23 +124,26 @@ export function AddEnvironmentScreen() {
     }
   };
 
-  const submit = () => {
+  // Return on Code passes its own text: an autocorrection applied by that key press is not rendered yet.
+  const submit = (submittedCode = code) => {
     if (connectDisabled) return;
     dismissKeyboard();
     setConnecting(true);
     setError(null);
-    void runAtomCommand(appAtomRegistry, connectPairingUrl, buildPairingUrl(host, code)).then(
-      (result) => {
-        if (!mountedRef.current) return;
-        setConnecting(false);
-        if (result._tag !== "Success") {
-          setError(firstError(result.cause));
-          return;
-        }
-        if (!navigation.isFocused()) return;
-        navigation.goBack();
-      },
-    );
+    void runAtomCommand(
+      appAtomRegistry,
+      connectPairingUrl,
+      buildPairingUrl(host, submittedCode),
+    ).then((result) => {
+      if (!mountedRef.current) return;
+      setConnecting(false);
+      if (result._tag !== "Success") {
+        setError(firstError(result.cause));
+        return;
+      }
+      if (!navigation.isFocused()) return;
+      navigation.goBack();
+    });
   };
 
   const cameraActive = cameraGranted && !scannerPaused;
@@ -183,7 +187,7 @@ export function AddEnvironmentScreen() {
               systemImage: "checkmark",
             },
           ],
-          onSelect: submit,
+          onSelect: () => submit(),
         }}
       />
       <ScrollPage
@@ -278,6 +282,9 @@ export function AddEnvironmentScreen() {
               label={m(msg("Address"))}
               placeholder="192.168.1.100:3773"
               defaultValue={host}
+              autoCorrect={false}
+              returnKeyType="next"
+              onSubmit={() => codeInput.current?.focus()}
               onChange={onHostChange}
             />
             <View layout={{ height: 1, marginLeft: 18 }} style={{ background: theme.separator }} />
@@ -286,6 +293,12 @@ export function AddEnvironmentScreen() {
               label={m(msg({ context: "pairing code field" })`Code`)}
               placeholder={m(msg("Pairing code"))}
               defaultValue={code}
+              autoCorrect={false}
+              returnKeyType="go"
+              onSubmit={submit}
+              inputRef={(input) => {
+                codeInput.current = input;
+              }}
               onChange={(value) => {
                 setCode(value);
                 setError(null);
