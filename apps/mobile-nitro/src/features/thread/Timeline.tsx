@@ -48,9 +48,11 @@ import {
 import {
   type AssistantCitation,
   type ChatAttachment,
+  type ComposerContextRecord,
   type EnvironmentId,
   isThreadMoveMessage,
   MessageId,
+  type OrchestrationMessageContext,
   type OrchestrationV2ProjectedTurnItem,
   type ReviewCommentContextRecord,
   type RunId,
@@ -62,7 +64,12 @@ import {
   assistantCitationsToPlainText,
   collectAssistantCitations,
 } from "@t3tools/shared/assistantCitations";
-import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
+import {
+  collectComposerContextReferences,
+  formatComposerContextHref,
+  parseComposerContextHref,
+  replaceComposerContextReferences,
+} from "@t3tools/shared/composerContextReferences";
 import { blankCodexQuestionFences } from "@t3tools/shared/codexQuestionBlocks";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
@@ -89,6 +96,7 @@ import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { Shimmer } from "../../ui/Shimmer.tsx";
+import { useAppearanceTypography } from "../../ui/fonts.ts";
 import { type Theme, useTheme } from "../../ui/theme.ts";
 import { alert, prompt } from "../../ui/uikit.ts";
 import { AgentRequestCard, isAgentRequestActivityGroup } from "./AgentRequestCards.tsx";
@@ -99,11 +107,18 @@ import {
   citeSelection,
   openQuoteAssistantMessageSheet,
 } from "./AssistantCitationSheet.tsx";
+import { contextLinksJson } from "./composerChips.ts";
 import { ForkButton } from "./ForkButton.tsx";
 import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle.tsx";
-import { MessageMarkdown, useThreadLinkPress } from "./MessageMarkdown.tsx";
+import {
+  MessageMarkdown,
+  openThreadLink,
+  type OwnMessageLinks,
+  useThreadLinkPress,
+} from "./MessageMarkdown.tsx";
 import { useLinkedThreadReach } from "./ThreadAgentsScreen.tsx";
 import { useThreadInspectorPreviewOpener } from "./threadInspectorContext.ts";
+import { messageChipColor, messageTextColor } from "./threadLinkChips.logic.ts";
 import {
   inlineReferencedAttachmentIds,
   userMessageMarkdown,
@@ -484,6 +499,103 @@ export function isAutomationMessage(
   );
 }
 
+const NO_RECORDS: ReadonlyArray<ComposerContextRecord> = [];
+
+/** Where a tap on a context chip leads: a file, a pull request or a thread, else nowhere. */
+function contextLinkTarget(
+  url: string,
+  records: ReadonlyArray<ComposerContextRecord>,
+): string | ScopedThreadRef | null {
+  const id = parseComposerContextHref(url)?.contextId;
+  const record = records.find((entry) => entry.contextId === id);
+  if (record === undefined || "payload" in record) return null;
+  if (record.kind === "mention") return record.path;
+  if (record.kind === "thread") return record;
+  if (record.kind !== "review-comment") return null;
+  // A remark names only its pull request's number; the pull request's own chip has the address.
+  const number = /^pull-request:(\d+)$/u.exec(record.sectionId)?.[1];
+  for (const entry of records) {
+    if (entry.kind !== "review-comment" || !("pullRequest" in entry)) continue;
+    if (String(entry.pullRequest?.number) === number) return entry.pullRequest?.url ?? null;
+  }
+  return null;
+}
+
+function UserMessageMarkdown(props: {
+  readonly threadRef: ScopedThreadRef;
+  readonly workspaceRoot: string | null;
+  readonly text: string;
+  readonly records: ReadonlyArray<ComposerContextRecord> | undefined;
+  readonly reply: OrchestrationV2ProjectedTurnItem | undefined;
+}) {
+  const { threadRef, text, records = NO_RECORDS } = props;
+  const theme = useTheme();
+  const m = useMessages();
+  const { regular, medium } = useAppearanceTypography().nativeUiFonts;
+  const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
+  const openLink = useThreadLinkPress(threadRef, null, props.reply);
+  const ownLinks = useMemo<OwnMessageLinks | undefined>(() => {
+    const references = collectComposerContextReferences(text);
+    if (references.length === 0) return undefined;
+    const body = messageTextColor(theme, "userBubble");
+    const labels = new Map(
+      references.map((reference) => [
+        formatComposerContextHref(reference.kind, reference.contextId),
+        reference.label,
+      ]),
+    );
+    const open = (url: string) => {
+      const target = contextLinkTarget(url, records);
+      if (typeof target === "string") openLink(target);
+      else if (target !== null) openThreadLink(navigation, threadRef, target);
+      return labels.has(url);
+    };
+    return {
+      linksJson: contextLinksJson(references, records, {
+        color: (accent) => (accent === "" ? body : messageChipColor(theme, accent, body)),
+        fontFamily: medium === regular ? "" : medium,
+      }),
+      menusJson: JSON.stringify(
+        [...labels.keys()].map((url) => ({
+          url,
+          items: [
+            ...(contextLinkTarget(url, records) === null
+              ? []
+              : [
+                  {
+                    id: "open-context",
+                    label: m(msg("Open link")),
+                    icon: "arrow.up.right.square",
+                  },
+                ]),
+            {
+              id: "copy-context",
+              label: m(msg({ context: "verb" })`Copy`),
+              icon: "doc.on.doc",
+            },
+          ],
+        })),
+      ),
+      onPress: open,
+      onMenuAction: (url, id) => {
+        if (id === "open-context") return open(url);
+        if (id === "copy-context") copyText(labels.get(url) ?? "");
+        return labels.has(url);
+      },
+    };
+  }, [text, records, theme, m, regular, medium, navigation, openLink, threadRef]);
+  return (
+    <MessageMarkdown
+      threadRef={threadRef}
+      workspaceRoot={props.workspaceRoot}
+      text={text}
+      variant="userBubble"
+      reply={props.reply}
+      {...(ownLinks === undefined ? {} : { ownLinks })}
+    />
+  );
+}
+
 function UserMessageBubbleContent(props: {
   readonly threadRef: ScopedThreadRef;
   readonly citations: ReturnType<typeof collectAssistantCitations>;
@@ -491,6 +603,7 @@ function UserMessageBubbleContent(props: {
   readonly inlineAttachmentIds: ReadonlySet<string>;
   readonly bubbleViews: Map<string, NativeView>;
   readonly mediaWidth: number;
+  readonly context: OrchestrationMessageContext | undefined;
   readonly markdown: string | null;
   readonly text: string;
   readonly shown: string;
@@ -569,11 +682,11 @@ function UserMessageBubbleContent(props: {
         ),
       )}
       {props.markdown !== null ? (
-        <MessageMarkdown
+        <UserMessageMarkdown
           threadRef={props.threadRef}
           workspaceRoot={workspaceRoot}
           text={props.markdown}
-          variant="userBubble"
+          records={props.context?.records}
           reply={props.reply}
         />
       ) : props.text.length > 0 ? (
@@ -674,6 +787,7 @@ const AutomationMessage = memo(function AutomationMessage(props: {
                 bubbleViews={bubbleViews}
                 mediaWidth={mediaWidth}
                 markdown={markdown}
+                context={message.context}
                 text={text}
                 shown={shown}
                 quotes={body.quotes}
@@ -868,6 +982,7 @@ const UserMessage = memo(function UserMessage(props: {
               bubbleViews={bubbleViews}
               mediaWidth={mediaWidth}
               markdown={markdown}
+              context={message.context}
               text={text}
               shown={shown}
               quotes={body.quotes}
