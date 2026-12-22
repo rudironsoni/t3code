@@ -1,3 +1,4 @@
+import { labelNeedsOwnLine } from "@t3tools/client-runtime/field-label";
 import { plainTypedText } from "@t3tools/client-runtime/typed-text";
 import { useGT } from "gt-react-native";
 import { useRef } from "react";
@@ -40,7 +41,7 @@ export function ListInputRow(props: ListInputRowProps) {
   const accessibilityLabel = props.accessibilityLabel ?? props.label ?? "";
   const placeholder = props.stored ? gt`Saved. Type to replace it.` : (props.placeholder ?? "");
   const verbatim = props.keyboard !== undefined;
-  const stacked = fontScale >= 1.5;
+  const stacked = fontScale >= 1.5 || (label !== undefined && labelNeedsOwnLine(label, fontScale));
   const change = (next: string) => {
     if (disabled) return;
     props.onChangeText(

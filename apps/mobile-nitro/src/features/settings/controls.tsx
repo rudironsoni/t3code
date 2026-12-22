@@ -1,5 +1,6 @@
 import { Platform } from "nitro-ui-core";
 import { msg } from "gt-i18n";
+import { labelNeedsOwnLine } from "@t3tools/client-runtime/field-label";
 import { plainTypedText } from "@t3tools/client-runtime/typed-text";
 import { useRef, useState, type ReactNode } from "react";
 import { type RefreshControl, Text, TextInput, View } from "nitro-ui-renderer";
@@ -314,8 +315,8 @@ export function ActionRow(props: {
 }
 
 /**
- * A text field as a row of a grouped card, with its label leading. The input is uncontrolled: give
- * the row a new key to replace its text.
+ * A text field as a row of a grouped card, with its label leading, or above the field when a word
+ * of it is too long. The input is uncontrolled: give the row a new key to replace its text.
  */
 export function FieldRow(props: {
   readonly label?: string;
@@ -337,6 +338,7 @@ export function FieldRow(props: {
   const { label } = props;
   const multiline = props.multiline === true;
   const disabled = props.disabled === true;
+  const stacked = label !== undefined && labelNeedsOwnLine(label);
   const placeholder =
     props.stored === true ? m(msg("Saved. Type to replace it.")) : (props.placeholder ?? "");
   const input =
@@ -365,7 +367,9 @@ export function FieldRow(props: {
                 disabled ? edit.text : plainTypedText(edit.text, edit.proposedText),
             }
           : {})}
-        layout={multiline ? { minHeight: 96 } : { height: label === undefined ? 44 : 48 }}
+        layout={
+          multiline ? { minHeight: 96 } : { height: label === undefined || stacked ? 44 : 48 }
+        }
         style={{ opacity: disabled ? 0.5 : 1 }}
       />
     );
@@ -377,25 +381,35 @@ export function FieldRow(props: {
     );
   }
   return (
-    <View layout={{ flexDirection: "row", alignItems: "center", minHeight: 48, paddingRight: 18 }}>
+    <View
+      layout={
+        stacked
+          ? { paddingRight: 18 }
+          : { flexDirection: "row", alignItems: "center", minHeight: 48, paddingRight: 18 }
+      }
+    >
       <Pressable
         disabled={disabled}
         onPress={() => focus.current?.()}
-        layout={{
-          width: 134,
-          minHeight: 48,
-          justifyContent: "center",
-          paddingLeft: 18,
-          paddingRight: 12,
-          paddingTop: 6,
-          paddingBottom: 6,
-        }}
+        layout={
+          stacked
+            ? { paddingLeft: 18, paddingTop: 12 }
+            : {
+                width: 134,
+                minHeight: 48,
+                justifyContent: "center",
+                paddingLeft: 18,
+                paddingRight: 12,
+                paddingTop: 6,
+                paddingBottom: 6,
+              }
+        }
       >
         <Text fontSize={17} color={theme.foreground} numberOfLines={0}>
           {label}
         </Text>
       </Pressable>
-      <View layout={{ flex: 1 }}>{input}</View>
+      <View layout={stacked ? { paddingLeft: 18 } : { flex: 1 }}>{input}</View>
     </View>
   );
 }

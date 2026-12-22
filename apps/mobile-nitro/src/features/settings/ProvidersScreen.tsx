@@ -9,13 +9,14 @@ import {
 import { msg } from "gt-i18n";
 import { useNavigation } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
+import { View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
 import type { SettingsRoutes } from "../../routes.ts";
 import { environmentPresentations } from "../../state/environments.ts";
 import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
-import { Note, SettingsPage, TextBlock } from "./controls.tsx";
+import { Note, SETTINGS_SECTION_GAP, SettingsPage, TextBlock } from "./controls.tsx";
 import {
   settingsConfigPendingAtom,
   type SettingsTarget,
@@ -68,7 +69,7 @@ function EnvironmentProviders(props: {
   const canAdd = canManage && !!settings && (addableDrivers(target).length > 0 || canBrowse);
   const listed = listedProviders(props.providers, settings);
   return (
-    <>
+    <View layout={{ gap: SETTINGS_SECTION_GAP }}>
       <GroupedSection title={target.label}>
         {canManage ? null : (
           <TextBlock
@@ -107,6 +108,6 @@ function EnvironmentProviders(props: {
       target.serverConfig.managedPolicy?.limits?.providers?.allowedDrivers === undefined ? (
         <TextGeneratorsSection target={target} settings={settings} />
       ) : null}
-    </>
+    </View>
   );
 }

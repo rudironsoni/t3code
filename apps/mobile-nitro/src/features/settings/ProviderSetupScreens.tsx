@@ -66,7 +66,15 @@ import { alert, chooseOption, confirmAlert } from "../../ui/uikit.ts";
 import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts.tsx";
 import { CLAUDE_DRIVER } from "./claudeAccounts.ts";
-import { ActionRow, FieldRow, Note, SettingsPage, TextBlock, ToggleRow } from "./controls.tsx";
+import {
+  ActionRow,
+  FieldRow,
+  Note,
+  SETTINGS_SECTION_GAP,
+  SettingsPage,
+  TextBlock,
+  ToggleRow,
+} from "./controls.tsx";
 import {
   settingsConfigPendingAtom,
   type SettingsTarget,
@@ -515,7 +523,7 @@ function ProviderConfiguration(props: {
   };
 
   return (
-    <>
+    <View layout={{ gap: SETTINGS_SECTION_GAP }}>
       {props.account ? (
         <GroupedSection title={m(msg("Account"))}>{props.account}</GroupedSection>
       ) : null}
@@ -582,7 +590,7 @@ function ProviderConfiguration(props: {
           />
         </GroupedSection>
       ) : null}
-    </>
+    </View>
   );
 }
 

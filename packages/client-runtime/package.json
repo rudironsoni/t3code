@@ -33,6 +33,7 @@
     "./contract-labels": "./src/contractLabels.ts",
     "./mcp-server-form": "./src/mcpServerForm.ts",
     "./typed-text": "./src/typedText.ts",
+    "./field-label": "./src/fieldLabel.ts",
     "./tools-settings": "./src/toolsSettings.ts",
     "./workflows": "./src/workflows.ts",
     "./locales": "./src/locales.ts",
