@@ -47,6 +47,8 @@ interface AdaptiveWorkspaceLayoutValue extends AdaptiveWorkspaceActions {
   readonly nativeInspectorWidth: number;
   /** Android split: the width a workspace page (Usage) opens at; null without columns. */
   readonly workspacePageWidth?: number | null;
+  /** The window inside the side insets the workspace keeps clear of. */
+  readonly workspaceWidth?: number;
 }
 
 /** Changes as panes toggle and the keyboard comes and goes; read it only where that shows. */
