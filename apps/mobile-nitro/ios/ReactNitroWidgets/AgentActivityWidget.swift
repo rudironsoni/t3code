@@ -206,7 +206,7 @@ private struct AgentActivityWidgetView: View {
         Text(emptyMessage)
           .font(.system(size: 12))
           .foregroundStyle(.secondary)
-          .lineLimit(2)
+          .lineLimit(small ? 3 : 2)
       }
       if !accessory {
         Spacer(minLength: 0)
