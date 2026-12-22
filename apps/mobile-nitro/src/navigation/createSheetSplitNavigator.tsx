@@ -73,12 +73,12 @@ import {
 
 export interface SheetSplitNavigationOptions extends SplitNavigationOptions {
   readonly presentation?: Presentation;
+  /** A swipe or a tap beside the sheet no longer closes it, for a screen that asks first. */
+  readonly blocksDismissal?: boolean | undefined;
   /** A sheet's heights as fractions of the largest, smallest first; 1 is full height. */
   readonly sheetDetents?: readonly number[];
   /** On Android, the sheet is only as tall as its page when that is shorter. */
   readonly sheetFitsContent?: boolean;
-  /** A swipe or a tap beside the sheet no longer closes it, for a screen that asks first. */
-  readonly blocksDismissal?: boolean | undefined;
   readonly sharedElementId?: string;
 }
 
