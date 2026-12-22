@@ -5,12 +5,13 @@ import {
   type NavigationMenuItem,
 } from "app-t3uikit";
 import { msg } from "gt-i18n";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";
 import { registerView, type SharedViewProps, viewPropsSetters } from "nitro-ui-renderer";
 
 import { useMessages } from "../i18n/messages.ts";
 import { useInspectorPane } from "../navigation/splitView.ts";
+import { PanelBar, PanelBarContext } from "./PanelBar.tsx";
 import { useTheme } from "./theme.ts";
 
 interface NativeProps extends SharedViewProps {
@@ -188,6 +189,8 @@ export function NavigationBar(props: {
     readonly onActiveChange?: (active: boolean) => void;
     /** Called with the field's text when the keyboard's Search key is pressed. */
     readonly onSubmit?: (text: string) => void;
+    /** The search under way, for a side panel's row that opens again with its field in it. */
+    readonly text?: string;
     /** Lets the screen fill this bar's field. */
     readonly field?: SearchField;
   };
@@ -262,6 +265,7 @@ export function NavigationBar(props: {
 }) {
   const { search, filters, actions, title, menu, menus, confirm } = props;
   const inspectorPane = useInspectorPane();
+  const panelBar = useContext(PanelBarContext);
   const m = useMessages();
   const theme = useTheme();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -294,7 +298,7 @@ export function NavigationBar(props: {
       ? []
       : [{ id: CONFIRM_ACTION, title: confirm.label, systemImage: "checkmark" }]),
     ...(hasInspectorClose
-      ? [{ id: "inspector-close", title: m(msg("Close")), systemImage: "xmark" }]
+      ? [{ id: "inspector-close", title: m(msg("Close")), systemImage: "sidebar.right" }]
       : []),
   ];
   const allMenuLookup: ReadonlyArray<MenuItem> = [
@@ -342,10 +346,13 @@ export function NavigationBar(props: {
           timer.current = setTimeout(() => search.onChange(text), search.debounceMs);
         };
   const baseMinimization = props.minimization ?? "never";
+  // iOS reads these header options as suffixes, to keep them out of the native spec.
   const nativeMinimization =
-    Platform.OS === "ios" && props.itemStyle === "standard"
-      ? `${baseMinimization}:standard`
-      : baseMinimization;
+    Platform.OS !== "ios"
+      ? baseMinimization
+      : baseMinimization +
+        (props.itemStyle === "standard" ? ":standard" : "") +
+        (inspectorPane?.overBottomBar === true ? ":topsearch" : "");
   const hasSearch = search !== undefined;
   const hasSearchActive = search?.onActiveChange !== undefined;
   const hasSearchSubmit = search?.onSubmit !== undefined;
@@ -420,6 +427,31 @@ export function NavigationBar(props: {
   // Inactive backgrounded inspector panes must not compete for the inspector navigation bar.
   if (inspectorPane !== null && !inspectorPane.active) {
     return null;
+  }
+  if (panelBar !== null) {
+    return (
+      <PanelBar
+        strip={panelBar.strip}
+        actions={effectiveActions}
+        menuItems={effectiveMenuItems}
+        menuTitle={effectiveMenuTitle}
+        filters={filters?.items ?? []}
+        search={
+          search === undefined
+            ? undefined
+            : {
+                placeholder: search.placeholder,
+                onChange: search.onChange,
+                debounceMs: search.debounceMs,
+                onActiveChange: search.onActiveChange,
+                onSubmit: search.onSubmit,
+                text: search.text ?? "",
+              }
+        }
+        onAction={onAction}
+        onFilter={filters?.onSelect}
+      />
+    );
   }
   return (
     <NativeNavigationBar

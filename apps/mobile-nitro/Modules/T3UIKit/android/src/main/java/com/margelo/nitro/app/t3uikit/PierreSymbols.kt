@@ -172,6 +172,7 @@ internal val PIERRE_SYMBOLS: Map<String, String> = mapOf(
   "play.fill" to "ic_pierre_play_fill",
   "plus" to "ic_pierre_plus",
   "plus.bubble" to "ic_pierre_comment_plus",
+  "plus.forwardslash.minus" to "ic_pierre_squircle_diffstat",
   "plus.magnifyingglass" to "ic_pierre_magnifying_glass_plus",
   "plusminus" to "ic_pierre_squircle_diffstat",
   "point.3.connected.trianglepath.dotted" to "ic_pierre_webhook",
