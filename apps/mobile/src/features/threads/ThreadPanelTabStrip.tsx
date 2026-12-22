@@ -66,12 +66,15 @@ export function ThreadPanelTabStrip(props: {
     (width ?? ownWidth) - (more.length > 0 ? OPEN_TAB_WIDTH : 0),
   );
   const scroll = useRef<ScrollViewInstance>(null);
-  const shownX = shown?.x ?? 0;
-  const reveal = () => scroll.current?.scrollTo({ x: shownX, animated: true });
+  const [contentWidth, setContentWidth] = useState(0);
+  // UIKit does not clamp a programmatic offset, so one past the content's end would leave the open
+  // tab cut off at the left with empty strip after it.
+  const offset =
+    shown === undefined ? 0 : Math.max(0, Math.min(shown.x, contentWidth - shown.width));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves the native scroll view
   useEffect(() => {
-    scroll.current?.scrollTo({ x: shownX, animated: true });
-  }, [scroll, shownX]);
+    scroll.current?.scrollTo({ x: offset, animated: true });
+  }, [offset]);
   return (
     <View
       onLayout={(event) => setOwnWidth(event.nativeEvent.layout.width)}
@@ -82,8 +85,7 @@ export function ThreadPanelTabStrip(props: {
         <ScrollView
           ref={scroll}
           horizontal
-          onLayout={reveal}
-          onContentSizeChange={reveal}
+          onContentSizeChange={(contentSizeWidth) => setContentWidth(contentSizeWidth)}
           showsHorizontalScrollIndicator={false}
           contentContainerClassName="items-center gap-1"
           decelerationRate="fast"
