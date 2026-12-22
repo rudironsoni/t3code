@@ -16,6 +16,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { Menu } from "../../components/ui/Menu";
 import { PullRequestAvatar } from "./PullRequestPresentation";
 import { PullRequestCardRow } from "./PullRequestControls";
+import { PullRequestHandoffPress } from "./PullRequestAgentMenu";
 import { PullRequestAgentRow } from "./PullRequestAgentRow";
 import { PullRequestGlyph } from "./pullRequestGlyphs";
 import { composerPullRequests } from "../../state/pull-requests";
@@ -33,6 +34,7 @@ import {
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
 import { usePullRequestAction } from "./usePullRequestAction";
 import { usePullRequestAgentActions } from "./usePullRequestAgentActions";
+import { usePullRequestHandoffs } from "./usePullRequestHandoffs";
 
 type RowProps = { readonly pr: PullRequestDetail; readonly params: PullRequestParams };
 const STATUS_ACTIONS: readonly PullRequestAction[] = [
@@ -135,6 +137,8 @@ export function PullRequestChecksRow(props: RowProps) {
   const m = useMessages();
   const checks = pullRequestChecksSummary(props.pr, m);
   const action = usePullRequestAction(props.params, props.pr);
+  const agent = usePullRequestHandoffs(props.params, props.pr);
+  const canFix = props.pr.state === "open" && agent.available;
   const definition = sourceControlClients.get(props.pr.provider);
   return (
     <Animated.View layout={PR_ROW_LAYOUT}>
@@ -190,7 +194,8 @@ export function PullRequestChecksRow(props: RowProps) {
             .map((check) => {
               const status = checkStatus(check, m);
               const url = check.url;
-              return (
+              const fixable = canFix && isFailingCheck(check);
+              const row = (
                 <PullRequestCardRow
                   key={`${check.name}:${url}`}
                   title={check.name}
@@ -199,7 +204,29 @@ export function PullRequestChecksRow(props: RowProps) {
                   value={status.label}
                   detail={check.description ?? undefined}
                   onPress={url ? () => void tryOpenExternalUrl(url, "pull-request") : undefined}
+                  last={fixable}
                 />
+              );
+              if (!fixable) return row;
+              return (
+                <View
+                  key={`${check.name}:${url}`}
+                  className="flex-row items-center border-b border-border-subtle"
+                >
+                  <View className="min-w-0 flex-1">{row}</View>
+                  <PullRequestHandoffPress
+                    agent={agent}
+                    kind="fix"
+                    accessibilityLabel={gt`Fix ${{ check: check.name }}`}
+                    className="min-h-11 flex-row items-center gap-1.5 pr-4 pl-2"
+                    run={(destination) => void agent.fix(destination, { kind: "check", check })}
+                  >
+                    <SymbolView name="hammer" size={14} tintColorClassName="accent-primary-text" />
+                    <Text className="text-xs font-t3-medium text-primary-text">
+                      {gt({ context: "verb, fix a review finding" })`Fix`}
+                    </Text>
+                  </PullRequestHandoffPress>
+                </View>
               );
             })}
           {!props.pr.checks.length ? (
