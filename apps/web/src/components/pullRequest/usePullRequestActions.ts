@@ -16,7 +16,7 @@ import type {
   ScopedProjectRef,
   ScopedThreadRef,
 } from "@t3tools/contracts";
-import { useMessages, msg, select, plural, part } from "gt-react";
+import { useMessages, msg, select } from "gt-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -41,7 +41,12 @@ import { trackPendingDraftCheckout } from "~/lib/draftWorkspaceDefaults";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 
-import type { MessageResolver } from "~/i18n/messages";
+import {
+  pullRequestActionFailureHints,
+  pullRequestActionFailureLabels,
+  pullRequestActionSuccessLabels,
+  pullRequestCloseBatchTitle,
+} from "@t3tools/client-runtime/pull-request-action-copy";
 
 import { toastManager } from "../ui/toast";
 import { offHeadPullRequestCheckoutToast } from "./pullRequestCheckoutToast";
@@ -53,7 +58,7 @@ import {
 } from "./pullRequestDetail.logic";
 import { pullRequestEntryKey } from "./pullRequestList.logic";
 
-import { changeRequestTermKind, type ChangeRequestTermKind } from "./changeRequestTerm";
+import { changeRequestTermKind } from "./changeRequestTerm";
 
 export function usePullRequestDefaultMergeMethodResolver(
   environmentId: EnvironmentId,
@@ -84,153 +89,6 @@ export function usePullRequestDefaultMergeMethodResolver(
     return legacyOverrides[key];
   };
 }
-
-const actionSuccessLabels = (
-  term: ChangeRequestTermKind,
-  m: MessageResolver,
-): Record<PullRequestAction, string> => ({
-  merge: m(msg("Merge requested")),
-  ready: m(msg("Marked ready for review")),
-  draft: m(msg("Converted to draft")),
-  close: m(
-    msg`${select(
-      { term },
-      {
-        mr: "Merge request",
-        cr: "Change request",
-        other: "Pull request",
-      },
-    )} closed`,
-  ),
-  reopen: m(
-    msg`${select(
-      { term },
-      {
-        mr: "Merge request",
-        cr: "Change request",
-        other: "Pull request",
-      },
-    )} reopened`,
-  ),
-  "update-branch": m(msg("Branch updated with the base branch")),
-  "enable-auto-merge": m(msg("Auto-merge enabled")),
-  "disable-auto-merge": m(msg("Auto-merge disabled")),
-  revert: m(
-    msg`Revert ${select(
-      { term },
-      {
-        mr: "merge request",
-        cr: "change request",
-        other: "pull request",
-      },
-    )} opened`,
-  ),
-  "delete-branch": m(msg("Branch deleted")),
-  "approve-workflows": m(msg("Workflows approved")),
-});
-
-const actionFailureLabels = (
-  term: ChangeRequestTermKind,
-  m: MessageResolver,
-): Record<PullRequestAction, string> => ({
-  merge: m(
-    msg`Could not merge this ${select(
-      { term },
-      {
-        mr: "merge request",
-        cr: "change request",
-        other: "pull request",
-      },
-    )}`,
-  ),
-  ready: m(msg("Could not mark this ready for review")),
-  draft: m(msg("Could not convert this to a draft")),
-  close: m(
-    msg`Could not close this ${select(
-      { term },
-      {
-        mr: "merge request",
-        cr: "change request",
-        other: "pull request",
-      },
-    )}`,
-  ),
-  reopen: m(
-    msg`Could not reopen this ${select(
-      { term },
-      {
-        mr: "merge request",
-        cr: "change request",
-        other: "pull request",
-      },
-    )}`,
-  ),
-  "update-branch": m(msg("Could not update this branch")),
-  "enable-auto-merge": m(msg("Could not enable auto-merge")),
-  "disable-auto-merge": m(msg("Could not disable auto-merge")),
-  revert: m(
-    msg`Could not open a revert ${select(
-      { term },
-      {
-        mr: "merge request",
-        cr: "change request",
-        other: "pull request",
-      },
-    )}`,
-  ),
-  "delete-branch": m(msg("Could not delete this branch")),
-  "approve-workflows": m(msg("Could not approve workflows")),
-});
-
-const actionFailureHints = (
-  term: ChangeRequestTermKind,
-  m: MessageResolver,
-): Record<PullRequestAction, string> => ({
-  merge: m(
-    msg(
-      "The host refused the merge. Check that you have write access, that the checks it requires have passed, and that the branch is not conflicting.",
-    ),
-  ),
-  ready: m(msg("The host refused it. Check that you have write access to this repository.")),
-  draft: m(msg("The host refused it. Check that you have write access to this repository.")),
-  close: m(msg("The host refused it. Check that you have write access, or that you opened it.")),
-  reopen: m(
-    msg("The host refused it. Check that you have write access, and that the branch still exists."),
-  ),
-  "update-branch": m(
-    msg(
-      "The host refused it. Check that you have write access, and that the base branch has not diverged in a way the host cannot merge.",
-    ),
-  ),
-  "enable-auto-merge": m(
-    msg(
-      "The host refused it. Check that auto-merge is enabled for this repository and that you have write access.",
-    ),
-  ),
-  "disable-auto-merge": m(
-    msg("The host refused it. Check that you have write access to this repository."),
-  ),
-  revert: m(
-    msg`The host refused it. Check that you have write access and that this ${select(
-      { term },
-      {
-        mr: "merge request",
-        cr: "change request",
-        other: "pull request",
-      },
-    )} was merged on the host.`,
-  ),
-  "delete-branch": m(
-    msg(
-      "The host refused it. Check that you have write access to the source repository and that the branch has not moved since this page loaded.",
-    ),
-  ),
-  "approve-workflows": m(
-    msg(
-      "The host refused it. Check that you have Actions write access and that these workflow runs are still awaiting approval.",
-    ),
-  ),
-});
 
 export function usePullRequestActionRunner({
   environmentId,
@@ -290,10 +148,10 @@ export function usePullRequestActionRunner({
     if (result._tag === "Failure") {
       toastManager.add({
         type: "error",
-        title: actionFailureLabels(changeRequestTermKind(terminology), m)[action],
+        title: pullRequestActionFailureLabels(changeRequestTermKind(terminology), m)[action],
         description: readableFailure(
           squashAtomCommandFailure(result),
-          actionFailureHints(changeRequestTermKind(terminology), m)[action],
+          pullRequestActionFailureHints(changeRequestTermKind(terminology), m)[action],
         ),
       });
       onFailure?.(action);
@@ -301,7 +159,7 @@ export function usePullRequestActionRunner({
     }
     toastManager.add({
       type: "success",
-      title: actionSuccessLabels(changeRequestTermKind(terminology), m)[action],
+      title: pullRequestActionSuccessLabels(changeRequestTermKind(terminology), m)[action],
     });
     onSuccess?.(action, result.value);
   };
@@ -342,7 +200,7 @@ export function usePullRequestCloseBatch(
         setClosingKeys(new Set(pending.current));
         if (result._tag === "Failure") {
           failures.push(
-            `#${entry.number}: ${readableFailure(squashAtomCommandFailure(result), actionFailureHints(changeRequestTermKind(sourceControlClients.get(entry.provider).changeRequest), m).close)}`,
+            `#${entry.number}: ${readableFailure(squashAtomCommandFailure(result), pullRequestActionFailureHints(changeRequestTermKind(sourceControlClients.get(entry.provider).changeRequest), m).close)}`,
           );
           return;
         }
@@ -353,26 +211,7 @@ export function usePullRequestCloseBatch(
     const closed = outcomes.filter(Boolean).length;
     toastManager.add({
       type: failures.length > 0 ? "error" : "success",
-      title:
-        failures.length > 0
-          ? m(
-              msg`${plural(
-                { total: batch.length },
-                {
-                  one: part`Closed ${{ closed }} of ${{ total: batch.length }} pull request`,
-                  other: part`Closed ${{ closed }} of ${{ total: batch.length }} pull requests`,
-                },
-              )}`,
-            )
-          : m(
-              msg`${plural(
-                { closed },
-                {
-                  one: part`Closed ${{ closed }} pull request`,
-                  other: part`Closed ${{ closed }} pull requests`,
-                },
-              )}`,
-            ),
+      title: pullRequestCloseBatchTitle(closed, batch.length, m),
       ...(failures.length > 0 ? { description: failures.slice(0, 3).join("\n") } : {}),
     });
   };

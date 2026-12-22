@@ -1,18 +1,4 @@
-import type { FileDiffMetadata } from "@pierre/diffs";
-import type { PullRequestDiffSide } from "@t3tools/contracts";
-
-/** Only rendered hunks can anchor comments; list others off-diff. */
-export function isLineInFileDiff(
-  file: FileDiffMetadata,
-  side: PullRequestDiffSide,
-  line: number,
-): boolean {
-  return file.hunks.some((hunk) =>
-    side === "left"
-      ? line >= hunk.deletionStart && line < hunk.deletionStart + hunk.deletionCount
-      : line >= hunk.additionStart && line < hunk.additionStart + hunk.additionCount,
-  );
-}
+export { isLineInFileDiff } from "@t3tools/client-runtime/diff-review-comment";
 
 export function getFileViewedRange<T extends { readonly fileKey: string }>(
   files: ReadonlyArray<T>,

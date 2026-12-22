@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   appendPullRequestAgentPrompt,
+  pullRequestAgentPrompt,
   pullRequestAgentThread,
   pullRequestComposerContext,
   type PullRequestAgentTask,
@@ -179,7 +180,7 @@ export function usePullRequestAgent(params: PullRequestParams, pr: PullRequestDe
       );
       return;
     }
-    const prompt = appendPullRequestAgentPrompt("", task, terminology);
+    const prompt = appendPullRequestAgentPrompt("", pullRequestAgentPrompt(task, terminology));
     if (prompt !== "") queueComposerDraft(ref, prompt);
     if (thread === undefined) navigation.push("NewChat");
     else openThread(thread);

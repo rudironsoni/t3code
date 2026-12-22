@@ -260,11 +260,19 @@
     "./composer-editor/selection": "./src/composerEditor/selection.ts",
     "./composer-editor/attachment-insertion": "./src/composerEditor/attachmentInsertion.ts",
     "./composer-editor/markdown-math": "./src/composerEditor/markdownMath.ts",
+    "./pull-request-handoff": "./src/pullRequestHandoff.ts",
     "./diff-review-comment": "./src/diffReviewComment.ts",
     "./diff-context": "./src/diffContext.ts",
     "./diff-whitespace": "./src/diffWhitespace.ts",
     "./diff-rows": "./src/diffRows.ts",
-    "./review-comment-context": "./src/reviewCommentContext.ts"
+    "./pull-request-list-actions": "./src/pullRequestListActions.ts",
+    "./pull-request-list-groups": "./src/pullRequestListGroups.ts",
+    "./pull-request-environments": "./src/pullRequestEnvironments.ts",
+    "./change-request-term": "./src/changeRequestTerm.ts",
+    "./pull-request-action-copy": "./src/pullRequestActionCopy.ts",
+    "./review-comment-context": "./src/reviewCommentContext.ts",
+    "./pull-request-remarks": "./src/pullRequestRemarks.ts",
+    "./pull-request-file-filter": "./src/pullRequestFileFilter.ts"
   },
   "scripts": {
     "test": "vp test run"

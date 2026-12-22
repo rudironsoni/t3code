@@ -6,6 +6,7 @@ import {
   type EnvironmentId,
   type PullRequestListEntry,
   type PullRequestListResult,
+  type SourceControlProviderKind,
 } from "@t3tools/contracts";
 import { foldPullRequestCompletionSearch } from "@t3tools/shared/pullRequestComposerTrigger";
 import * as Schema from "effect/Schema";
@@ -32,7 +33,17 @@ export const PullRequestListControls = Schema.Struct({
   filters: PullRequestListFilters,
   projectId: Schema.optional(Schema.String),
   projectEnvironmentId: Schema.optional(Schema.String),
-  sort: Schema.Literals(["updated", "created", "oldest"]),
+  host: Schema.optional(Schema.String),
+  sort: Schema.Literals([
+    "updated",
+    "created",
+    "oldest",
+    // Applied by `groupPullRequestList`, within each group.
+    "ready",
+    "blocked",
+    "largest",
+    "smallest",
+  ]),
 });
 export type PullRequestListControls = typeof PullRequestListControls.Type;
 
@@ -188,6 +199,88 @@ export interface PullRequestListAnsweredHead {
   readonly head: Pick<PullRequestListResult, "errors" | "providers" | "viewers">;
 }
 
+export interface PullRequestListHost {
+  readonly host: string;
+  readonly kind: SourceControlProviderKind;
+}
+
+/**
+ * `known` plus the signed-in hosts these answers read. An answer narrowed to one host names only
+ * that one, so a list keeps the hosts it saw before.
+ */
+export function pullRequestListHosts(
+  known: readonly PullRequestListHost[],
+  answeredHeads: readonly PullRequestListAnsweredHead[],
+): readonly PullRequestListHost[] {
+  const hosts = new Map(known.map((held) => [held.host.toLowerCase(), held]));
+  for (const { host, kind, configured } of answeredHeads.flatMap(({ head }) => head.providers)) {
+    const key = host.toLowerCase();
+    if (configured && !hosts.has(key)) hosts.set(key, { host, kind });
+  }
+  return [...hosts.values()].sort((left, right) => left.host.localeCompare(right.host));
+}
+
+const sameHost = (left: string | undefined, right: string | undefined) =>
+  left?.toLowerCase() === right?.toLowerCase();
+
+/**
+ * The controls once a host is picked, or cleared with undefined. A project on another of the
+ * listed hosts goes, since the two together match nothing. One whose remote names no listed host,
+ * like an SSH alias, stays: its host is not known here.
+ */
+export function withPullRequestListHost(
+  controls: PullRequestListControls,
+  host: string | undefined,
+  hosts: readonly { readonly host: string }[],
+  projects: readonly {
+    readonly id: string;
+    readonly environmentId: string;
+    readonly repositoryIdentity?: { readonly canonicalKey?: string | undefined } | null | undefined;
+  }[],
+): PullRequestListControls {
+  const projectHost = projects
+    .find(
+      (project) =>
+        project.id === controls.projectId &&
+        project.environmentId === controls.projectEnvironmentId,
+    )
+    ?.repositoryIdentity?.canonicalKey?.split("/")[0];
+  const elsewhere =
+    host !== undefined &&
+    !sameHost(projectHost, host) &&
+    hosts.some((known) => sameHost(known.host, projectHost));
+  return {
+    ...controls,
+    host,
+    ...(elsewhere ? { projectId: undefined, projectEnvironmentId: undefined } : {}),
+  };
+}
+
+/**
+ * What a host filter offers: nothing while there is only one host and it is not picked. Hosts of
+ * the same provider go by their address.
+ */
+export function pullRequestHostChoices(
+  hosts: readonly PullRequestListHost[],
+  selected: string | undefined,
+): readonly { readonly host: string; readonly label: string }[] {
+  if (hosts.length < 2 && selected === undefined) return [];
+  const choices = hosts.map(({ host, kind }) => ({
+    host,
+    label:
+      hosts.filter((other) => other.kind === kind).length > 1
+        ? host
+        : sourceControlClients.get(kind).label,
+  }));
+  return selected === undefined ||
+    includesIgnoringCase(
+      hosts.map(({ host }) => host),
+      selected,
+    )
+    ? choices
+    : [...choices, { host: selected, label: selected }];
+}
+
 /**
  * Canonical repository keys (`host/path`, lowercased) mapped to the lowercased viewer logins that
  * listed them without error on a connected environment, so an offline environment's cached rows do
@@ -302,6 +395,7 @@ export function filterPullRequestList<
     if (controls.projectId && entry.projectId !== controls.projectId) return false;
     if (controls.projectEnvironmentId && entry.environmentId !== controls.projectEnvironmentId)
       return false;
+    if (controls.host && normalize(entry.host) !== normalize(controls.host)) return false;
     const viewerKey = entry.environmentId ? `${entry.environmentId} ${entry.host}` : entry.host;
     // A row read as another account on its host names that account.
     const viewer = entry.viewer ?? viewers[viewerKey];
@@ -393,6 +487,7 @@ export function pullRequestViewMatches(
         ?.map((group) => [...group].sort())
         .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
       controls.filters.excludedLabels ? [...controls.filters.excludedLabels].sort() : undefined,
+      controls.host?.toLowerCase(),
     ]);
   return key(view) === key(scope);
 }

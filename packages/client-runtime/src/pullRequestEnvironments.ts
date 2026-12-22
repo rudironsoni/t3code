@@ -1,7 +1,4 @@
-import {
-  pullRequestRepositoryKey,
-  type AssignableProject,
-} from "@t3tools/client-runtime/pull-request-list-merge";
+import { pullRequestRepositoryKey, type AssignableProject } from "./pullRequestListMerge.ts";
 import type { EnvironmentId, EnvironmentMachineKind, ProjectId } from "@t3tools/contracts";
 
 export interface PickableEnvironment {
