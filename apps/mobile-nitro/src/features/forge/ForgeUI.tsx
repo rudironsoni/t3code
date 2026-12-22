@@ -10,6 +10,11 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { colorWithAlpha, useTheme } from "../../ui/theme.ts";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
+import {
+  DictationButtons,
+  DictationStatus,
+  useTextFieldDictation,
+} from "../voice/TextFieldDictation.tsx";
 
 /** Label names on a tinted pill; colors are the host's six-digit hex when it sends one. */
 export function LabelPills(props: {
@@ -127,6 +132,10 @@ const SEND_SIZE = 40;
  */
 export function CommentComposer(props: {
   readonly placeholder: string;
+  /** Identifies the draft among every field that takes dictation. */
+  readonly ownerKey: string;
+  /** Names the draft in the dictation pill. */
+  readonly label: string;
   /** Defaults to the bottom safe area. */
   readonly bottomInset?: number;
   readonly onSend: (body: string) => Promise<string | null>;
@@ -140,7 +149,18 @@ export function CommentComposer(props: {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const canSend = draft.trim() !== "" && !sending;
+  const dictation = useTextFieldDictation({
+    ownerKey: props.ownerKey,
+    label: props.label,
+    inputRef: input,
+    text: draft,
+    onChangeText: (text) => {
+      draftRef.current = text;
+      setDraft(text);
+    },
+    disabled: sending,
+  });
+  const canSend = draft.trim() !== "" && !sending && !dictation.blocksSubmission;
 
   const send = () => {
     if (!canSend) return;
@@ -181,7 +201,13 @@ export function CommentComposer(props: {
           {error}
         </Text>
       )}
+      {dictation.state.phase === "idle" ? null : (
+        <View layout={{ paddingLeft: 16, paddingRight: 16 }}>
+          <DictationStatus dictation={dictation} />
+        </View>
+      )}
       <LiquidGlassView
+        tintColor={theme.screen}
         style={{
           cornerRadius: COMPOSER_MIN_HEIGHT / 2,
           ...(Platform.OS === "android"
@@ -208,7 +234,9 @@ export function CommentComposer(props: {
           multiline
           defaultValue={draft}
           placeholder={props.placeholder}
+          onSelectionChanged={dictation.trackSelection}
           onTextChanged={(change) => {
+            dictation.trackSelection(change);
             draftRef.current = change.text;
             setDraft(change.text);
           }}
@@ -221,6 +249,7 @@ export function CommentComposer(props: {
             paddingBottom: 9,
           }}
         />
+        <DictationButtons dictation={dictation} />
         <Pressable
           onPress={send}
           accessibilityTitle={m(msg("Post comment"))}
