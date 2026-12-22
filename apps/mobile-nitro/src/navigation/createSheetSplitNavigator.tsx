@@ -77,6 +77,12 @@ export interface SheetSplitNavigationOptions extends SplitNavigationOptions {
   readonly sheetDetents?: readonly number[];
   /** On Android, the sheet is only as tall as its page when that is shorter. */
   readonly sheetFitsContent?: boolean;
+  /**
+   * An iOS `fullScreenModal` root's handler for its native close button, in place of closing it:
+   * nothing else dismisses that presentation natively, so the screen can ask first. Android
+   * reports a dismissal only once the dialog is gone; Back reaches `onAndroidBackPress` first.
+   */
+  readonly onCloseRequest?: () => void;
   readonly sharedElementId?: string;
 }
 
@@ -781,13 +787,17 @@ function SheetSplitNavigator({
             const root = routes[0];
             if (root === undefined) return null;
             const options = descriptors[root.key]?.options ?? {};
+            const closeRequest =
+              Platform.OS === "ios" && options.presentation === "fullScreenModal"
+                ? options.onCloseRequest
+                : undefined;
             return (
               <PresentedGroup
                 key={root.key}
                 presentation={options.presentation ?? "formSheet"}
                 detents={options.sheetDetents ?? []}
                 fitsContent={options.sheetFitsContent === true}
-                onDismiss={() => dismissGroup(root.key)}
+                onDismiss={closeRequest ?? (() => dismissGroup(root.key))}
               >
                 {sheetStackOf(routes)}
               </PresentedGroup>
