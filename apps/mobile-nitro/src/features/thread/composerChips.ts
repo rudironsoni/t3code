@@ -9,7 +9,11 @@ import {
   assistantCitationLabel,
   collectAssistantCitations,
 } from "@t3tools/shared/assistantCitations";
-import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
+import {
+  collectComposerContextReferences,
+  type ComposerContextReferenceOccurrence,
+  formatComposerContextHref,
+} from "@t3tools/shared/composerContextReferences";
 import {
   collectComposerInlineTokens,
   composerMathRanges,
@@ -33,6 +37,7 @@ import { currentFormattingLocale, m as mNow, type MessageResolver } from "../../
 import type { ComposerChip } from "../../ui/ComposerEditor.tsx";
 import { chipIcons, fileIconAssets } from "../../ui/icons/chipIcons.ts";
 import type { Theme } from "../../ui/theme.ts";
+import type { MarkdownLinkEntry } from "../markdown/markdownDocument.ts";
 
 /**
  * apps/mobile's composer chip presentations (lib/composerChipPresentation.ts), the sRGB form of
@@ -134,6 +139,43 @@ function chipColor(theme: Theme, accent: string): string {
     cache.set(accent, color);
   }
   return color;
+}
+
+function recordFileName(record: KnownRecord | undefined): string {
+  if (record !== undefined && "path" in record && typeof record.path === "string") {
+    return record.path;
+  }
+  return record !== undefined && "name" in record && typeof record.name === "string"
+    ? record.name
+    : "";
+}
+
+/**
+ * The context references of a sent message for the native view's `linksJson`: each one's glyph
+ * and color, as its composer chip had, before text that wraps with the rest.
+ */
+export function contextLinksJson(
+  references: ReadonlyArray<ComposerContextReferenceOccurrence>,
+  records: ReadonlyArray<ComposerContextRecord>,
+  look: { readonly color: (accent: string) => string; readonly fontFamily: string },
+): string {
+  const entries = new Map<string, MarkdownLinkEntry>();
+  for (const reference of references) {
+    const url = formatComposerContextHref(reference.kind, reference.contextId);
+    if (entries.has(url)) continue;
+    const record = knownRecord(records.find((entry) => entry.contextId === reference.contextId));
+    const { accent, icon } = presentation(reference.kind, record);
+    const color = look.color(accent);
+    entries.set(url, {
+      url,
+      color,
+      ...(look.fontFamily === "" ? {} : { fontFamily: look.fontFamily }),
+      ...(icon === null
+        ? { icon: `file-icons/pierre_${resolveMarkdownFileIcon(recordFileName(record))}.png` }
+        : { icon: `context-chip-icons/${icon}.png`, iconTint: color }),
+    });
+  }
+  return JSON.stringify([...entries.values()]);
 }
 
 function sizeDetail(
@@ -248,11 +290,7 @@ export function composerChips(input: ComposerChipInputs): {
           : reference.label,
         presentation(reference.kind, known),
         sizeDetail(known, resolve, locale),
-        known !== undefined && "path" in known && typeof known.path === "string"
-          ? known.path
-          : known !== undefined && "name" in known && typeof known.name === "string"
-            ? known.name
-            : "",
+        recordFileName(known),
       );
     }),
     ...models.map((mention) =>
