@@ -1,4 +1,8 @@
+import type { SelectedLineRange } from "@pierre/diffs";
+import type { DiffReviewFile } from "@t3tools/client-runtime/diff-review-comment";
+import { pullRequestCommentPreview } from "@t3tools/client-runtime/pull-request-markdown";
 import type { PendingReviewComment } from "@t3tools/client-runtime/pull-request-review-drafts";
+import type { DiffRow } from "@t3tools/client-runtime/review-guide-tour";
 import type {
   PullRequestDiffSide,
   PullRequestReviewPosition,
@@ -9,23 +13,50 @@ import { msg, plural, part } from "gt-i18n";
 import type { MessageResolver } from "../../i18n/messages.ts";
 import type { NativeReviewDiffData } from "../review/nativeReviewDiffAdapter.ts";
 import type { NativeReviewDiffRow } from "../review/nativeReviewDiffTypes.ts";
+import type { ReviewRenderableFile } from "../review/reviewModel.ts";
 
 // apps/mobile's pullRequestDiffComments.ts.
 
-export function reviewPosition(row: NativeReviewDiffRow): PullRequestReviewPosition | null {
-  if (row.kind !== "line") return null;
-  if (row.change === "add" && row.newLineNumber)
-    return { kind: "added", newLine: row.newLineNumber };
-  if (row.change === "delete" && row.oldLineNumber)
-    return { kind: "deleted", oldLine: row.oldLineNumber };
-  if (row.oldLineNumber && row.newLineNumber)
-    return {
-      kind: "context",
-      oldLine: row.oldLineNumber,
-      newLine: row.newLineNumber,
-      side: "right",
-    };
-  return null;
+type NumberedLine = Pick<NativeReviewDiffRow, "change" | "oldLineNumber" | "newLineNumber">;
+
+/** A review guide's excerpt line, numbered like the diff's. */
+export function guideLine(row: DiffRow): NumberedLine {
+  return {
+    change: row.kind === "deletion" ? "delete" : row.kind === "addition" ? "add" : "context",
+    oldLineNumber: row.oldLine,
+    newLineNumber: row.newLine,
+  };
+}
+
+/** Whether a draft comment sits under this line, the last one it covers. */
+export function isDraftOnLine(draft: PendingReviewComment, line: NumberedLine): boolean {
+  return (
+    reviewLine(draft.position) ===
+    (oldSide(draft.position) ? line.oldLineNumber : line.newLineNumber)
+  );
+}
+
+/** The lines from `first` to `last` as the shared comment anchors take them. */
+export function diffLineRange(first: NumberedLine, last: NumberedLine): SelectedLineRange | null {
+  const point = (line: NumberedLine) =>
+    line.change === "delete"
+      ? { line: line.oldLineNumber, side: "deletions" as const }
+      : { line: line.newLineNumber, side: "additions" as const };
+  const start = point(first);
+  const end = point(last);
+  return start.line == null || end.line == null
+    ? null
+    : { start: start.line, side: start.side, end: end.line, endSide: end.side };
+}
+
+/** A shown file as the shared comment anchors and context lookups read it. */
+export function diffReviewFile(file: ReviewRenderableFile): DiffReviewFile {
+  return {
+    hunks: file.hunks ?? [],
+    additionLines: file.additionLines,
+    deletionLines: file.deletionLines,
+    isPartial: true,
+  };
 }
 
 function oldSide(position: PullRequestReviewPosition) {
@@ -42,9 +73,21 @@ function reviewLine(position: PullRequestReviewPosition) {
   return position.newLine;
 }
 
-export function reviewPositionLabel(position: PullRequestReviewPosition, resolve: MessageResolver) {
-  const line = reviewLine(position);
-  return oldSide(position) ? resolve(msg`Old line ${{ line }}`) : resolve(msg`Line ${{ line }}`);
+export function reviewPositionLabel(
+  draft: Pick<PendingReviewComment, "position" | "startPosition">,
+  resolve: MessageResolver,
+) {
+  const { position, startPosition } = draft;
+  const label = (at: PullRequestReviewPosition) =>
+    oldSide(at)
+      ? resolve(msg`Old line ${{ line: reviewLine(at) }}`)
+      : resolve(msg`Line ${{ line: reviewLine(at) }}`);
+  if (startPosition === undefined) return label(position);
+  return oldSide(startPosition) || oldSide(position)
+    ? `${label(startPosition)} – ${label(position)}`
+    : resolve(
+        msg`Lines ${{ start: reviewLine(startPosition) }} to ${{ end: reviewLine(position) }}`,
+      );
 }
 
 /** Puts the review threads and this head's draft comments under the lines they are on. */
@@ -93,6 +136,7 @@ export function annotatePullRequestDiff(
     anchor: NativeReviewDiffRow | undefined,
     filePath: string,
     id: string,
+    title: string,
     body: string,
     label: string,
   ) => {
@@ -103,6 +147,7 @@ export function annotatePullRequestDiff(
       id,
       ...(anchor.fileId ? { fileId: anchor.fileId } : {}),
       filePath,
+      commentTitle: title,
       commentText: body,
       commentRangeLabel: label,
     });
@@ -119,11 +164,21 @@ export function annotatePullRequestDiff(
       anchor,
       thread.path,
       `discussion:${thread.id}`,
-      `${first?.author?.login ?? resolve(msg("Discussion"))}${
-        thread.isResolved ? ` · ${resolve(msg({ context: "review thread state" })`Resolved`)}` : ""
-      }\n${first?.body ?? ""}\n${resolve(
-        msg`${plural({ count }, { one: part`${{ count }} comment · Tap to open`, other: part`${{ count }} comments · Tap to open` })}`,
-      )}`,
+      [
+        first?.author?.login ?? resolve(msg("Discussion")),
+        ...(thread.isResolved ? [resolve(msg({ context: "review thread state" })`Resolved`)] : []),
+        ...(count > 1
+          ? [
+              resolve(
+                msg`${plural(
+                  { count },
+                  { one: part`${{ count }} comment`, other: part`${{ count }} comments` },
+                )}`,
+              ),
+            ]
+          : []),
+      ].join(" · "),
+      pullRequestCommentPreview(first?.body ?? ""),
       thread.line === null ? "file" : String(thread.line),
     );
   }
@@ -133,8 +188,9 @@ export function annotatePullRequestDiff(
       lines.get(lineKey(draft.path, draftSide(draft.position), line)),
       draft.path,
       `draft:${draft.id}`,
-      `${resolve(msg("Pending review · Tap to edit"))}\n${draft.body}`,
-      String(line),
+      resolve(msg("Pending review · Tap to edit")),
+      pullRequestCommentPreview(draft.body),
+      draft.startPosition ? `${reviewLine(draft.startPosition)}–${line}` : String(line),
     );
   }
   if (anchors.size === 0) return data;

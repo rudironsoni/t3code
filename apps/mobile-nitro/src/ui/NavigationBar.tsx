@@ -10,6 +10,7 @@ import { Platform } from "nitro-ui-core";
 import { registerView, type SharedViewProps, viewPropsSetters } from "nitro-ui-renderer";
 
 import { useMessages } from "../i18n/messages.ts";
+import { usePaneControls } from "../navigation/paneControls.ts";
 import { useInspectorPane } from "../navigation/splitView.ts";
 import { useTheme } from "./theme.ts";
 
@@ -150,6 +151,8 @@ const NativeNavigationBar = registerView("NavigationBarItems", () => new Navigat
 });
 
 const CONFIRM_ACTION = "__confirm__";
+const PANE_BACK_ACTION = "pane-back";
+const PANE_MAXIMIZE_ACTION = "pane-maximize";
 const BAR_LAYOUT = { position: "absolute", width: 0, height: 0 } as const;
 
 export type { NavigationAction, NavigationFilter };
@@ -264,6 +267,7 @@ export function NavigationBar(props: {
 }) {
   const { search, filters, actions, title, menu, menus, confirm } = props;
   const inspectorPane = useInspectorPane();
+  const paneControls = usePaneControls();
   const m = useMessages();
   const theme = useTheme();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -289,6 +293,9 @@ export function NavigationBar(props: {
     !props.hideInspectorClose &&
     actions?.items.some((item) => item.id === "inspector-close") !== true;
   const effectiveActions: NavigationAction[] = [
+    ...(paneControls?.onBack
+      ? [{ id: PANE_BACK_ACTION, title: m(msg("Back")), systemImage: "chevron.left" }]
+      : []),
     ...(props.menusFirst === true ? inlineMenuActions : []),
     ...(actions === undefined ? [] : actions.items),
     ...(props.menusFirst === true ? [] : inlineMenuActions),
@@ -299,6 +306,15 @@ export function NavigationBar(props: {
             id: CONFIRM_ACTION,
             title: confirm.label,
             systemImage: confirm.forward === true ? "arrow.right" : "checkmark",
+          },
+        ]),
+    ...(paneControls === null
+      ? []
+      : [
+          {
+            id: PANE_MAXIMIZE_ACTION,
+            title: m(msg("Expand")),
+            systemImage: "arrow.up.left.and.arrow.down.right",
           },
         ]),
     ...(hasInspectorClose
@@ -333,6 +349,8 @@ export function NavigationBar(props: {
       inspectorPane.close();
       return;
     }
+    if (paneControls !== null && id === PANE_BACK_ACTION) return paneControls.onBack?.();
+    if (paneControls !== null && id === PANE_MAXIMIZE_ACTION) return paneControls.onMaximize();
     if (id === CONFIRM_ACTION) {
       confirm?.onPress();
       return;
