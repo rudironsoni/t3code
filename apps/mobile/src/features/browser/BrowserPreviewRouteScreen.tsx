@@ -3,6 +3,7 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import * as Dialog from "../../components/ui/Dialog";
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { previewLoadFailure } from "@t3tools/client-runtime/state/previewTabs";
 import { normalizePreviewUrl, previewPdfAssetUrl } from "@t3tools/shared/preview";
 import * as Option from "effect/Option";
 import { msg, useGT, useMessages } from "gt-react-native";
@@ -20,6 +21,7 @@ import { useThreadServerBrowserTabs } from "../../state/preview";
 import { usePreparedConnection } from "../../state/session";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { BrowserChrome } from "./BrowserBar";
+import { BrowserLoadFailed } from "./BrowserLoadFailed";
 import { BrowserTabMenu } from "./BrowserTabMenu";
 import { browserTabTitle, browserTabUrl, latestBrowserTab } from "./browserTabs";
 import {
@@ -98,6 +100,7 @@ function BrowserPreviewScreen({
   const tab = tabs.find((entry) => entry.tabId === selectedTabId) ?? latestBrowserTab(tabs);
   const pdfUri =
     tab?.navStatus._tag === "Success" ? previewPdfAssetUrl(tab.navStatus.url, httpBaseUrl) : null;
+  const loadFailure = tab ? previewLoadFailure(tab.navStatus, resolveMessage) : null;
   const tabId = tab?.tabId ?? null;
   if (tabId !== null && tabId !== selectedTabId) {
     setPictureInPicture(NO_PICTURE_IN_PICTURE);
@@ -199,20 +202,29 @@ function BrowserPreviewScreen({
         {({ onScrollDirection }) =>
           tab ? (
             live ? (
-              <PreviewStreamWebView
-                key={`stream:${tab.tabId}`}
-                environmentId={environmentId}
-                threadId={threadId}
-                tabId={tab.tabId}
-                pdfUri={pdfUri}
-                ref={streamRef}
-                interactive
-                background={themeVariables["--color-sheet-solid"]}
-                onPictureInPicture={onPictureInPicture}
-                onStreamingChange={setStreaming}
-                onScrollDirection={onScrollDirection}
-                onControl={(control) => setCanControl(control?.controller === "you")}
-              />
+              <View className="flex-1">
+                <PreviewStreamWebView
+                  key={`stream:${tab.tabId}`}
+                  environmentId={environmentId}
+                  threadId={threadId}
+                  tabId={tab.tabId}
+                  pdfUri={pdfUri}
+                  ref={streamRef}
+                  interactive
+                  background={themeVariables["--color-sheet-solid"]}
+                  onPictureInPicture={onPictureInPicture}
+                  onStreamingChange={setStreaming}
+                  onScrollDirection={onScrollDirection}
+                  onControl={(control) => setCanControl(control?.controller === "you")}
+                />
+                {/* The stream stays mounted beneath, so Reload goes through it. */}
+                {loadFailure ? (
+                  <BrowserLoadFailed
+                    failure={loadFailure}
+                    onReload={() => command({ type: "reload" })}
+                  />
+                ) : null}
+              </View>
             ) : (
               <View className="flex-1" />
             )
