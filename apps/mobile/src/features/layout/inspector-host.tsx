@@ -1,5 +1,6 @@
 import { useGT } from "gt-react-native";
 import { useSyncExternalStore, type ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
 import { Split, Stack } from "react-native-screens";
 
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
@@ -124,4 +125,37 @@ export function InspectorPanes(props: {
       ))}
     </Stack.Host>
   );
+}
+
+/**
+ * The panes beside a page, each its own one-screen stack with only the active one shown, so
+ * switching swaps them in place. A stack that re-attaches a pane gives it the wrong header inset
+ * on a phone held sideways.
+ */
+export function InspectorTabPanes(props: {
+  readonly content: InspectorContent | undefined;
+  readonly onClose: () => void;
+}) {
+  const panes = useMountedInspectorPanes(props.content);
+  return panes.map((pane) => {
+    const active = pane.key === props.content?.active;
+    return (
+      <View
+        key={pane.key}
+        accessibilityElementsHidden={!active}
+        importantForAccessibility={active ? "auto" : "no-hide-descendants"}
+        style={[StyleSheet.absoluteFill, { display: active ? "flex" : "none" }]}
+      >
+        <Stack.Host>
+          <Stack.Screen screenKey={`inspector-tab:${pane.key}`} activityMode="attached">
+            <PaneScreenContent
+              pane={pane}
+              resetKeys={props.content?.resetKeys}
+              onClose={props.onClose}
+            />
+          </Stack.Screen>
+        </Stack.Host>
+      </View>
+    );
+  });
 }

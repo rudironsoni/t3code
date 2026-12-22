@@ -58,6 +58,8 @@ const FILE_INSPECTOR_MIN_VIEWPORT_WIDTH = 820;
 // The inspector keeps its own width, so the sidebar steps aside only when the page would get
 // narrower than this: landscape 11" and 13" iPads keep three columns, portrait ones don't.
 export const INSPECTOR_MIN_MAIN_WIDTH = 320;
+/** A phone's column fits once the page and the column both keep their minimums. */
+const PHONE_INSPECTOR_MIN_VIEWPORT_WIDTH = INSPECTOR_MIN_MAIN_WIDTH + AUXILIARY_PANE_MIN_WIDTH;
 
 /**
  * The window's width class. Compact: the sidebar is the root and pages push over it. Medium: the
@@ -227,6 +229,8 @@ export function deriveWorkspacePaneLayout(input: {
   readonly auxiliaryPanePreferredWidth?: number;
   /** The native inspector column's width; UIKit lays it out, not this layout. */
   readonly nativeInspectorWidth?: number;
+  /** See `deriveFileInspectorPaneLayout`. */
+  readonly phoneInspectorColumn?: boolean;
 }): WorkspacePaneLayout {
   const viewportWidth = Math.max(0, input.viewportWidth);
   const floats = input.primarySidebarFloats ?? input.layout.variant === "medium";
@@ -240,6 +244,7 @@ export function deriveWorkspacePaneLayout(input: {
     layout: input.layout,
     viewportWidth,
     preferredWidth: input.auxiliaryPanePreferredWidth,
+    phoneColumn: input.phoneInspectorColumn,
   });
   const auxiliaryPaneVisible = fileInspector.supported && input.auxiliaryPanePreferredVisible;
   const inspectorWidth = input.nativeWorkspace
@@ -293,16 +298,22 @@ export function deriveFileInspectorPaneLayout(input: {
   readonly layout: Layout;
   readonly viewportWidth: number;
   readonly preferredWidth?: number;
+  /**
+   * A phone that can draw the column beside its page, split or not. Its landscape width (inside
+   * the safe area) only needs room for both minimums; tablets keep the wider floor.
+   */
+  readonly phoneColumn?: boolean | undefined;
 }): FileInspectorPaneLayout {
   const viewportWidth = Math.max(0, input.viewportWidth);
-  const supported =
-    input.layout.usesSplitView && viewportWidth >= FILE_INSPECTOR_MIN_VIEWPORT_WIDTH;
+  const supported = input.phoneColumn
+    ? viewportWidth >= PHONE_INSPECTOR_MIN_VIEWPORT_WIDTH
+    : input.layout.usesSplitView && viewportWidth >= FILE_INSPECTOR_MIN_VIEWPORT_WIDTH;
 
   return {
     supported,
     width: supported
       ? constrainAuxiliaryPaneWidth({
-          preferredWidth: input.preferredWidth ?? viewportWidth * 0.4,
+          preferredWidth: input.preferredWidth ?? viewportWidth * (input.phoneColumn ? 0.45 : 0.4),
           viewportWidth,
         })
       : null,

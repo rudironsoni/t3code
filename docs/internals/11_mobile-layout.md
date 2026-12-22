@@ -22,7 +22,9 @@ screen never asks which platform or window width it is on.
    - _Medium_ (600–720pt wide): the sidebar sits beside a list and floats over a page.
    - _Compact_ (under 600pt wide, or under 600pt tall with less than 720pt of safe width; iPad
      keeps the 600pt height floor): the sidebar is the root, and pages push.
-   - Where the inspector column does not fit, the inspector is a sheet.
+   - Where the inspector column does not fit, the inspector is a sheet. A phone of any width class
+     gets the column once the page keeps `INSPECTOR_MIN_MAIN_WIDTH` and the column
+     `AUXILIARY_PANE_MIN_WIDTH` (in practice, held sideways); the sidebar steps aside for it.
 
    The workspace tabs, dock and toolbars live in `features/layout/workspace`. Stacks nested in a
    sheet or popover, and screens rendered under a route of their own, also come from here.
