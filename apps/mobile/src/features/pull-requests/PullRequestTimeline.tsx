@@ -10,6 +10,7 @@ import {
   pullRequestConversationThreads,
   type PullRequestActivity,
   type PullRequestComment,
+  type PullRequestConversationThread,
 } from "@t3tools/contracts/pullRequest";
 import type { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { StackActions, type NavigationProp } from "@react-navigation/native";
@@ -29,6 +30,12 @@ import { collapsedTimelineCommentMarkdown } from "./PullRequestTimeline.logic";
 import { pullRequestDescriptionContent } from "./pullRequestDescriptionContent";
 import { discussionCommentCountLabel } from "./pullRequestDiffComments";
 import { normalizedReviewState } from "./pullRequestStatus";
+import { PullRequestAgentMenu } from "./PullRequestAgentMenu";
+import type { PullRequestHandoffs } from "./usePullRequestHandoffs";
+import {
+  pullRequestCommentSubject,
+  pullRequestThreadSubject,
+} from "@t3tools/client-runtime/pull-request-remarks";
 import type { PullRequestParams } from "./usePullRequestDiff";
 import type { MessageResolver } from "../../i18n/messages";
 
@@ -78,6 +85,7 @@ type CommentActions = {
   readonly provider: SourceControlProviderKind | undefined;
   readonly permissions: ComponentProps<typeof PullRequestCommentFooter>["permissions"];
   readonly onChanged: () => void;
+  readonly agent: PullRequestHandoffs;
 };
 
 function TimelineComment({
@@ -116,6 +124,7 @@ function TimelineComment({
   const approved = state === "APPROVED";
   const historical = comment.approvalConfirmed === false;
   const changes = state === "CHANGES_REQUESTED";
+  const agentSubject = pullRequestCommentSubject(comment, []);
   return (
     <TimelineEvent
       icon={approved ? "checkmark" : changes ? "doc.text" : "text.bubble"}
@@ -195,10 +204,27 @@ function TimelineComment({
         comment={comment}
         permissions={actions.permissions}
         onChanged={actions.onChanged}
+        agentMenu={
+          agentSubject ? (
+            <PullRequestAgentMenu agent={actions.agent} subject={agentSubject} canFix={!approved} />
+          ) : undefined
+        }
       />
       {expanded ? toggle : null}
     </TimelineEvent>
   );
+}
+
+function DiscussionAgentMenu(props: {
+  readonly agent: PullRequestHandoffs;
+  readonly thread: PullRequestConversationThread;
+}) {
+  const subject = pullRequestThreadSubject(props.thread);
+  return subject ? (
+    <View className="self-end">
+      <PullRequestAgentMenu agent={props.agent} subject={subject} canFix />
+    </View>
+  ) : null;
 }
 
 export function pullRequestTimelineRows(
@@ -298,6 +324,7 @@ export function pullRequestTimelineRows(
               {discussionCommentCountLabel(thread.commentCount ?? thread.comments.length, resolve)}
             </Text>
           </Pressable>
+          <DiscussionAgentMenu agent={actions.agent} thread={thread} />
         </TimelineEvent>
       ),
     })),
