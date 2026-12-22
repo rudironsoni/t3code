@@ -36,6 +36,7 @@ import {
   changeRequestTermKind,
   pullRequestStatus,
 } from "../../pull-requests/pullRequestPresentation.ts";
+import { openPullRequestFromThread } from "../threadPullRequestPanel.ts";
 import {
   openExistingPullRequest,
   pullThreadBranch,
@@ -263,7 +264,7 @@ export function useThreadGitMenu(input: {
               ),
         onPress: () => {
           if (shell === null) return;
-          navigation.push("PullRequest", {
+          openPullRequestFromThread(navigation, threadRef, {
             environmentId: shell.environmentId,
             projectId: shell.projectId,
             host: link.host,

@@ -50,6 +50,7 @@ import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { copyText, prompt, showAlert } from "../../ui/uikit.ts";
 import { PullRequestAvatar } from "../pull-requests/PullRequestListRow.tsx";
+import { openPullRequestFromThread } from "./threadPullRequestPanel.ts";
 import {
   changeRequestTermKind,
   pullRequestStatus,
@@ -295,7 +296,7 @@ export function ThreadPullRequestsScreen() {
 
   const open = (link: ThreadPullRequestLink) => {
     if (thread === null) return;
-    navigation.push("PullRequest", {
+    openPullRequestFromThread(navigation, threadRef, {
       environmentId: thread.environmentId,
       projectId: thread.projectId,
       fromLinkedList: true,
