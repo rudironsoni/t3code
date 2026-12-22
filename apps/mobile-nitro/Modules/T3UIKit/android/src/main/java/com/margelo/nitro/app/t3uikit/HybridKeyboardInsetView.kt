@@ -215,9 +215,12 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
       if (child === scrollToEndButton || child.visibility == View.GONE) continue
       // The first child is typically the scrolling List; subsequent absolute children are overlays (composer).
       if (child is HybridListView.ListViewShell) continue
+      // One floating at the top, like the browser player, covers no list end.
+      if (child.top < height - child.bottom) continue
       val childHeight = child.height.takeIf { it > 0 } ?: child.measuredHeight
       if (childHeight > 0 && height > 0 && childHeight < height - (48 * density).roundToInt()) {
-        maxOverlay = max(maxOverlay, childHeight)
+        // Up to its top edge: it rests above the navigation bar or the dock, not on the screen's edge.
+        maxOverlay = max(maxOverlay, height - child.top)
       }
     }
     return maxOverlay
