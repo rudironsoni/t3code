@@ -149,6 +149,7 @@
     "./state/connectMcpApproval": "./src/state/connectMcpApproval.ts",
     "./state/peerPairingCode": "./src/state/peerPairingCode.ts",
     "./state/preview": "./src/state/preview.ts",
+    "./state/previewTabs": "./src/state/previewTabs.ts",
     "./state/projects": "./src/state/projects.ts",
     "./state/provider-instance-display": "./src/state/providerInstanceDisplay.ts",
     "./state/issues": "./src/state/issues.ts",
