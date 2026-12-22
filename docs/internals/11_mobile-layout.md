@@ -10,6 +10,8 @@
   to replace selection and `StackActions.push` for a Back path. Sidebar transitions also fire for layout changes.
 - Attach only the active iOS inspector. Opacity leaves hidden native bars over the visible pane.
   Wait for `InspectorSheetContext` dismissal before opening another route.
+- Where the inspector column fits, a thread's surfaces (terminal, files, diffs, links, previews) open there as
+  tabs. The tab strip replaces the pane title, so the panel keeps one bar.
 - Keep the brand in `headerTitle` or UIKit can turn it into Back. Preserve the
   [screens fork](../../apps/mobile/deps/README.md#react-native-screens)'s title geometry and independent
   header caches. Register scrollers via `NativeScrollViewMarker` or `NativeScrollView`.
