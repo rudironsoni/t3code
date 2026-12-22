@@ -249,7 +249,7 @@ export function usePullRequestListFilters(props: {
     },
     {
       id: "sort",
-      title: m(SORTS[value.sort]),
+      title: m(SORTS[value.sort as keyof typeof SORTS]),
       subactions: choices("sort", resolveOptions(SORTS, m), value.sort),
     },
   ];
