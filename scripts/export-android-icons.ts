@@ -74,9 +74,10 @@ const readLayerSource = Effect.fn("androidIcons.readLayerSource")(function* (
 
 const renderForeground = Effect.fn("androidIcons.renderForeground")(function* (
   repositoryRoot: string,
+  variant: IconVariant,
   size: number,
 ) {
-  const text = yield* readLayerSource(repositoryRoot, "prod", "text.svg");
+  const text = yield* readLayerSource(repositoryRoot, variant, "text.svg");
   const paths = text.match(/<path[^>]*\/>/g) ?? [];
   return yield* rasterize(
     "foreground",
@@ -152,10 +153,12 @@ const exportAndroidIcons = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const repositoryRoot = path.resolve(import.meta.dirname, "..");
-  const wordmark = yield* renderForeground(repositoryRoot, ADAPTIVE_CANVAS);
+  const wordmark = yield* renderForeground(repositoryRoot, "dev", ADAPTIVE_CANVAS);
+  const production = yield* renderForeground(repositoryRoot, "prod", ADAPTIVE_CANVAS);
   const outputs = [
     ["android-icon-foreground.png", wordmark],
     ["android-icon-mark.png", wordmark],
+    ["android-icon-production.png", production],
     [
       "android-icon-background-dev.png",
       yield* renderDevelopmentBackground(repositoryRoot, ADAPTIVE_CANVAS),

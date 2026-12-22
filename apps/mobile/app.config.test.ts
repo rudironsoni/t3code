@@ -19,6 +19,22 @@ async function loadConfig(values: Record<string, string>) {
 
 const projectId = "11111111-2222-4333-8444-555555555555";
 
+it.each(["development", "preview", "production"])(
+  "selects the Android launcher artwork for %s",
+  async (variant) => {
+    const config = await loadConfig({ APP_VARIANT: variant });
+    const production = variant === "production";
+    expect(config.android?.adaptiveIcon).toMatchObject({
+      foregroundImage: production
+        ? "./assets/android-icon-production.png"
+        : "./assets/android-icon-foreground.png",
+      monochromeImage: production
+        ? "./assets/android-icon-production.png"
+        : "./assets/android-icon-mark.png",
+    });
+  },
+);
+
 it.each([
   ["development", " Dev", "-dev", ".dev", "appVersion"],
   ["preview", " Preview", "-preview", ".preview", "fingerprint"],
