@@ -132,10 +132,12 @@ final class KeyboardInsetHostView: UIView {
     }
     let side = KeyboardInsetHostView.scrollToEndSize
     let composerTop = composer?.frame.minY ?? bounds.maxY - safeAreaInsets.bottom
-    let safeLeft = safeAreaInsets.left
-    let safeWidth = max(0, bounds.width - safeLeft - safeAreaInsets.right)
+    // Centred on the list's own column: beside a side panel the list ends where the panel starts.
+    let column = insetScrollView.map { convert($0.bounds, from: $0) } ?? bounds
+    let columnLeft = max(column.minX, safeAreaInsets.left)
+    let columnWidth = max(0, min(column.maxX, bounds.width - safeAreaInsets.right) - columnLeft)
     let scrollToEndFrame = CGRect(
-      x: safeLeft + (safeWidth - side) / 2, y: composerTop - side - 10, width: side, height: side)
+      x: columnLeft + (columnWidth - side) / 2, y: composerTop - side - 10, width: side, height: side)
     if scrollToEnd.frame != scrollToEndFrame {
       scrollToEnd.frame = scrollToEndFrame
     }
@@ -316,7 +318,11 @@ final class KeyboardInsetHostView: UIView {
     let show = end - scrollView.contentOffset.y > KeyboardInsetHostView.scrollToEndThreshold
     guard show != scrollToEndShown else { return }
     scrollToEndShown = show
-    if show { scrollToEnd.isHidden = false }
+    if show {
+      scrollToEnd.isHidden = false
+      // The list's column may have changed since the last pass (a side panel opened or closed).
+      setNeedsLayout()
+    }
     UIView.animate(withDuration: show ? 0.18 : 0.12) {
       self.scrollToEnd.alpha = show ? 1 : 0
     } completion: { _ in
