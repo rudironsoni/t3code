@@ -44,9 +44,9 @@ import {
 } from "@t3tools/client-runtime/state/pull-requests";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { pullRequestReferenceHostTarget } from "@t3tools/client-runtime/change-request-links";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { workflowRunsAboutPullRequest } from "@t3tools/client-runtime/workflows";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   pullRequestConversationThreads,
   type PullRequestDetail,
@@ -54,7 +54,11 @@ import {
   type PullRequestSummary,
 } from "@t3tools/contracts/pullRequest";
 import { PullRequestOverviewLoading } from "./PullRequestOverviewLoading";
-import { copyPullRequestLink, sharePullRequestLink } from "./pullRequestLink";
+import {
+  copyPullRequestLink,
+  copyPullRequestNumber,
+  sharePullRequestLink,
+} from "./pullRequestLink";
 import { pullRequestStatus } from "./pullRequestStatus";
 import { use, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
@@ -62,24 +66,23 @@ import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import { AppText as Text } from "../../components/ui/AppText";
 import { AppBar, type AppBarMenu } from "../../components/ui/AppBar";
 import { useContentTopInset } from "../../components/ui/useBarInset";
-import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
 import { useAndroidWorkspaceBack } from "../layout/workspace/useAndroidWorkspaceNavigation";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { PullRequestGlyph } from "./pullRequestGlyphs";
 import { ScreenContent } from "../../components/ui/ScreenContent";
+import { Toast } from "../../components/ui/Toast";
 import { RelativeTime } from "../../components/RelativeTime";
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { usePullRequestLiveChecks } from "./usePullRequestLiveChecks";
 import { pullRequestLabelColor } from "./pullRequestList";
 import { PullRequestReactions } from "./PullRequestReactions";
 import { composerPullRequests } from "../../state/pull-requests";
-import { useProject } from "../../state/entities";
+import { useProject, useThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { SourceControlAppAccessNotice } from "./SourceControlAppAccessNotice";
 import { usePullToRefresh } from "../../state/use-pull-to-refresh";
@@ -113,6 +116,8 @@ import {
 import { PullRequestMergeControls } from "./PullRequestMergeControls";
 import { PullRequestStackCard } from "./PullRequestStackCard";
 import { usePullRequestStack, type PullRequestStackState } from "./usePullRequestStack";
+import { PullRequestPaneContext } from "./pullRequestPaneContext";
+import { usePullRequestHandoffs } from "./usePullRequestHandoffs";
 import { usePullRequestEnvironmentFallback } from "./usePullRequestEnvironmentFallback";
 import {
   pullRequestAuthenticationSettingsProvider,
@@ -120,6 +125,10 @@ import {
 } from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
+import { usePullRequestToolbarHeight } from "./usePullRequestToolbarHeight";
+import { usePullRequestActingEnvironment } from "./usePullRequestActingEnvironment";
+import { usePullRequestCheckout } from "./usePullRequestCheckout";
+import { usePullRequestLinking } from "./usePullRequestLinking";
 
 function usePullRequestActivityRows(
   params: PullRequestParams,
@@ -130,6 +139,8 @@ function usePullRequestActivityRows(
   const navigation = useNavigation();
   const messages = useMessages();
   const result = useEnvironmentQuery(composerPullRequests.activity(requestTarget(params)));
+  const detail = useEnvironmentQuery(composerPullRequests.detail(requestTarget(params)));
+  const agent = usePullRequestHandoffs(params, detail.data);
   const filtered =
     result.data && provider ? filterPullRequestActivity(result.data, filter, provider) : null;
   const rows = (() => {
@@ -138,7 +149,7 @@ function usePullRequestActivityRows(
       filtered.activity,
       params,
       navigation,
-      { permissions, onChanged: result.refresh, provider },
+      { permissions, onChanged: result.refresh, provider, agent },
       filter.newestFirst,
       messages,
     );
@@ -336,7 +347,7 @@ function PullRequestOverview(props: {
   const { pr } = props;
   return (
     <View className="gap-5">
-      <PullRequestStackCard params={props.params} state={props.stack} />
+      <PullRequestStackCard params={props.params} pr={pr} state={props.stack} />
       <PullRequestCardGroup>
         <PullRequestChecksRow pr={pr} params={props.params} />
         <PullRequestReviewersRow pr={pr} params={props.params} />
@@ -526,13 +537,10 @@ function PullRequestArtifacts({
 
 const NO_TAB_ROWS: ReadonlyArray<{ readonly key: string; readonly content: ReactNode }> = [];
 
-function usePullRequestToolbarHeight(bottomInset: number) {
-  const { buttonSize } = useAndroidControlSizing();
-  return useState(() => (Platform.OS === "android" ? bottomInset + buttonSize + 40 : 0));
-}
-
 export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestParams>) {
-  const returnToList = useAndroidWorkspaceBack();
+  const pane = use(PullRequestPaneContext);
+  const inPane = pane !== null;
+  const returnToList = useAndroidWorkspaceBack(!inPane);
   const { layout } = useAdaptiveWorkspaceLayout();
   const navigation = useNavigation();
   const gt = useGT();
@@ -731,6 +739,16 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
     pr,
     permissions.canEditMaintainerEdits,
   );
+  const actingEnvironment = usePullRequestActingEnvironment(params);
+  const checkout = usePullRequestCheckout(actingEnvironment.acting, pr);
+  const linking = usePullRequestLinking(params, identity?.url);
+  const besideThread = pane?.thread ?? params.originThread;
+  // A link is stored with the pull request, so only a thread of its own environment can hold it.
+  const linkThreadRef =
+    besideThread?.environmentId === linking.environmentId
+      ? scopeThreadRef(linking.environmentId, ThreadId.make(besideThread.threadId))
+      : null;
+  const linkedHere = linking.isLinked(useThreadShell(linkThreadRef));
   const showsDeleteBranch = pr !== null && canPerformPullRequestAction(pr, "delete-branch");
   const stateAction = action.available("close")
     ? "close"
@@ -854,6 +872,50 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
             },
           ]
         : []),
+      ...(linking.available
+        ? [
+            {
+              id: "thread-link",
+              title: linkedHere
+                ? gt`Unlink from this thread`
+                : linkThreadRef
+                  ? gt`Link to this thread`
+                  : gt`Link to thread`,
+              icon: linkedHere ? "xmark" : "bubble.left.and.bubble.right",
+              disabled: linking.pending !== null,
+              onPress: () =>
+                linkThreadRef
+                  ? void linking.setLinked(linkThreadRef.threadId, !linkedHere)
+                  : navigation.navigate("PullRequestThreads", params),
+            },
+          ]
+        : []),
+      ...(checkout.items.length
+        ? [
+            {
+              id: "checkout",
+              title: gt`Check out`,
+              icon: "arrow.triangle.branch",
+              items: checkout.items,
+            },
+          ]
+        : []),
+      ...(actingEnvironment.options.length
+        ? [
+            {
+              id: "acting-environment",
+              title: gt`Environment`,
+              icon: "server.rack",
+              items: actingEnvironment.options.map((option) => ({
+                id: `acting-environment:${option.environmentId}`,
+                title: option.label,
+                selected: option.environmentId === actingEnvironment.acting.environmentId,
+                disabled: checkout.busyMessage !== null,
+                onPress: () => actingEnvironment.choose(option.environmentId),
+              })),
+            },
+          ]
+        : []),
       ...(link
         ? [
             {
@@ -867,6 +929,15 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
               title: gt`Copy link`,
               icon: "link",
               onPress: () => copyPullRequestLink(link),
+            },
+            {
+              id: "copy-number",
+              title: gt`Copy ${select(
+                { term: changeRequestTermKind(terminology) },
+                { mr: "MR", cr: "change request", other: "PR" },
+              )} number`,
+              icon: "doc.on.doc",
+              onPress: () => copyPullRequestNumber(params.number),
             },
             {
               id: "share",
@@ -998,7 +1069,15 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
           subtitle={
             connected ? params.repository : gt`${{ repository: params.repository }} · Offline`
           }
-          onBack={layout.usesSplitView ? undefined : returnToList}
+          onBack={
+            inPane
+              ? navigation.canGoBack()
+                ? () => navigation.goBack()
+                : undefined
+              : layout.usesSplitView
+                ? undefined
+                : returnToList
+          }
           {...controls.bar}
         />
         <ScreenContent onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}>
@@ -1007,6 +1086,8 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
             .map((tab) => (
               <View
                 key={tab}
+                // Flattening it when shown would move its mounted children, which crashes Android.
+                collapsable={false}
                 style={[StyleSheet.absoluteFill, { opacity: section === tab ? 1 : 0 }]}
                 pointerEvents={section === tab ? "auto" : "none"}
                 accessibilityElementsHidden={section !== tab}
@@ -1191,6 +1272,15 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
             ))}
         </ScreenContent>
         {controls.toolbar}
+        {checkout.busyMessage ? (
+          <View
+            pointerEvents="none"
+            className="absolute inset-x-6 z-50"
+            style={{ bottom: Math.max(toolbarHeight, insets.bottom) + 12 }}
+          >
+            <Toast message={checkout.busyMessage} busy singleLine />
+          </View>
+        ) : null}
       </View>
     </PullRequestMarkdownRepository>
   );
