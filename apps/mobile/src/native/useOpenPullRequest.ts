@@ -15,6 +15,14 @@ import { composerPullRequests } from "../state/pull-requests";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { withKnownPullRequestSummary } from "../state/use-thread-pr";
 
+import { use } from "react";
+import { PullRequestPaneContext } from "../features/pull-requests/pullRequestPaneContext";
+import type {
+  PullRequestOriginThread,
+  PullRequestParams,
+} from "../features/pull-requests/usePullRequestDiff";
+import { useOpenThreadInspector } from "../features/threads/thread-inspector-navigation";
+
 let linkNavigationId = 0;
 const nextLinkNavigationId = () => ++linkNavigationId;
 
@@ -25,6 +33,12 @@ function takeLatestPress(): () => boolean {
   return () => press === latestPress;
 }
 
+interface PullRequestOrigin {
+  readonly thread: PullRequestOriginThread;
+  /** Opens beside the thread's chat where the side panel fits. */
+  readonly besideChat: boolean;
+}
+
 type PullRequestContext = { readonly environmentId: string; readonly projectId: string };
 
 // Avoid useRoute so layouts without route context can open any thread's pull requests.
@@ -32,6 +46,24 @@ export function useNavigateToPullRequest(options?: { readonly replace?: boolean 
   const navigation = useNavigation();
   const projects = useProjects();
   const replace = options?.replace;
+  const openInspector = useOpenThreadInspector();
+  const inPane = use(PullRequestPaneContext) !== null;
+  const open = (params: PullRequestParams, origin?: PullRequestOrigin) => {
+    const pullRequest = origin ? { ...params, originThread: origin.thread } : params;
+    if (
+      origin?.besideChat &&
+      !inPane &&
+      openInspector(origin.thread, {
+        type: "pullRequest",
+        ...origin.thread,
+        pullRequest,
+        tab: { label: `#${params.number}`, icon: "pullRequest" },
+      })
+    )
+      return;
+    if (replace) navigation.dispatch(StackActions.replace("PullRequest", pullRequest));
+    else navigation.dispatch(StackActions.push("PullRequest", pullRequest));
+  };
   const readPreview = useAtomQueryRunner(composerPullRequests.preview, {
     reportFailure: false,
     reportDefect: false,
@@ -40,7 +72,7 @@ export function useNavigateToPullRequest(options?: { readonly replace?: boolean 
     reportFailure: false,
     reportDefect: false,
   });
-  return async (url: string, context: PullRequestContext | null) => {
+  return async (url: string, context: PullRequestContext | null, origin?: PullRequestOrigin) => {
     const isLatestPress = takeLatestPress();
     // Read at press time so a config push does not hand every link a new handler.
     const serverConfigs = appAtomRegistry.get(environmentServerConfigsAtom);
@@ -81,8 +113,7 @@ export function useNavigateToPullRequest(options?: { readonly replace?: boolean 
               ? { navigationUrl: candidate.navigationUrl, navigationId: nextLinkNavigationId() }
               : {}),
           });
-          if (replace) navigation.dispatch(StackActions.replace("PullRequest", params));
-          else navigation.dispatch(StackActions.push("PullRequest", params));
+          open(params, origin);
           return true;
         }
         // A dropped connection says nothing about what the link names; the browser knows.
@@ -105,8 +136,7 @@ export function useNavigateToPullRequest(options?: { readonly replace?: boolean 
       ...destination,
       ...(destination.navigationUrl ? { navigationId: nextLinkNavigationId() } : {}),
     });
-    if (replace) navigation.dispatch(StackActions.replace("PullRequest", params));
-    else navigation.dispatch(StackActions.push("PullRequest", params));
+    open(params, origin);
     return true;
   };
 }
@@ -121,6 +151,7 @@ export function useOpenPullRequest(options?: {
         environmentId?: string | string[];
         projectId?: string | string[];
         threadId?: string | string[];
+        originThread?: PullRequestOriginThread;
       }
     | undefined;
   const first = (value: string | string[] | undefined) => {
@@ -143,5 +174,8 @@ export function useOpenPullRequest(options?: {
       environmentId && projectId
         ? { environmentId: String(environmentId), projectId: String(projectId) }
         : null,
+      thread
+        ? { thread: { environmentId: thread.environmentId, threadId: thread.id }, besideChat: true }
+        : routeContext?.originThread && { thread: routeContext.originThread, besideChat: false },
     );
 }
