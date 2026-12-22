@@ -9,6 +9,7 @@ import {
   WorkspaceContentWidthContext,
   WorkspaceSettledContentWidthContext,
 } from "../layout/workspace-content-width";
+import { PullRequestPane } from "../pull-requests/PullRequestPane";
 import {
   ThreadInspectorNavigationContext,
   type ThreadInspectorTarget,
@@ -51,6 +52,28 @@ export function ThreadInspectorPreview(props: {
       deviceKey: deviceKey ?? undefined,
     });
   };
+  // A change request stays mounted, so commenting on its diff doesn't lose the place in it.
+  if (target.type === "pullRequest" && target.pullRequest) {
+    const { pullRequest } = target;
+    return (
+      <InspectorContentScope>
+        <PullRequestPane
+          key={JSON.stringify([
+            pullRequest.environmentId,
+            pullRequest.projectId,
+            pullRequest.host,
+            pullRequest.repository,
+            pullRequest.number,
+          ])}
+          params={pullRequest}
+          thread={{
+            environmentId: EnvironmentId.make(target.environmentId),
+            threadId: ThreadId.make(target.threadId),
+          }}
+        />
+      </InspectorContentScope>
+    );
+  }
   if (!focused) return null;
   return (
     <ThreadInspectorNavigationContext value={props.onOpen}>

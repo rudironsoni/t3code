@@ -4,12 +4,13 @@ import { createContext, use } from "react";
 import { resolveMobileSideThreadPresentation } from "@t3tools/client-runtime/side-thread";
 
 import { useWorkspacePaneState } from "../layout/AdaptiveWorkspaceLayout";
+import type { PullRequestParams } from "../pull-requests/usePullRequestDiff";
 
 export type ThreadInspectorMode = "route" | "git" | "files" | "agents" | "preview";
 
 export type ThreadInspectorTarget = {
   /** "linkedThread" is a thread on a linked environment, read through `linked.viaEnvironmentId`. */
-  readonly type: "thread" | "linkedThread" | "device" | "localPreview";
+  readonly type: "thread" | "linkedThread" | "device" | "localPreview" | "pullRequest";
   readonly environmentId: string;
   readonly threadId: string;
   /** Opened from the Agents inspector pane, so the preview header offers a Back button to Agents. */
@@ -22,6 +23,10 @@ export type ThreadInspectorTarget = {
   readonly deviceKey?: string;
   /** The environment's localhost page a "localPreview" shows. */
   readonly url?: string;
+  /** The change request a "pullRequest" shows; the target's thread is the chat beside it. */
+  readonly pullRequest?: PullRequestParams;
+  /** Names this target when it is shown as a tab. */
+  readonly tab?: { readonly label: string; readonly icon: "pullRequest" };
 };
 
 export const ThreadInspectorNavigationContext = createContext<

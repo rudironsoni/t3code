@@ -24,10 +24,14 @@ export function useOpenThreadPullRequests() {
       });
       return;
     }
-    void navigateToPullRequest(pr.url, {
-      environmentId: String(thread.environmentId),
-      projectId: String(thread.projectId),
-    }).then((opened) => {
+    void navigateToPullRequest(
+      pr.url,
+      { environmentId: String(thread.environmentId), projectId: String(thread.projectId) },
+      {
+        thread: { environmentId: thread.environmentId, threadId: thread.id },
+        besideChat: true,
+      },
+    ).then((opened) => {
       if (!opened)
         Dialog.alert(
           gt`${select(
