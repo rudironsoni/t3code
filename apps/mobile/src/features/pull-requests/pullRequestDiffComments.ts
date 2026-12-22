@@ -8,21 +8,40 @@ import { mSource, msg, plural, part } from "gt-react-native";
 import type { MessageResolver } from "../../i18n/messages";
 import type { NativeReviewDiffRow } from "../diffs/nativeReviewDiffSurface";
 import type { NativeReviewDiffData } from "../review/nativeReviewDiffAdapter";
+import type { ReviewRenderableFile, ReviewRenderableLineRow } from "../review/reviewModel";
+import { resolveDiffReviewAnchor } from "@t3tools/client-runtime/diff-review-comment";
+import { pullRequestCommentPreview } from "@t3tools/client-runtime/pull-request-markdown";
 import type { PendingReviewComment } from "@t3tools/client-runtime/pull-request-review-drafts";
 
-export function reviewPosition(row: NativeReviewDiffRow): PullRequestReviewPosition | null {
-  if (row.kind !== "line") return null;
-  if (row.change === "add" && row.newLineNumber)
-    return { kind: "added", newLine: row.newLineNumber };
-  if (row.change === "delete" && row.oldLineNumber)
-    return { kind: "deleted", oldLine: row.oldLineNumber };
-  if (row.oldLineNumber && row.newLineNumber)
-    return {
-      kind: "context",
-      oldLine: row.oldLineNumber,
-      newLine: row.newLineNumber,
-      side: "right",
-    };
+const selectionPoint = (line: ReviewRenderableLineRow) =>
+  line.change === "delete"
+    ? { line: line.oldLineNumber, side: "deletions" as const }
+    : { line: line.newLineNumber, side: "additions" as const };
+
+/**
+ * Where a comment on these lines goes, or null when the host would refuse it. The first file that
+ * holds the lines decides, so pass the one the host sent before one with whitespace hidden.
+ */
+export function reviewLinesAnchor(
+  files: ReadonlyArray<
+    Pick<ReviewRenderableFile, "hunks" | "additionLines" | "deletionLines"> | undefined
+  >,
+  lines: ReadonlyArray<ReviewRenderableLineRow>,
+  ranged: boolean,
+): Pick<PendingReviewComment, "position" | "startPosition"> | null {
+  const first = lines[0] && selectionPoint(lines[0]);
+  const last = first && selectionPoint(lines.at(-1)!);
+  if (!first?.line || !last?.line || (lines.length > 1 && !ranged)) return null;
+  const range = { start: first.line, side: first.side, end: last.line, endSide: last.side };
+  for (const file of files) {
+    if (!file?.hunks) continue;
+    const anchor = resolveDiffReviewAnchor(
+      { ...file, hunks: file.hunks, isPartial: true },
+      range,
+      ranged,
+    );
+    if (anchor) return anchor;
+  }
   return null;
 }
 export function discussionCommentCountLabel(count: number, resolve: MessageResolver = mSource) {
@@ -36,7 +55,7 @@ export function discussionCommentCountLabel(count: number, resolve: MessageResol
     )}`,
   );
 }
-export function reviewPositionLabel(
+function reviewPositionLabel(
   position: PullRequestReviewPosition,
   resolve: MessageResolver = mSource,
 ) {
@@ -44,6 +63,21 @@ export function reviewPositionLabel(
     position.kind === "deleted" || (position.kind === "context" && position.side === "left");
   const line = reviewLine(position);
   return oldSide ? resolve(msg`Old line ${{ line }}`) : resolve(msg`Line ${{ line }}`);
+}
+/** The lines a review comment covers, such as "Lines 4–9". */
+export function reviewCommentLinesLabel(
+  comment: Pick<PendingReviewComment, "position" | "startPosition">,
+  resolve: MessageResolver = mSource,
+) {
+  const { position, startPosition } = comment;
+  if (!startPosition) return reviewPositionLabel(position, resolve);
+  if (draftSide(startPosition) !== draftSide(position))
+    return `${reviewPositionLabel(startPosition, resolve)} – ${reviewPositionLabel(position, resolve)}`;
+  const start = reviewLine(startPosition);
+  const end = reviewLine(position);
+  return draftSide(position) === "left"
+    ? resolve(msg`Old lines ${{ start }}–${{ end }}`)
+    : resolve(msg`Lines ${{ start }}–${{ end }}`);
 }
 function draftSide(position: PullRequestReviewPosition): PullRequestDiffSide {
   return position.kind === "deleted" || (position.kind === "context" && position.side === "left")
@@ -101,6 +135,7 @@ export function annotatePullRequestDiff(
     anchor: NativeReviewDiffRow | undefined,
     filePath: string,
     id: string,
+    title: string,
     body: string,
     label: string,
   ) => {
@@ -111,6 +146,7 @@ export function annotatePullRequestDiff(
       id,
       fileId: anchor.fileId,
       filePath,
+      commentTitle: title,
       commentText: body,
       commentRangeLabel: label,
     });
@@ -122,21 +158,26 @@ export function annotatePullRequestDiff(
         ? firstByPath.get(thread.path)
         : lines.get(lineKey(thread.path, thread.side, thread.line));
     const first = thread.comments[0];
+    const count = thread.commentCount ?? thread.comments.length;
     attach(
       anchor,
       thread.path,
       `discussion:${thread.id}`,
-      `${first?.author?.login ?? resolve(msg("Discussion"))}${
-        thread.isResolved ? ` · ${resolve(msg({ context: "review thread state" })`Resolved`)}` : ""
-      }\n${first?.body ?? ""}\n${resolve(
-        msg`${plural(
-          { count: thread.commentCount ?? thread.comments.length },
-          {
-            one: part`${{ count: thread.commentCount ?? thread.comments.length }} comment · Tap to open`,
-            other: part`${{ count: thread.commentCount ?? thread.comments.length }} comments · Tap to open`,
-          },
-        )}`,
-      )}`,
+      [
+        first?.author?.login ?? resolve(msg("Discussion")),
+        ...(thread.isResolved ? [resolve(msg({ context: "review thread state" })`Resolved`)] : []),
+        ...(count > 1
+          ? [
+              resolve(
+                msg`${plural(
+                  { count },
+                  { one: part`${{ count }} comment`, other: part`${{ count }} comments` },
+                )}`,
+              ),
+            ]
+          : []),
+      ].join(" · "),
+      pullRequestCommentPreview(first?.body ?? ""),
       thread.line === null ? "file" : String(thread.line),
     );
   }
@@ -146,8 +187,9 @@ export function annotatePullRequestDiff(
       lines.get(lineKey(draft.path, draftSide(draft.position), line)),
       draft.path,
       `draft:${draft.id}`,
-      `${resolve(msg("Pending review · Tap to edit"))}\n${draft.body}`,
-      String(line),
+      resolve(msg("Pending review · Tap to edit")),
+      pullRequestCommentPreview(draft.body),
+      draft.startPosition ? `${reviewLine(draft.startPosition)}–${line}` : String(line),
     );
   }
   if (anchors.size === 0) return data;

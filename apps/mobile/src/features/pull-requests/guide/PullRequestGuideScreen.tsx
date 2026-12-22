@@ -1,3 +1,4 @@
+import { buildAskAboutGuideStopHandoff } from "@t3tools/client-runtime/pull-request-handoff";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { parsePatchFiles } from "@pierre/diffs/utils/parsePatchFiles";
 import type { FileDiffMetadata } from "@pierre/diffs";
@@ -27,6 +28,12 @@ import Animated from "react-native-reanimated";
 import { PR_ROW_ENTER, PR_ROW_EXIT, PR_ROW_LAYOUT } from "../pullRequestAnimations";
 import { useEnvironmentQuery } from "../../../state/query";
 import { composerPullRequests } from "../../../state/pull-requests";
+import { PullRequestHandoffPress } from "../PullRequestAgentMenu";
+import { usePullRequestPaneActions } from "../pullRequestPaneContext";
+import {
+  usePullRequestHandoffs,
+  type PullRequestHandoffDestination,
+} from "../usePullRequestHandoffs";
 import { usePullRequestPermissions } from "../usePullRequestPermissions";
 import { pullRequestTarget } from "../usePullRequestDiff";
 import { useReviewGuide } from "./useReviewGuide";
@@ -98,12 +105,15 @@ export function PullRequestGuideContent({
 }
 
 export function PullRequestGuideStopScreen({ route }: StaticScreenProps<GuideStopParams>) {
+  const paneActions = usePullRequestPaneActions();
   const navigation = useNavigation();
   const gt = useGT();
   const m = useMessages();
   const state = useReviewGuide(route.params);
   const detail = useEnvironmentQuery(composerPullRequests.detail(pullRequestTarget(route.params)));
   const permissions = usePullRequestPermissions(route.params, detail.data);
+  const agent = usePullRequestHandoffs(route.params, detail.data);
+  const { position: _p, guideHeadSha, guideGeneratedAt: _g, ...pullRequestParams } = route.params;
   const canReview =
     permissions.verdicts.length > 0 && detail.data?.headSha === route.params.guideHeadSha;
   const { guide, stale } = reviewGuideState(state.data);
@@ -131,11 +141,34 @@ export function PullRequestGuideStopScreen({ route }: StaticScreenProps<GuideSto
       guide.generatedAt !== route.params.guideGeneratedAt);
   const { appearance, setCodeWordBreak } = useAppearancePreferences();
   const notes = stop ? letterStopNotes(stop).lettered : [];
+  const askAboutStop = (destination: PullRequestHandoffDestination, question: string) => {
+    if (!stop) return;
+    void agent.send(destination, (pr) =>
+      buildAskAboutGuideStopHandoff({
+        number: pr.number,
+        title: pr.title,
+        url: pr.url,
+        headBranch: pr.headBranch,
+        baseBranch: pr.baseBranch,
+        state: pr.state,
+        isDraft: pr.isDraft,
+        stop: {
+          index: position,
+          title: stop.title,
+          summary: stop.summary,
+          attention: stop.attention?.note ?? null,
+          excerpts: stop.excerpts,
+        },
+        question,
+      }),
+    );
+  };
   return (
     <View className="flex-1 bg-screen">
       <AppBar
         title={gt`Stop ${{ position: route.params.position + 1 }} of ${{ total: guide?.stops.length ?? "…" }}`}
         onBack={() => navigation.goBack()}
+        actions={paneActions}
         menus={[
           {
             title: gt`Guide options`,
@@ -201,6 +234,14 @@ export function PullRequestGuideStopScreen({ route }: StaticScreenProps<GuideSto
                           }),
                         )
                       }
+                      params={pullRequestParams}
+                      headSha={guideHeadSha}
+                      canComment={
+                        permissions.canInlineComment &&
+                        detail.data?.headSha === route.params.guideHeadSha
+                      }
+                      rangeComment={detail.data?.capabilities.review.rangeComment === true}
+                      canAskAgent={agent.available}
                       excerpt={excerpt}
                       file={excerptFiles.get(excerpt.path)}
                       loading={diff.isPending || (missing && diff.nextCursor !== null)}
@@ -249,14 +290,56 @@ export function PullRequestGuideStopScreen({ route }: StaticScreenProps<GuideSto
                   </PullRequestCardGroup>
                 ) : null}
                 {stop.questions.length ? (
-                  <View className="gap-3">
+                  <View className="gap-2">
                     <Text className="font-t3-semibold">
                       <T>Questions to consider</T>
                     </Text>
-                    {stop.questions.map((question) => (
-                      <PullRequestMarkdown key={question} lineBreaks={false} markdown={question} />
-                    ))}
+                    {stop.questions.map((question) =>
+                      agent.available ? (
+                        <PullRequestHandoffPress
+                          key={question}
+                          agent={agent}
+                          kind="chat"
+                          accessibilityLabel={question}
+                          className="min-h-11 flex-row items-center gap-3 rounded-xl bg-grouped-card px-4 py-2.5"
+                          run={(destination) => askAboutStop(destination, question)}
+                        >
+                          <View pointerEvents="none" className="min-w-0 flex-1">
+                            <PullRequestMarkdown lineBreaks={false} markdown={question} />
+                          </View>
+                          <SymbolView
+                            name="plus.bubble"
+                            size={16}
+                            tintColorClassName="accent-icon-muted"
+                          />
+                        </PullRequestHandoffPress>
+                      ) : (
+                        <PullRequestMarkdown
+                          key={question}
+                          lineBreaks={false}
+                          markdown={question}
+                        />
+                      ),
+                    )}
                   </View>
+                ) : null}
+                {agent.available ? (
+                  <PullRequestHandoffPress
+                    agent={agent}
+                    kind="chat"
+                    accessibilityLabel={gt`Ask about this stop`}
+                    className="min-h-11 flex-row items-center gap-2 self-start rounded-full bg-secondary px-5"
+                    run={(destination) => askAboutStop(destination, "")}
+                  >
+                    <SymbolView
+                      name="plus.bubble"
+                      size={16}
+                      tintColorClassName="accent-secondary-foreground"
+                    />
+                    <Text className="text-sm font-t3-medium text-secondary-foreground">
+                      {gt`Ask about this stop`}
+                    </Text>
+                  </PullRequestHandoffPress>
                 ) : null}
                 <Pressable
                   accessibilityRole="button"
