@@ -1085,6 +1085,13 @@ function ThreadRouteContent(
             toggleAuxiliaryPane();
             return;
           }
+          if (inspector.type === "pullRequest" && environmentIdRaw !== null && threadId !== null) {
+            // Whichever thread the link was in, the chat beside the change request is this one.
+            navigation.setParams({
+              inspector: { ...inspector, environmentId: environmentIdRaw, threadId },
+            });
+            return;
+          }
           navigation.setParams({
             inspector:
               previewTarget.fromAgents && inspector.fromAgents === undefined
@@ -1781,7 +1788,8 @@ export function FullscreenThreadRouteScreen(
 /** Reads the pane state itself, so a sidebar toggle doesn't re-render the whole thread screen. */
 function ThreadInspectorPreviewWhileVisible(props: Parameters<typeof ThreadInspectorPreview>[0]) {
   const { panes } = useWorkspacePaneState();
-  return panes.auxiliaryPaneVisible ? <ThreadInspectorPreview {...props} /> : null;
+  const keepsMounted = props.target.type === "pullRequest";
+  return panes.auxiliaryPaneVisible || keepsMounted ? <ThreadInspectorPreview {...props} /> : null;
 }
 
 /** Avoids keeping overview derivations and live timers active while the Agents pane is detached or hidden. */
