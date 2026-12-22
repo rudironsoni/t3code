@@ -753,8 +753,13 @@ export function acknowledgeWoke(thread: Thread, wokeAt: string) {
 /**
  * Moves a thread within its section or across sections (pin, unpin, wake, unsettle, settle),
  * planned against the whole section. Keeps the row in place while commands are in flight.
+ * With `groupId`, the thread's whole group moves up or down.
  */
-export async function moveThread(input: Thread, direction: ThreadMoveDestination) {
+export async function moveThread(
+  input: Thread,
+  direction: ThreadMoveDestination,
+  groupId?: string,
+) {
   const thread = liveThread(input);
   const title = m(msg("Could not move thread"));
   if (!checkPermission(thread, title) || thread.archivedAt !== null) return false;
@@ -820,7 +825,7 @@ export async function moveThread(input: Thread, direction: ThreadMoveDestination
     reorderableEnvironmentIds: new Set(
       [...loaded].filter((id) => connected.has(id) && !holding.has(id)),
     ),
-  })(threadKey(thread), direction);
+  })(threadKey(thread), direction, groupId);
   if (assignments === null) return false;
   const lifecycle = threadDropLifecycle(thread, section, nowIso);
   const crossSection = !ordered.some(
@@ -841,6 +846,7 @@ export async function moveThread(input: Thread, direction: ThreadMoveDestination
           ordered,
           movedId: threadKey(thread),
           direction,
+          groupId,
           assignments,
         }),
       );
