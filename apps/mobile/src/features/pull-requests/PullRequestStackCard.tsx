@@ -1,4 +1,5 @@
 import { StackActions, useNavigation } from "@react-navigation/native";
+import type { PullRequestDetail } from "@t3tools/contracts/pullRequest";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -8,17 +9,21 @@ import { pullRequestLayerParams } from "@t3tools/client-runtime/pull-request-sta
 import { pullRequestStatus } from "./pullRequestStatus";
 import type { PullRequestParams } from "./usePullRequestDiff";
 import type { PullRequestStackState } from "./usePullRequestStack";
+import { usePullRequestStackRebase } from "./usePullRequestStackRebase";
 import { PullRequestGlyph } from "./pullRequestGlyphs";
 import { withKnownPullRequestSummary } from "../../state/use-thread-pr";
 
 export function PullRequestStackCard(props: {
   readonly params: PullRequestParams;
+  /** Null until the change request has loaded. */
+  readonly pr: PullRequestDetail | null;
   readonly state: PullRequestStackState;
 }) {
   const navigation = useNavigation();
   const gt = useGT();
   const m = useMessages();
   const [expanded, setExpanded] = useState(false);
+  const rebase = usePullRequestStackRebase(props.params, props.pr, props.state);
   const stack = props.state.stack;
   if (!stack) {
     const summary =
@@ -82,11 +87,22 @@ export function PullRequestStackCard(props: {
                             ),
                           )
                   }
-                  last={index === stack.layers.length - 1}
+                  last={index === stack.layers.length - 1 && !rebase.visible}
                 />
               </View>
             );
           })}
+          {rebase.visible ? (
+            // Flattening it when the fade ends would move its mounted row, which crashes Android.
+            <View collapsable={false} className={rebase.enabled ? undefined : "opacity-50"}>
+              <PullRequestCardRow
+                title={rebase.busy ? gt`Rebasing stack...` : gt`Rebase stack`}
+                icon="arrow.triangle.branch"
+                onPress={rebase.enabled ? rebase.confirm : undefined}
+                last
+              />
+            </View>
+          ) : null}
           <Text className="px-4 py-3 text-xs text-foreground-muted">
             <T>
               Base: <Var>{stack.base}</Var>. Open a layer to review it or merge the stack through

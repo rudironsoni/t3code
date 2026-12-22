@@ -36,7 +36,7 @@ export function PullRequestOverviewLoading({
       accessibilityLabel={gt`Loading pull request details`}
       accessibilityState={{ busy: true }}
     >
-      <PullRequestStackCard params={params} state={stack} />
+      <PullRequestStackCard params={params} pr={null} state={stack} />
       <PullRequestCardGroup>
         <PullRequestCardRow
           compact
