@@ -72,6 +72,12 @@ export function usePullRequestCompletions(input: {
     isLoading: hosted.isPending || sentKey !== key,
     failed: hosted.error !== null,
     selection: placed ?? undefined,
+    /** Where the caret was last seen; null while the input has none. */
+    caret: selection,
+    place: (next: { readonly start: number; readonly end: number }) => {
+      setSelection(next);
+      setPlaced(next);
+    },
     onSelectionChange: (event: TextInputSelectionChangeEvent) => {
       setSelection(event.nativeEvent.selection);
       setPlaced(null);
