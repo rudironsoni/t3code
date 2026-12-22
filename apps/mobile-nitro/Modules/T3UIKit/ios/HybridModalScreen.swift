@@ -40,6 +40,10 @@ final class HybridModalScreen: HybridModalScreenSpec {
   /// Only Android sheets shrink to their content.
   var fitsContent = false
 
+  var blocksDismissal = false {
+    didSet { container.isModalInPresentation = blocksDismissal }
+  }
+
   private var needsSheetUpdate = false
 
   override init() throws {
@@ -241,6 +245,10 @@ private final class ModalScreenController: UIViewController, UIAdaptivePresentat
 
   func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
     wantsPresented = false
+    onDismiss?.callAndForget(())
+  }
+
+  func presentationControllerDidAttemptToDismiss(_ presentationController: UIPresentationController) {
     onDismiss?.callAndForget(())
   }
 

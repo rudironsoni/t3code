@@ -43,6 +43,7 @@ interface ModalHostProps extends SharedViewProps {
   readonly presentation: string;
   readonly detents: number[];
   readonly fitsContent: boolean;
+  readonly blocksDismissal: boolean;
   readonly onDismiss: () => void;
 }
 
@@ -62,6 +63,9 @@ const ModalHost = registerView("ModalScreen", (props) => props.modal, {
   },
   fitsContent: (view, fitsContent) => {
     view.fitsContent = fitsContent;
+  },
+  blocksDismissal: (view, blocksDismissal) => {
+    view.blocksDismissal = blocksDismissal;
   },
   onDismiss: (view, listener) => {
     view.setOnDismiss(listener);
@@ -101,6 +105,7 @@ export function PresentedGroup(props: {
   readonly presentation: Presentation;
   readonly detents: readonly number[];
   readonly fitsContent?: boolean;
+  readonly blocksDismissal?: boolean | undefined;
   readonly onDismiss: () => void;
   readonly children: ReactNode;
 }) {
@@ -115,6 +120,7 @@ export function PresentedGroup(props: {
       presentation={props.presentation}
       detents={[...props.detents]}
       fitsContent={props.fitsContent === true}
+      blocksDismissal={props.blocksDismissal ?? false}
       onDismiss={props.onDismiss}
       layout={{ position: "absolute", top: 0, left: 0, width: size.width, height: size.height }}
     >

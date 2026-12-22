@@ -20,6 +20,11 @@ export declare class ModalScreen extends View {
   detents: number[];
   /** On Android, a sheet whose page is shorter than `detents` shrinks to it. iOS keeps `detents`. */
   fitsContent: boolean;
+  /**
+   * Swiping a sheet down or tapping beside it no longer closes it. On iOS a swipe then calls the
+   * `setOnDismiss` listener with the sheet still up, as its close button does.
+   */
+  blocksDismissal: boolean;
   /** The user closed it: swiped it down or pressed the close button. It stays up until unmounted. */
   setOnDismiss(listener: (() => void) | undefined): void;
   /** Dismisses it showing a snapshot of its content, which React is about to unmount. */
