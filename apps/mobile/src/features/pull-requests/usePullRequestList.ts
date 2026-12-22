@@ -1,4 +1,5 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import type { PullRequestListItem } from "@t3tools/client-runtime/pull-request-list-groups";
 import {
   editHeldPullRequestListEntries,
   pullRequestHostAnswer,
@@ -171,6 +172,9 @@ async function refreshHeads(
   return requestErrors(responses, m);
 }
 
+// `PullRequestListStatsInput` refuses more refs than this.
+const STATS_BATCH_SIZE = 500;
+
 // One load of each kind per list scope. The atoms are not kept alive, so leaving a scope (a
 // filter change, unmount) interrupts its load and aborts the requests.
 const pageLoadFamily = Atom.family((scopeKey: string) => {
@@ -198,7 +202,11 @@ const sessionsFamily = Atom.family((scopeKey: string) =>
 const settledError = (result: AsyncResult.AsyncResult<string | null, never>) =>
   AsyncResult.isSuccess(result) && !result.waiting ? result.value : null;
 
-export function usePullRequestList(targets: readonly ListTarget[]) {
+export function usePullRequestList(
+  targets: readonly ListTarget[],
+  /** Loads every row's diff stats, for an order that ranks by size; otherwise only visible rows'. */
+  allStats: boolean,
+) {
   const messages = useMessages();
   const registry = use(RegistryContext);
   const scopeKey = JSON.stringify(targets);
@@ -271,9 +279,14 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
   const onViewableItemsChanged = ({
     viewableItems,
   }: {
-    viewableItems: readonly { item: EnvironmentPullRequestListEntry; isViewable: boolean }[];
+    viewableItems: readonly {
+      item: PullRequestListItem<EnvironmentPullRequestListEntry>;
+      isViewable: boolean;
+    }[];
   }) => {
-    const rows = viewableItems.filter((token) => token.isViewable).map((token) => token.item);
+    const rows = viewableItems.flatMap(({ isViewable, item }) =>
+      isViewable && item.type === "pullRequest" ? [item.entry] : [],
+    );
     setVisible((previous) =>
       previous.key === scopeKey &&
       previous.rows.map(scopedPullRequestListKey).join() ===
@@ -282,8 +295,11 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
         : { key: scopeKey, rows },
     );
   };
-  const visibleRows =
-    visible.key === scopeKey && visible.rows.length ? visible.rows : data.entries.slice(0, 8);
+  const statsRows = allStats
+    ? data.entries
+    : visible.key === scopeKey && visible.rows.length
+      ? visible.rows
+      : data.entries.slice(0, 8);
   // Visible rows carry the cached-answer overlay below. Decide which still need stats on the rows
   // without it, so a cached answer shown offline does not unmount the query that holds it.
   const withoutCachedOverlay = new Map(
@@ -291,7 +307,7 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
   );
   const statsKey = JSON.stringify(
     targets.flatMap(({ environmentId }) => {
-      const refs = visibleRows
+      const refs = statsRows
         .filter((row) => {
           const base = withoutCachedOverlay.get(scopedPullRequestListKey(row)) ?? row;
           return row.environmentId === environmentId && base.additions + base.deletions === 0;
@@ -302,7 +318,10 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
           repository,
           number,
         }));
-      return refs.length ? [{ environmentId, input: { refs } }] : [];
+      return Array.from({ length: Math.ceil(refs.length / STATS_BATCH_SIZE) }, (_, batch) => ({
+        environmentId,
+        input: { refs: refs.slice(batch * STATS_BATCH_SIZE, (batch + 1) * STATS_BATCH_SIZE) },
+      }));
     }),
   );
   const statsAtom = useMemo(() => {
