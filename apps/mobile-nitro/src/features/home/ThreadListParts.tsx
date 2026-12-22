@@ -12,6 +12,7 @@ import {
   threadGroupPinnable,
   type ThreadGroupDestination,
 } from "@t3tools/client-runtime/state/thread-groups";
+import type { ThreadMoveAvailability } from "@t3tools/client-runtime/state/thread-order";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { flattenThemeColor, themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { msg, plural, part } from "gt-i18n";
@@ -35,6 +36,7 @@ import { alert } from "../../ui/uikit.ts";
 import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet.tsx";
 import {
   chooseNewThreadInGroup,
+  moveThreadGroup,
   runThreadGroupHeadingAction,
   startNewThreadInGroup,
   ungroupThreadGroup,
@@ -104,6 +106,8 @@ const GROUP_MENU_ACTION_IDS = {
   newThread: "group:new-thread",
   edit: "group:edit",
   ungroup: "group:ungroup",
+  moveUp: "group:move-up",
+  moveDown: "group:move-down",
   pin: "group:pin",
   settle: "group:settle",
   wake: "group:wake",
@@ -132,14 +136,16 @@ const GROUP_PRESSABLE_LAYOUT = {
 };
 
 /**
- * apps/mobile's ThreadListGroupHeader: toggles a group's rows, and long press or ⋯ pins, settles,
- * snoozes or edits it.
+ * apps/mobile's ThreadListGroupHeader: toggles a group's rows, and long press or ⋯ moves, pins,
+ * settles, snoozes or edits it.
  */
 export function ThreadGroupHeader(props: {
   readonly heading: ThreadListGroupHeading;
   readonly sharedWakeLabelText: string | undefined;
   /** Every machine under the heading lets this connection change its threads. */
   readonly canEdit: boolean;
+  /** The whole group's place in Pinned or Active. Unset where it cannot be reordered. */
+  readonly move: ThreadMoveAvailability | undefined;
   /** Every machine under the heading supports pinning and lets this connection change threads. */
   readonly canPin: boolean;
   /** Every machine under the heading supports settling and lets this connection triage. */
@@ -172,6 +178,22 @@ export function ThreadGroupHeader(props: {
   const shownSnoozePresets = useRef<ReturnType<typeof resolveThreadListSnoozePresets>>([]);
   const newThreadTitle = m(msg("New thread in group"));
   const leadingEntries: ReadonlyArray<MenuEntry> = [
+    ...(props.move
+      ? [
+          {
+            id: GROUP_MENU_ACTION_IDS.moveUp,
+            title: m(msg("Move up")),
+            systemImage: "arrow.up",
+            disabled: !props.canEdit || !props.move.canMoveUp,
+          },
+          {
+            id: GROUP_MENU_ACTION_IDS.moveDown,
+            title: m(msg("Move down")),
+            systemImage: "arrow.down",
+            disabled: !props.canEdit || !props.move.canMoveDown,
+          },
+        ]
+      : []),
     ...(threadGroupPinnable(heading.section)
       ? [
           {
@@ -306,6 +328,8 @@ export function ThreadGroupHeader(props: {
     }
     if (id === GROUP_MENU_ACTION_IDS.edit) navigation.push("ThreadGroupEdit", heading.group);
     if (id === GROUP_MENU_ACTION_IDS.ungroup) void ungroupThreadGroup(heading.group);
+    if (id === GROUP_MENU_ACTION_IDS.moveUp) void moveThreadGroup(heading, "up");
+    if (id === GROUP_MENU_ACTION_IDS.moveDown) void moveThreadGroup(heading, "down");
     if (id === GROUP_MENU_ACTION_IDS.pin && props.canPin) {
       void runThreadGroupHeadingAction(heading, "pin");
     }
