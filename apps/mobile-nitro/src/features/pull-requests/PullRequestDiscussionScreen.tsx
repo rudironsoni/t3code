@@ -291,6 +291,13 @@ export function PullRequestDiscussionScreen() {
             {list}
             <CommentComposer
               placeholder={m(msg("Reply…"))}
+              ownerKey={JSON.stringify([
+                "pr-reply",
+                target.environmentId,
+                target.input,
+                thread?.id,
+              ])}
+              label={m(msg("Discussion"))}
               bottomInset={bottomInset}
               onSend={reply}
             />
