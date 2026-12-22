@@ -22,6 +22,7 @@ final class HybridT3ReviewDiffView: HybridT3ReviewDiffViewSpec {
   }
   var viewedFileIdsJson: String = "[]" { didSet { view.setViewedFileIdsJson(viewedFileIdsJson) } }
   var selectedRowIdsJson: String = "[]" { didSet { view.setSelectedRowIdsJson(selectedRowIdsJson) } }
+  var searchMatchesJson: String = "" { didSet { view.setSearchMatchesJson(searchMatchesJson) } }
   var collapsedCommentIdsJson: String = "[]" {
     didSet { view.setCollapsedCommentIdsJson(collapsedCommentIdsJson) }
   }
