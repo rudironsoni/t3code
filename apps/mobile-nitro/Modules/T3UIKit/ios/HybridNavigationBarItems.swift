@@ -411,7 +411,9 @@ final class NavigationBarItemsView: UIView, UISearchResultsUpdating, UISearchCon
       let next = queue.removeFirst()
       if next !== view && (next.isHidden || next.alpha < 0.01) { continue }
       if let scrollView = next as? UIScrollView, !(scrollView is UITextView),
+        // The second test finds a full-width list in landscape, which is wider than twice its height.
         scrollView.bounds.height > scrollView.bounds.width * 0.5
+          || scrollView.bounds.height > view.bounds.height * 0.5
       {
         return scrollView
       }
