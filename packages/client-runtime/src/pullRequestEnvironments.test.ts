@@ -4,10 +4,10 @@ import {
   assignProjectsToEnvironments,
   rememberPullRequestHosts,
   type AssignableProject,
-} from "@t3tools/client-runtime/pull-request-list-merge";
+} from "./pullRequestListMerge.ts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolvePickableEnvironments } from "./pullRequestProjectAssignment.logic";
+import { resolvePickableEnvironments } from "./pullRequestEnvironments.ts";
 
 const project = (
   id: string,
