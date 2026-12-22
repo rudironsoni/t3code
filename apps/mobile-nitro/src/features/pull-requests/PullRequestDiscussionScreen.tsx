@@ -44,9 +44,17 @@ function ReplyComposer(props: {
 }) {
   const m = useMessages();
   const store = usePullRequestReviewDraft(props.params, props.params.discussionId);
+  const target = pullRequestTarget(props.params);
   return (
     <CommentComposer
       placeholder={m(msg("Reply…"))}
+      ownerKey={JSON.stringify([
+        "pr-reply",
+        target.environmentId,
+        target.input,
+        props.params.discussionId,
+      ])}
+      label={m(msg("Discussion"))}
       bottomInset={props.bottomInset}
       savedDraft={store.draft.comment}
       draftError={store.error}
