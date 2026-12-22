@@ -8,6 +8,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-groups";
 import {
   resolveThreadGroupHeadingAction,
+  threadGroupMoveLead,
   type ThreadGroupHeadingAction,
   type ThreadListGroupHeading,
 } from "@t3tools/client-runtime/state/thread-list";
@@ -157,6 +158,12 @@ export async function ungroupThreadGroup(group: ThreadGroup) {
   if (targets.length === 0 || !canChange(targets)) return;
   impactHaptic();
   await setThreadGroups(targets.map((thread) => ({ thread, group: null })));
+}
+
+/** A group heading's Move up and Move down move the whole group within Pinned or Active. */
+export async function moveThreadGroup(heading: ThreadListGroupHeading, direction: "up" | "down") {
+  const lead = threadGroupMoveLead(heading, liveThreads());
+  if (lead) await Actions.moveThread(lead, direction, heading.group.id);
 }
 
 /** A group heading's Pin, Settle, Snooze and Wake run the bulk thread actions on its threads. */

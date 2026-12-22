@@ -11,6 +11,11 @@ import {
 } from "../threadGroupEditor.ts";
 import { previewThreads } from "../threadRowPreviewThreads.ts";
 import { threadGroupEditTargets } from "./threadGroups.ts";
+import {
+  computeThreadMoveAvailability,
+  createPendingThreadOrder,
+  createThreadMovePlanner,
+} from "./threadOrder.ts";
 import { sortActiveThreadsByOrderKey } from "./threadSort.ts";
 // Import through the same entry as the apps so threadList.ts initializes before threadListLayout.ts.
 import {
@@ -363,6 +368,102 @@ it("selects a group color only while the draft has a colored icon", () => {
   expect(draftIconColor({ ...draft, iconName: "star" })).toBe(draft.color);
   expect(draftIconColor({ ...draft, mode: "monogram" })).toBe(draft.color);
   expect(draftIconColor({ ...draft, mode: "emoji", iconName: "star" })).toBeUndefined();
+});
+
+it.each(["pinned", "active"] as const)("moves a whole group within %s", (section) => {
+  const { environmentId } = active!;
+  const row = (id: string, orderKey: string | null, groupId?: string) => ({
+    ...active!,
+    id: ThreadId.make(id),
+    pinnedAt: section === "pinned" ? NOW : null,
+    pinOrderKey: orderKey,
+    activeOrderKey: orderKey,
+    group: groupId ? { id: groupId, name: groupId } : null,
+  });
+  type Rows = ReadonlyArray<ReturnType<typeof row>>;
+  const listed = (threads: Rows) =>
+    getThreadListOrderedSection({ threads, section, now: NOW }).map(({ id }) => String(id));
+  const move = (threads: Rows, groupId: string, direction: "up" | "down") => {
+    const ordered = getThreadListOrderedSection({ threads, section, now: NOW });
+    const movedId = `${environmentId}:${ordered.find(({ group }) => group?.id === groupId)!.id}`;
+    const assignments = createThreadMovePlanner({
+      ordered,
+      section,
+      reorderableEnvironmentIds: new Set([environmentId]),
+    })(movedId, direction, groupId);
+    if (!assignments) return null;
+    // Threads outside the group keep their keys: a rewrite would send a command for each.
+    if (ordered.every((thread) => thread.pinOrderKey ?? thread.activeOrderKey))
+      expect(assignments).toHaveLength(ordered.filter(({ group }) => group?.id === groupId).length);
+    const keys = new Map(assignments.map(({ id, orderKey }) => [id, orderKey]));
+    const saved = threads.map((thread) => {
+      const orderKey = keys.get(`${environmentId}:${thread.id}`);
+      return orderKey ? { ...thread, pinOrderKey: orderKey, activeOrderKey: orderKey } : thread;
+    });
+    const pending = createPendingThreadOrder({
+      ordered,
+      section,
+      movedId,
+      direction,
+      groupId,
+      assignments,
+    });
+    // The held order must match the saved one, or the rows jump when the moves arrive.
+    expect(pending.orderedIds.map((id) => id.split(":")[1])).toEqual(listed(saved));
+    return saved;
+  };
+  const moves = (threads: Rows, writable = [environmentId]) => {
+    const layout = buildThreadListItems({
+      threads,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      isWorking: () => false,
+    });
+    const moveAvailability = computeThreadMoveAvailability({
+      ordered: getThreadListOrderedSection({ threads, section, now: NOW }),
+      section,
+      reorderableEnvironmentIds: new Set(writable),
+    });
+    return buildThreadListRowItems({ ...layout, pendingTasks: [], moveAvailability }).flatMap(
+      (item) =>
+        item.type === "list-group"
+          ? [[item.heading.group.id, item.move?.canMoveUp, item.move?.canMoveDown]]
+          : [],
+    );
+  };
+
+  const threads = [
+    row("a", "b", "g1"),
+    row("b", "c", "g1"),
+    row("c", "d", "g2"),
+    row("d", section === "pinned" ? "e" : "ab"),
+  ];
+  const down = move(threads, "g1", "down")!;
+  expect(listed(down)).toEqual(["c", "a", "b", "d"]);
+  expect(listed(move(down, "g1", "up")!)).toEqual(["a", "b", "c", "d"]);
+  expect(move(threads, "g1", "up")).toBeNull();
+  // Active keeps groups above ungrouped threads, so only Pinned has a step past the last one.
+  const last = move(down, "g1", "down");
+  expect(last && listed(last)).toEqual(section === "pinned" ? ["c", "d", "a", "b"] : null);
+  expect(moves(down)).toEqual([
+    ["g2", false, true],
+    ["g1", true, section === "pinned"],
+  ]);
+  expect(moves(down, [])).toEqual([
+    ["g2", false, false],
+    ["g1", false, false],
+  ]);
+  const unarranged = threads.map((thread) => ({
+    ...thread,
+    pinOrderKey: null,
+    activeOrderKey: null,
+  }));
+  const first = getThreadListOrderedSection({ threads: unarranged, section, now: NOW }).find(
+    (thread) => thread.group,
+  );
+  const swapped = listed(move(unarranged, first!.group!.id, "down")!);
+  expect(swapped).not.toEqual(listed(unarranged));
 });
 
 it("runs a group heading's Pin and Snooze on the group's current threads", () => {
