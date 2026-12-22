@@ -7,6 +7,7 @@ import { useAppearanceCodeSurface } from "../settings/appearance/useAppearanceCo
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { useNativeReviewDiffHighlighting } from "./useNativeReviewDiffHighlighting";
 import { buildNativeReviewTokensResetKey } from "./reviewDiffBridgeKeys";
+import { splitDiffRows } from "./splitDiffRows";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 
 export function useNativeReviewDiffBridge(input: {
@@ -18,6 +19,7 @@ export function useNativeReviewDiffBridge(input: {
   readonly viewedFileIds: ReadonlyArray<string>;
   readonly selectedRowIds: ReadonlyArray<string>;
   readonly canHighlight: boolean;
+  readonly layout?: "stacked" | "split";
 }) {
   const {
     canHighlight,
@@ -44,7 +46,12 @@ export function useNativeReviewDiffBridge(input: {
     [appTheme, diffColors, scheme, themeId],
   );
   const collapsedFileIdsSet = useMemo(() => new Set(collapsedFileIds), [collapsedFileIds]);
-  const rowsJson = useMemo(() => JSON.stringify(data.rows), [data.rows]);
+  const split = useMemo(
+    () => (input.layout === "split" ? splitDiffRows(data.rows) : null),
+    [data.rows, input.layout],
+  );
+  const rows = split?.rows ?? data.rows;
+  const rowsJson = useMemo(() => JSON.stringify(rows), [rows]);
   const collapsedFileIdsJson = useMemo(() => JSON.stringify(collapsedFileIds), [collapsedFileIds]);
   const viewedFileIdsJson = useMemo(() => JSON.stringify(viewedFileIds), [viewedFileIds]);
   const selectedRowIdsJson = useMemo(() => JSON.stringify(selectedRowIds), [selectedRowIds]);
@@ -91,10 +98,11 @@ export function useNativeReviewDiffBridge(input: {
       typeof payload.firstRowIndex === "number" &&
       typeof payload.lastRowIndex === "number"
     ) {
-      updateVisibleRange({
+      const range = {
         firstRowIndex: payload.firstRowIndex,
         lastRowIndex: payload.lastRowIndex,
-      });
+      };
+      updateVisibleRange(split ? split.unifiedRange(range) : range);
     }
   };
 
@@ -118,6 +126,8 @@ export function useNativeReviewDiffBridge(input: {
   return {
     themeId,
     theme,
+    /** The rows as drawn, which the native view's row indices count. */
+    rows,
     rowsJson,
     collapsedFileIdsJson,
     collapsedCommentIdsJson,

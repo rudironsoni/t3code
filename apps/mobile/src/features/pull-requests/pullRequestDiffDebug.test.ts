@@ -36,7 +36,7 @@ it.each([true])(
         targetFileId: "last-file",
         focusIndex: -1,
         isIos,
-        nativeView: { current: { scrollToFile, scrollToTop: vi.fn(async () => {}) } },
+        nativeView: { current: { scrollToFile } },
         jumpStarted: () => true,
         setJumpStarted: () => {},
         onDebug,

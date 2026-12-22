@@ -207,11 +207,11 @@ internal class ReviewDiffCanvasDrawing(context: Context) {
     val paint = stylePaints[0]
     val colors = theme
     val cache = codeLayouts.copyForPreparation()
-    val availableWidth = (
-      width - style.changeBarWidthPx - style.gutterWidthPx -
-        style.codePaddingPx * 2f
-      ).toInt()
     return { rows ->
+      val availableWidth = (
+        codeColumnWidth(rows, width) - style.changeBarWidthPx - style.gutterWidthPx -
+          style.codePaddingPx * 2f
+        ).toInt()
       cache.apply {
         layout(rows, tokens, paint, style, colors, availableWidth, stylePaints, isCancelled)
       }
@@ -242,6 +242,11 @@ internal class ReviewDiffCanvasDrawing(context: Context) {
   private fun codePaints(style: DiffStyle): List<Paint> = List(4) {
     configureCodePaint(theme.text, it, style)
     TextPaint(textPaint)
+  }
+
+  fun characterWidth(style: DiffStyle): Float {
+    configureCodePaint(theme.text, 0, style)
+    return textPaint.measureText("M")
   }
 
   private data class WidthEntry(val row: DiffRow, val tokens: List<DiffToken>?, val width: Float)
@@ -309,8 +314,8 @@ internal class ReviewDiffCanvasDrawing(context: Context) {
       }
       val next = HashMap<String, WidthEntry>()
       var widest = 0f
-      for (row in rows) {
-        if (row.kind != "line" && row.kind != "hunk") continue
+      rows.forEachCodeRow { row ->
+        if (row.kind != "line" && row.kind != "hunk") return@forEachCodeRow
         val rowTokens = if (row.kind == "line") tokens[row.id] else null
         val asciiWidth = asciiRowWidth(row, rowTokens)
         val measured = if (asciiWidth >= 0f) {
@@ -491,6 +496,55 @@ internal class ReviewDiffCanvasDrawing(context: Context) {
       }
       if (tokenStart + end >= lastEnd) return
       advance
+    }
+  }
+
+  /** Find matches, the one starting at [currentStart] stronger than the rest. */
+  @Suppress("LongParameterList")
+  fun drawSearchMatches(
+    canvas: Canvas,
+    row: DiffRow,
+    tokens: List<DiffToken>?,
+    ranges: List<DiffWordDiffRange>,
+    currentStart: Int,
+    codeX: Float,
+    top: Int,
+    bottom: Int,
+    lines: CodeLines,
+    style: DiffStyle
+  ) {
+    val color = { range: DiffWordDiffRange ->
+      withAlpha(theme.warningText, if (range.start == currentStart) 153 else 64)
+    }
+    val layout = lines.nativeLayout
+    if (layout != null) {
+      canvas.save()
+      canvas.translate(codeX, lines.baseline(top, bottom, textPaint) - layout.getLineBaseline(0))
+      for (range in ranges) {
+        val path = Path()
+        val end = min(range.end, layout.text.length)
+        layout.getSelectionPath(min(range.start, end), end, path)
+        backgroundPaint.color = color(range)
+        canvas.drawPath(path, backgroundPaint)
+      }
+      canvas.restore()
+      return
+    }
+    configureCodePaint(theme.text, 0, style)
+    val matchHeight = min((bottom - top).toFloat(), textPaint.fontMetrics.run { descent - ascent })
+    val matchTop = (top + bottom - matchHeight) / 2f
+    forEachCodePiece(row, tokens, style, lines) { text, start, end, tokenStart, x, line, _ ->
+      val lineTop = matchTop + line * lines.height
+      for (range in ranges) {
+        val from = max(range.start - tokenStart, start)
+        val to = min(range.end - tokenStart, end)
+        if (to <= from) continue
+        val left = codeX + x + textPaint.getRunAdvance(text, start, end, start, end, false, from)
+        val right = codeX + x + textPaint.getRunAdvance(text, start, end, start, end, false, to)
+        backgroundPaint.color = color(range)
+        canvas.drawRect(left, lineTop, right, lineTop + matchHeight, backgroundPaint)
+      }
+      textPaint.measureText(text, start, end)
     }
   }
 
