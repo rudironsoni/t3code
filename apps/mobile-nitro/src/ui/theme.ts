@@ -118,10 +118,9 @@ function applyAndroidThemeVariables(
     "--color-drawer": screen,
     "--color-grouped-card": groupedCard,
     "--color-icon-tile": iconTileColor(groupedCard, variables["--color-subtle-strong"]),
-    "--color-composer-surface": themeColorWithAlpha(
-      groupedCard,
-      appearance === "dark" ? 0.94 : 0.96,
-    ),
+    // Opaque: Android has no blur, so the conversation would read through floating controls.
+    "--color-composer-surface": groupedCard,
+    "--color-glass-fallback": themeColorWithAlpha(variables["--color-glass-fallback"], 1),
   };
 }
 
