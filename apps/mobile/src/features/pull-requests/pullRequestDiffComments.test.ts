@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { PullRequestReviewThread } from "@t3tools/contracts/pullRequest";
 import type { NativeReviewDiffData } from "../review/nativeReviewDiffAdapter";
-import { annotatePullRequestDiff } from "./pullRequestDiffComments";
+import { buildReviewParsedDiff } from "../review/reviewModel";
+import { pullRequestContextLines, withPullRequestDiffContext } from "./pullRequestDiffContext";
+import { annotatePullRequestDiff, reviewLinesAnchor } from "./pullRequestDiffComments";
+import { hidePullRequestWhitespace } from "./pullRequestDiffWhitespace";
 const data: NativeReviewDiffData = {
   rows: [
     { kind: "file", id: "header", fileId: "f", filePath: "a.ts" },
@@ -87,5 +90,59 @@ describe("PR comments in continuous native diffs", () => {
       annotated.rows.filter((row) => row.kind === "comment").map((row) => row.filePath),
     ).toEqual(["a.ts", "a.ts"]);
     expect(annotated.commentTargetsByRowId).toBe(data.commentTargetsByRowId);
+  });
+  // A host refuses the whole review over one comment it cannot place.
+  it("anchors comments to the host's diff with whitespace hidden and hidden lines opened", () => {
+    const source = Array.from({ length: 12 }, (_, index) => `line ${index + 1}`);
+    const lines = source.map((line, index) =>
+      index === 1 ? `  ${line}` : index === 10 ? `${line}!` : line,
+    );
+    const host = buildReviewParsedDiff(
+      [
+        "diff --git a/a.ts b/a.ts",
+        "--- a/a.ts",
+        "+++ b/a.ts",
+        "@@ -1,3 +1,3 @@",
+        " line 1",
+        "-line 2",
+        "+  line 2",
+        " line 3",
+        "@@ -10,3 +10,3 @@",
+        " line 10",
+        "-line 11",
+        "+line 11!",
+        " line 12",
+        "",
+      ].join("\n"),
+      "test",
+    );
+    const quiet = hidePullRequestWhitespace(host);
+    if (host.kind !== "files" || quiet.kind !== "files") throw new Error("Expected files");
+    const contents = pullRequestContextLines(quiet.files[0]!, {
+      oldContents: source.join("\n"),
+      newContents: lines.join("\n"),
+    });
+    const opened = withPullRequestDiffContext(
+      quiet,
+      new Map([
+        [quiet.files[0]!.id, { presses: new Map([[1, 1]]), loadingGap: null, lines: contents }],
+      ]),
+    );
+    if (opened.kind !== "files") throw new Error("Expected files");
+    const rows = opened.files[0]!.rows.filter((row) => row.kind === "line");
+    expect(rows.map((row) => [row.newLineNumber, row.content])).toEqual([
+      ...lines.slice(0, 10).map((line, index) => [index + 1, line]),
+      [null, "line 11"],
+      [11, "line 11!"],
+      [12, "line 12"],
+    ]);
+    const anchor = (from: number, to: number) =>
+      reviewLinesAnchor([host.files[0], quiet.files[0]], rows.slice(from, to), true);
+    expect(anchor(1, 2)).toEqual({ position: { kind: "added", newLine: 2 } });
+    expect(anchor(5, 6)).toBeNull();
+    expect(anchor(10, 13)).toEqual({
+      startPosition: { kind: "deleted", oldLine: 11 },
+      position: { kind: "context", oldLine: 12, newLine: 12, side: "right" },
+    });
   });
 });

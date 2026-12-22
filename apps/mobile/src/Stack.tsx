@@ -1,6 +1,7 @@
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
 import { ComponentCatalogScreen } from "./features/development/ComponentCatalogScreen";
 import { PullRequestGuideStopScreen } from "./features/pull-requests/guide/PullRequestGuideScreen";
+import { PullRequestAskAgentScreen } from "./features/pull-requests/PullRequestAskAgentScreen";
 import { PullRequestInlineCommentScreen } from "./features/pull-requests/PullRequestInlineCommentScreen";
 import { PullRequestDiscussionScreen } from "./features/pull-requests/PullRequestDiscussionScreen";
 import { createWorkspaceStackNavigator } from "./features/layout/createWorkspaceStackNavigator";
@@ -30,10 +31,8 @@ import {
   recordHomeTransitionStart,
 } from "./features/home/home-route-visibility";
 import { AndroidWorkspaceTabsProvider } from "./features/layout/workspace/AndroidWorkspaceTabsProvider";
-import {
-  PullRequestRouteScreen,
-  PullRequestFileRouteScreen,
-} from "./features/pull-requests/PullRequestRouteScreen";
+import { PullRequestRouteScreen } from "./features/pull-requests/PullRequestRouteScreen";
+import { PullRequestFileRouteScreen } from "./features/pull-requests/PullRequestFileScreen";
 import { PullRequestFilesSheet } from "./features/pull-requests/PullRequestFiles";
 import { PullRequestReviewSheet } from "./features/pull-requests/PullRequestReviewSheet";
 import { PullRequestReviewersScreen } from "./features/pull-requests/PullRequestReviewersScreen";
@@ -735,6 +734,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     PullRequestInlineComment: createNativeStackScreen({
       screen: PullRequestInlineCommentScreen,
       options: sheetRoute({ detent: 0.75, android: "fullScreen" }),
+    }),
+    PullRequestAskAgent: createNativeStackScreen({
+      screen: PullRequestAskAgentScreen,
+      options: sheetRoute({ detent: 0.75, androidFit: true }),
     }),
     PullRequestReview: createNativeStackScreen({
       screen: PullRequestReviewSheet,

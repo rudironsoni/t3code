@@ -7,7 +7,7 @@ import type { PullRequestDetail } from "@t3tools/contracts/pullRequest";
 import type { MenuAction } from "@react-native-menu/menu";
 import { useGT, select as gtSelect } from "gt-react-native";
 import type { ReactNode } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
@@ -15,15 +15,22 @@ import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
 import { Toolbar } from "../../components/ui/Toolbar";
 import { Menu } from "../../components/ui/Menu";
-import type { AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
+import type { AppBarMenu, AppBarMenuItem, AppBarProps } from "../../components/ui/AppBar.types";
 import { createNativeHeaderMenu } from "../../components/ui/nativeHeaderMenu.ios";
 
 import { useNativeLayoutMetrics } from "../../native/native-layout-metrics";
 import { type PullRequestParams } from "./usePullRequestDiff";
+import { usePullRequestPaneActions } from "./pullRequestPaneContext";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
 import { usePullRequestAgentActions } from "./usePullRequestAgentActions";
+import {
+  PullRequestSelectionToolbar,
+  usePullRequestSelectionLabels,
+  type PullRequestSelectionActions,
+} from "./PullRequestSelectionToolbar";
+import { COMPACT_WINDOW_HEIGHT, pullRequestToolbarGap } from "./usePullRequestToolbarHeight";
 
 export function PullRequestCardGroup(props: { readonly children: ReactNode }) {
   return (
@@ -110,30 +117,46 @@ export function PullRequestCardRow(props: {
 }
 
 /** The Duo's vertical bar, where this toolbar and the screen's bar share one column of buttons. */
-export function usePullRequestVerticalControls() {
+function usePullRequestVerticalControls() {
   const nativeMetrics = useNativeLayoutMetrics();
   return nativeMetrics !== null && nativeMetrics.verticalBarEdge !== "none";
 }
 
-export function PullRequestActionToolbar(props: {
+/**
+ * A pull request screen's tools: `bar` for its app bar and `toolbar` over the content's bottom.
+ * A short window has no toolbar; its main action joins the app bar and the rest the actions menu.
+ */
+export function usePullRequestControls(props: {
   readonly pr: PullRequestDetail | null;
   readonly params: PullRequestParams;
   readonly filePath?: string;
   /** The head of the diff on screen, when the screen shows one. */
   readonly reviewedHeadSha?: string | undefined;
+  /** Selected diff lines, whose actions take the place of the screen's own. */
+  readonly selection?: PullRequestSelectionActions | null;
   /** The screen's actions menu; the vertical bar shows it here with the toolbar's tools. */
   readonly menu: AppBarMenu;
-  readonly onOpenFiles?: () => void;
-  readonly onHeightChange?: (height: number) => void;
-}) {
+  readonly onOpenFiles: () => void;
+  readonly onHeightChange: (height: number) => void;
+}): {
+  readonly bar: Pick<AppBarProps, "actions" | "menus">;
+  readonly toolbar: ReactNode;
+  /** The app bar holds every tool, so nothing floats over the content. */
+  readonly compact: boolean;
+} {
   const navigation = useNavigation();
   const gt = useGT();
   const { draft } = usePullRequestReviewDraft(props.params);
   const { themeVariables: colors } = useAppearancePreferences();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const verticalControls = usePullRequestVerticalControls();
   const permissions = usePullRequestPermissions(props.params, props.pr);
   const agent = usePullRequestAgentActions(props.params, props.pr, props.filePath);
+  const paneActions = usePullRequestPaneActions();
+  const compact = !verticalControls && height < COMPACT_WINDOW_HEIGHT;
+  const { selection } = props;
+  const selectionLabels = usePullRequestSelectionLabels(selection?.lineCount ?? 0);
   const canReview = permissions.verdicts.length > 0;
   const pendingReview = canReview && draft.comments.length > 0;
   const showAgentControls = agent.canAsk || !permissions.connected;
@@ -141,9 +164,12 @@ export function PullRequestActionToolbar(props: {
   const term = changeRequestTermKind(
     sourceControlClients.get((props.pr ?? props.params.initialSummary)?.provider).changeRequest,
   );
-  const threadLabel = agent.threads.length
-    ? gt`Continue thread`
-    : gt`Work on ${gtSelect({ term }, { mr: "MR", cr: "change request", other: "PR" })}`;
+  const threadLabel =
+    agent.origin !== null
+      ? gt`Add to chat`
+      : agent.threads.length
+        ? gt`Continue thread`
+        : gt`Work on ${gtSelect({ term }, { mr: "MR", cr: "change request", other: "PR" })}`;
   const primaryLabel = pendingReview
     ? gt`Submit review · ${{ count: draft.comments.length }}`
     : threadLabel;
@@ -158,14 +184,152 @@ export function PullRequestActionToolbar(props: {
     });
   const primaryPress = () => (pendingReview ? open("review") : agent.start("ask"));
   const threadMenuItems = agent.threadActions("ask");
-  const openFiles =
-    props.onOpenFiles ?? (() => navigation.navigate("PullRequestFiles", props.params));
+  const openFiles = props.onOpenFiles;
+  const bar = { actions: paneActions, menus: verticalControls ? undefined : [props.menu] };
+  if (selection && !compact)
+    return {
+      bar,
+      compact,
+      toolbar: (
+        <PullRequestSelectionToolbar
+          {...selection}
+          verticalControls={verticalControls}
+          onHeightChange={props.onHeightChange}
+        />
+      ),
+    };
+  if (selection)
+    return {
+      compact,
+      toolbar: null,
+      bar: {
+        actions: [
+          {
+            accessibilityLabel: selectionLabels.ask,
+            icon: "ellipsis.bubble",
+            disabled: !selection.onAskAgent,
+            onPress: () => selection.onAskAgent?.(),
+          },
+          // Beside the panel's tabs there is no room for it, and the menu has it too.
+          ...(selection.onComment && !paneActions.length
+            ? [
+                {
+                  accessibilityLabel: selectionLabels.comment,
+                  icon: "plus.bubble",
+                  onPress: selection.onComment,
+                } as const,
+              ]
+            : []),
+        ],
+        menus: [
+          {
+            ...props.menu,
+            items: [
+              {
+                id: "clear-selection",
+                title: selectionLabels.clear,
+                icon: "xmark",
+                onPress: selection.onClear,
+              },
+              ...props.menu.items,
+            ],
+          },
+        ],
+      },
+    };
   if (!props.pr)
-    return verticalControls ? (
-      <Toolbar placement="bottom">{createNativeHeaderMenu(props.menu)}</Toolbar>
-    ) : null;
+    return {
+      bar,
+      compact,
+      toolbar: verticalControls ? (
+        <Toolbar placement="bottom">{createNativeHeaderMenu(props.menu)}</Toolbar>
+      ) : null,
+    };
   const primaryDisabled = pendingReview ? false : agent.disabled;
   const showPrimary = pendingReview || canOpenThread;
+  const primaryIcon = pendingReview ? "text.bubble" : "bubble.left.and.bubble.right";
+  // Everything but the main action, for the layouts that have one menu.
+  const toolsMenu: AppBarMenu = {
+    ...props.menu,
+    items: [
+      {
+        id: "changed-files",
+        title: gt`Changed files`,
+        icon: Platform.OS === "android" ? "file.diff" : "doc.text.magnifyingglass",
+        onPress: openFiles,
+      },
+      ...(showAgentControls
+        ? [
+            {
+              id: "ai-helpers",
+              title: gt`AI helpers`,
+              icon: "ellipsis.bubble",
+              items: agentActions.map((action): AppBarMenuItem =>
+                chooseThread && !action.disabled
+                  ? {
+                      id: action.task,
+                      title: action.title,
+                      icon: action.icon,
+                      items: appBarThreadMenuItems(agent.threadActions(action.task), agent.select),
+                    }
+                  : {
+                      id: action.task,
+                      title: action.title,
+                      icon: action.icon,
+                      disabled: action.disabled || agent.disabled,
+                      onPress: () => agent.start(action.task),
+                    },
+              ),
+            },
+          ]
+        : []),
+      ...props.menu.items,
+    ],
+  };
+  if (compact) {
+    const primaryMenu =
+      showPrimary && !pendingReview && chooseThread && !primaryDisabled
+        ? [
+            {
+              title: primaryLabel,
+              icon: primaryIcon,
+              items: appBarThreadMenuItems(threadMenuItems, agent.select),
+            } as const,
+          ]
+        : [];
+    return {
+      compact,
+      toolbar: null,
+      bar: {
+        actions:
+          showPrimary && !primaryMenu.length
+            ? [
+                {
+                  accessibilityLabel: primaryLabel,
+                  icon: primaryIcon,
+                  disabled: primaryDisabled,
+                  onPress: primaryPress,
+                },
+              ]
+            : [],
+        menus: [
+          ...primaryMenu,
+          {
+            ...toolsMenu,
+            items: [
+              ...paneActions.map((action) => ({
+                id: `pane:${action.accessibilityLabel}`,
+                title: action.accessibilityLabel,
+                icon: typeof action.icon === "string" ? action.icon : undefined,
+                onPress: action.onPress,
+              })),
+              ...toolsMenu.items,
+            ],
+          },
+        ],
+      },
+    };
+  }
   if (Platform.OS === "android") {
     const primary = (
       <Button
@@ -175,12 +339,12 @@ export function PullRequestActionToolbar(props: {
         onPress={primaryPress}
       />
     );
-    return (
+    const toolbar = (
       <View
         pointerEvents="box-none"
         className="absolute inset-x-0 bottom-0 z-10 items-center px-4 pt-2"
-        style={{ paddingBottom: insets.bottom + 16 }}
-        onLayout={(event) => props.onHeightChange?.(event.nativeEvent.layout.height)}
+        style={{ paddingBottom: pullRequestToolbarGap(insets.bottom) }}
+        onLayout={(event) => props.onHeightChange(event.nativeEvent.layout.height)}
       >
         <Toolbar>
           <View className="flex-row items-center gap-2">
@@ -223,6 +387,7 @@ export function PullRequestActionToolbar(props: {
         </Toolbar>
       </View>
     );
+    return { bar, compact, toolbar };
   }
   const primaryControl = showPrimary ? (
     !pendingReview && chooseThread ? (
@@ -231,13 +396,7 @@ export function PullRequestActionToolbar(props: {
         title={primaryLabel}
         accessibilityLabel={primaryLabel}
         variant="prominent"
-        icon={
-          verticalControls
-            ? pendingReview
-              ? "text.bubble"
-              : "bubble.left.and.bubble.right"
-            : undefined
-        }
+        icon={verticalControls ? primaryIcon : undefined}
         tintColor={colors["--color-prominent-action"]}
         disabled={primaryDisabled}
         separateBackground
@@ -250,13 +409,7 @@ export function PullRequestActionToolbar(props: {
         label={primaryLabel}
         accessibilityLabel={primaryLabel}
         variant="prominent"
-        icon={
-          verticalControls
-            ? pendingReview
-              ? "text.bubble"
-              : "bubble.left.and.bubble.right"
-            : undefined
-        }
+        icon={verticalControls ? primaryIcon : undefined}
         tintColor={colors["--color-prominent-action"]}
         disabled={primaryDisabled}
         onPress={primaryPress}
@@ -302,61 +455,24 @@ export function PullRequestActionToolbar(props: {
   );
   // The vertical bar never overflows into a menu, and with a Live Activity it fits about three
   // buttons above the workspace tabs: back, the primary action and one menu.
-  if (verticalControls)
-    return (
+  return {
+    bar,
+    compact,
+    toolbar: verticalControls ? (
       <Toolbar placement="bottom">
         {primaryControl}
-        {createNativeHeaderMenu({
-          ...props.menu,
-          items: [
-            {
-              id: "changed-files",
-              title: gt`Changed files`,
-              icon: "doc.text.magnifyingglass",
-              onPress: openFiles,
-            },
-            ...(showAgentControls
-              ? [
-                  {
-                    id: "ai-helpers",
-                    title: gt`AI helpers`,
-                    icon: "ellipsis.bubble",
-                    items: agentActions.map((action): AppBarMenuItem =>
-                      chooseThread && !action.disabled
-                        ? {
-                            id: action.task,
-                            title: action.title,
-                            icon: action.icon,
-                            items: appBarThreadMenuItems(
-                              agent.threadActions(action.task),
-                              agent.select,
-                            ),
-                          }
-                        : {
-                            id: action.task,
-                            title: action.title,
-                            icon: action.icon,
-                            disabled: action.disabled || agent.disabled,
-                            onPress: () => agent.start(action.task),
-                          },
-                    ),
-                  },
-                ]
-              : []),
-            ...props.menu.items,
-          ],
-        })}
+        {createNativeHeaderMenu(toolsMenu)}
       </Toolbar>
-    );
-  return (
-    <Toolbar placement="bottom">
-      {agentControl}
-      <Toolbar.Spacer flexible />
-      {primaryControl}
-      <Toolbar.Spacer flexible />
-      {filesControl}
-    </Toolbar>
-  );
+    ) : (
+      <Toolbar placement="bottom">
+        {agentControl}
+        <Toolbar.Spacer flexible />
+        {primaryControl}
+        <Toolbar.Spacer flexible />
+        {filesControl}
+      </Toolbar>
+    ),
+  };
 }
 
 function appBarThreadMenuItems(

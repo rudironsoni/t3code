@@ -42,7 +42,7 @@ export type PullRequestDiffParams = PullRequestParams & { readonly commit?: stri
 export type PullRequestFileParams = PullRequestDiffParams & {
   readonly path: string;
   readonly replacingDraftId?: string;
-  readonly focus?: GuideDiffFocus;
+  readonly focus?: GuideDiffFocus | undefined;
 };
 
 /** The pull request a route names, without whatever else arrived on that route. */
