@@ -147,8 +147,8 @@ export function WorkspaceToolbar(props: {
     if (!tabActive) return;
     const frame = requestAnimationFrame(restoreSearch);
     return () => cancelAnimationFrame(frame);
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Moving the search bar to the bottom toolbar restores its focus and query.
-  }, [restoreSearch, tabActive, bottomSearch]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A search bar moved to the bottom toolbar, or back after the empty detail, needs its focus and query again.
+  }, [restoreSearch, tabActive, bottomSearch, props.emptyDetail]);
   const bottomCompose =
     deviceType === "duo-unfolded" && bottomSearch && searchVisible && compose !== null;
   const composeButton = (
