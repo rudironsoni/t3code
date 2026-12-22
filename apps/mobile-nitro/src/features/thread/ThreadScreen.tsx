@@ -1814,13 +1814,13 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           runlessWorkStartedAt={runlessWorkStartedAt}
           activeWorkStartedAt={activeWorkStartedAt}
           hasSubagents={hasSubagents}
+          // The panel's frame also covers the screen's right safe area.
+          listEnd={inScreenPanelOpen ? sidePanelWidth + screenSides.safeRight : 0}
           cwd={cwd}
           canQuoteBase={hasComposer && canOperate}
           openAgents={openAgents}
           contentSidesLeft={contentSides.left}
           contentSidesRight={contentSides.right}
-          // The panel's frame also covers the screen's right safe area.
-          listEnd={inScreenPanelOpen ? sidePanelWidth + screenSides.safeRight : 0}
         />
         {inspectorPreview === undefined && serverBrowserEnabled ? (
           <ThreadBrowserFloat
@@ -2007,7 +2007,8 @@ function untabbedPreviewTab(target: ThreadInspectorPreviewTarget, m: MessageReso
   if (target.type === "linkedThread") {
     return { label: target.title ?? target.label, icon: "arrow.triangle.pull" };
   }
-  return { label: target.title || m(msg("Thread")), icon: "bubble.left.and.bubble.right" };
+  const title = target.type === "thread" ? target.title : "";
+  return { label: title || m(msg("Thread")), icon: "bubble.left.and.bubble.right" };
 }
 
 /** The side panel's width in a collapsed split, or 0 where the chat and a pane don't both fit. */
@@ -2138,13 +2139,13 @@ interface ThreadTimelinePaneProps {
   readonly runlessWorkStartedAt: string | null;
   readonly activeWorkStartedAt: string | null;
   readonly hasSubagents: boolean;
+  /** Where the in-screen side panel starts, from the right edge; 0 while it is closed. */
+  readonly listEnd: number;
   readonly cwd: string | null;
   readonly canQuoteBase: boolean;
   readonly openAgents: () => void;
   readonly contentSidesLeft: number;
   readonly contentSidesRight: number;
-  /** Where the in-screen side panel starts, from the right edge; 0 while it is closed. */
-  readonly listEnd: number;
 }
 
 /**
@@ -2164,12 +2165,12 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     runlessWorkStartedAt,
     activeWorkStartedAt,
     hasSubagents,
+    listEnd,
     cwd,
     canQuoteBase,
     openAgents,
     contentSidesLeft,
     contentSidesRight,
-    listEnd,
   } = props;
   const projection =
     useAtomValue(environmentThreadDetails.quietThreadAtom(threadRef))?.projection ?? null;
