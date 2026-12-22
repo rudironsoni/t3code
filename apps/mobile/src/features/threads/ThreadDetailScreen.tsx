@@ -253,6 +253,13 @@ import {
   ThreadComposer,
   type ThreadComposerProps,
 } from "./ThreadComposer";
+import {
+  THREAD_SURFACE_DOCK_RESERVE,
+  ThreadSurfaceDock,
+  type ThreadSurfaceDockEntries,
+  type ThreadSurfaceId,
+} from "./ThreadSurfaceDock";
+import { threadSurfaceDockBottom } from "./thread-surface-dock-metrics";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
@@ -292,6 +299,10 @@ export interface ThreadDetailScreenProps {
   readonly onCloseSideChats?: (() => void) | undefined;
   readonly onCloseBackground?: (() => void) | undefined;
   readonly onOpenAgentsInspector?: () => void;
+  /** The route's surfaces for the dock under the composer; absent where the layout shows none. */
+  readonly surfaceDock?: ThreadSurfaceDockEntries;
+  /** The dock's selected surface: the open side panel's tab, or the chat. */
+  readonly surfaceDockActive?: ThreadSurfaceId;
   readonly contentPresentation: ThreadContentPresentation;
   /** The thread's cached messages are checking in; see `ThreadFeedProps.syncing`. */
   readonly syncing?: boolean;
@@ -612,6 +623,8 @@ function ThreadDetailBody(
   });
   const openBrowserPreview = (tabId?: string) => {
     Keyboard.dismiss();
+    const thread = { environmentId: props.environmentId, threadId: props.selectedThread.id };
+    if (openInspector(thread, { type: "browser", ...thread, ...(tabId ? { tabId } : {}) })) return;
     navigation.navigate("ThreadBrowserPreview", {
       environmentId: props.environmentId,
       threadId: props.selectedThread.id,
@@ -716,7 +729,13 @@ function ThreadDetailBody(
   const [sendingWithKeyboard, setSendingWithKeyboard] = useState(false);
   if (sendingWithKeyboard && !isKeyboardVisible) setSendingWithKeyboard(false);
   const hasSidebarTabBar = useSidebarWorkspaceTabs() === "picker";
-  const composerBottomInset = useComposerBottomInset();
+  const surfaceDockShown = props.surfaceDock !== undefined && !props.draftMode;
+  const screenBottomInset = useComposerBottomInset();
+  // The dock sits inside the composer's bottom inset, so the keyboard covers it when it opens.
+  const dockBottom = threadSurfaceDockBottom(screenBottomInset);
+  const composerBottomInset = surfaceDockShown
+    ? dockBottom + THREAD_SURFACE_DOCK_RESERVE
+    : screenBottomInset;
   const composerKeyboardOffset = composerBottomInset;
   const contentPresentationKind = props.contentPresentation.kind;
   const interruptThreadTurn = useAtomCommand(threadEnvironment.interruptTurn, {
@@ -1106,8 +1125,7 @@ function ThreadDetailBody(
     showWorkingControl ||
     queuedCount > 0 ||
     agentsSegment !== null ||
-    devicePreviewCount > 0 ||
-    browserTabCount > 0;
+    (!surfaceDockShown && (devicePreviewCount > 0 || browserTabCount > 0));
   const selectedThreadFeed = props.selectedThreadFeed;
   const rowsRef = selectedThreadFeed === undefined ? props.selectedThreadDetailRef : null;
   // A palette message result opens the thread at that message: earlier
@@ -1331,14 +1349,17 @@ function ThreadDetailBody(
     const overlay = measure(composerOverlayRef);
     if (overlay === null) return;
     const row = measure(composerRowRef);
+    const rowHeight = composerRowHeight.get();
+    // The row's height arrives from the composer a moment after its first layout; correcting by
+    // a 0 height then took a whole row off the inset, and nothing measured again until it changed.
     contentInsetEndAdjustment.set(
-      overlay.height + (row === null ? 0 : composerRowHeight.get() - row.height),
+      overlay.height + (row === null || rowHeight === 0 ? 0 : rowHeight - row.height),
     );
   };
   useAnimatedReaction(
     () => composerRowHeight.get(),
     (height, previous) => {
-      if (!questionInFlow && previous !== null && height !== previous) measureComposerOverlay();
+      if (!questionInFlow && height > 0 && height !== previous) measureComposerOverlay();
     },
     [questionInFlow],
   );
@@ -1439,12 +1460,15 @@ function ThreadDetailBody(
   );
   const userInputCoverageApplies = Platform.OS === "ios" && activeUserInputRequestId !== null;
   const questionStatusSpace = useAnimatedStyle(() => ({ height: floatingControlCoverage.value }));
+  const floatingBottomInset = controlInsets.bottom;
   const combinedContentInsetEndAdjustment = useSharedValue(estimatedOverlayHeight);
   useAnimatedReaction(
     () =>
       questionInFlow
         ? 0
         : contentInsetEndAdjustment.value +
+          // The floating overlay sits this far above the screen edge (reserved system regions).
+          floatingBottomInset +
           // The feed's last row keeps a gap above the composer; the status row grows from it.
           Math.max(FEED_END_GAP, floatingControlCoverage.value) +
           (userInputCoverageApplies
@@ -1453,7 +1477,7 @@ function ThreadDetailBody(
     (value) => {
       combinedContentInsetEndAdjustment.set(value);
     },
-    [questionInFlow, userInputCoverageApplies],
+    [questionInFlow, userInputCoverageApplies, floatingBottomInset],
   );
   const composerPopoverLift = useDerivedValue(() =>
     withTiming(
@@ -1864,6 +1888,7 @@ function ThreadDetailBody(
     contentBottomInset: questionInFlow
       ? 0
       : estimatedOverlayHeight +
+        floatingBottomInset +
         (showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : FEED_END_GAP),
     contentMaxWidth,
     historyControls: props.historyControls,
@@ -2027,12 +2052,12 @@ function ThreadDetailBody(
                     }
                     lift={floatingControlLift}
                     devicePreview={
-                      devicePreviewCount > 0
+                      devicePreviewCount > 0 && !surfaceDockShown
                         ? { count: devicePreviewCount, onPress: openDevicePreview }
                         : null
                     }
                     browserPreview={
-                      browserTabCount > 0
+                      browserTabCount > 0 && !surfaceDockShown
                         ? { count: browserTabCount, onPress: () => openBrowserPreview() }
                         : null
                     }
@@ -2387,6 +2412,13 @@ function ThreadDetailBody(
                         onHeightChange={handleComposerHeightChange}
                         onEditorFocusChange={handleOwnedInputFocusChange}
                       />
+                      {surfaceDockShown && props.surfaceDock ? (
+                        <ThreadSurfaceDock
+                          active={props.surfaceDockActive ?? "chat"}
+                          bottom={dockBottom}
+                          entries={props.surfaceDock}
+                        />
+                      ) : null}
                     </>
                   )}
                 </View>

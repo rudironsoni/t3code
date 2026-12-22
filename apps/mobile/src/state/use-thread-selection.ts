@@ -123,7 +123,7 @@ function threadDetailToShell(projection: ThreadStructure | null) {
   } satisfies Parameters<typeof presentThreadShell>[1];
 }
 
-function useResolvedThreadSelection(params: ThreadSelectionRouteParams | undefined) {
+export function useResolvedThreadSelection(params: ThreadSelectionRouteParams | undefined) {
   const resolve = useMessages();
   const routeParams = params ?? {};
   const routeEnvironmentId = firstRouteParam(routeParams.environmentId);

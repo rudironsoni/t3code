@@ -51,6 +51,16 @@ public final class T3NativeControlsModule: Module {
       Prop("appearance") { (view: T3SidebarTabBarView, value: String) in view.appearance = value }
     }
 
+    View(T3SurfaceTabBarView.self) {
+      ViewName("SurfaceTabBar")
+      Events("onSelectTab")
+      Prop("items") { (view: T3SurfaceTabBarView, value: [[String: Any]]) in view.items = value }
+      Prop("selectedTab") { (view: T3SurfaceTabBarView, value: String) in view.selectedTab = value }
+      Prop("momentaryTabs") { (view: T3SurfaceTabBarView, value: [String]) in view.momentaryTabs = Set(value) }
+      Prop("selectedColor") { (view: T3SurfaceTabBarView, value: UIColor) in view.selectedColor = value }
+      Prop("appearance") { (view: T3SurfaceTabBarView, value: String) in view.appearance = value }
+    }
+
     View(T3LayoutMetricsView.self) {
       ViewName("LayoutMetrics")
       Events("onMetricsChange")

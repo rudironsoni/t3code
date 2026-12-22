@@ -19,12 +19,13 @@ import {
 import { type KnownTerminalSession } from "@t3tools/client-runtime/state/terminal";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppBar } from "../../components/ui/AppBar";
+import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { useContentTopInset } from "../../components/ui/useBarInset";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useAtomMount } from "@effect/atom-react";
 import { type M, msg, T, useGT, useMessages } from "gt-react-native";
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -70,7 +71,7 @@ import {
   useAttachedTerminalSession,
   useKnownTerminalSessions,
 } from "../../state/use-terminal-session";
-import { useThreadSelection } from "../../state/use-thread-selection";
+import { useResolvedThreadSelection, useThreadSelection } from "../../state/use-thread-selection";
 import { useSelectedThreadProjection } from "../../state/use-thread-detail";
 import { EnvironmentConnectionNotice } from "../connection/EnvironmentConnectionNotice";
 import { useRetryEnvironment } from "../connection/useRetryEnvironment";
@@ -103,7 +104,9 @@ function TerminalHeader(props: {
   readonly sessions: ReadonlyArray<TerminalMenuSession>;
   readonly status: Parameters<typeof getTerminalStatusLabel>[0];
   readonly workspaceRoot: string;
-  readonly onBack: () => void;
+  /** Beside the chat the panel's tab strip closes it, so the bar offers Maximize instead of Back. */
+  readonly onBack?: () => void;
+  readonly onMaximize?: () => void;
   readonly onCloseTerminal: () => void;
   readonly onDecreaseFontSize: () => void;
   readonly onIncreaseFontSize: () => void;
@@ -117,101 +120,105 @@ function TerminalHeader(props: {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
+  const sessionItems: AppBarMenuItem[] = [
+    {
+      id: "text-size",
+      title: gt`Text size`,
+      icon: "textformat.size",
+      inline: true,
+      items: [
+        {
+          id: "font-decrease",
+          title: gt`A- ${{
+            size: fontSizeFormat.format(
+              Math.max(MIN_TERMINAL_FONT_SIZE, props.fontSize - TERMINAL_FONT_SIZE_STEP),
+            ),
+          }} pt`,
+          disabled: props.fontSize <= MIN_TERMINAL_FONT_SIZE,
+          onPress: props.onDecreaseFontSize,
+        },
+        {
+          id: "font-increase",
+          title: gt`A+ ${{
+            size: fontSizeFormat.format(
+              Math.min(MAX_TERMINAL_FONT_SIZE, props.fontSize + TERMINAL_FONT_SIZE_STEP),
+            ),
+          }} pt`,
+          disabled: props.fontSize >= MAX_TERMINAL_FONT_SIZE,
+          onPress: props.onIncreaseFontSize,
+        },
+      ],
+    },
+    ...props.sessions.map((session) => ({
+      id: `terminal-session:${session.terminalId}`,
+      title: session.displayLabel,
+      icon: "terminal",
+      subtitle: [
+        getTerminalStatusLabel(
+          {
+            status: session.status,
+            hasRunningSubprocess: session.hasRunningSubprocess,
+          },
+          resolveMessage,
+        ),
+        basename(session.cwd),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      selected: session.terminalId === props.terminalId,
+      onPress: () => props.onSelectTerminal(session.terminalId),
+    })),
+    {
+      id: "terminal-new",
+      disabled: !props.canOperateTerminal,
+      title: gt`Open new terminal`,
+      icon: "plus",
+      subtitle: basename(props.workspaceRoot)
+        ? gt`Start another shell in ${{ folder: basename(props.workspaceRoot) }}`
+        : gt`Start another shell in this workspace`,
+      onPress: props.onOpenNewTerminal,
+    },
+  ];
+  // The bar keeps one menu, so a side panel's tab strip keeps its width.
+  const windowItems: AppBarMenuItem[] = [];
+  if (props.onMaximize) {
+    windowItems.push({
+      id: "terminal-maximize",
+      title: gt`Maximize terminal`,
+      icon: "arrow.up.left.and.arrow.down.right",
+      onPress: props.onMaximize,
+    });
+  }
+  if (Platform.OS === "android" && props.isEnvironmentReady) {
+    windowItems.push({
+      id: "terminal-close",
+      title: gt`Close terminal`,
+      icon: "trash",
+      destructive: true,
+      disabled: !props.canOperateTerminal,
+      onPress: props.onCloseTerminal,
+    });
+  }
   return (
     <AppBar
       title={gt({ context: "screen title" })`Terminal`}
       subtitle={props.subtitle}
       onBack={props.onBack}
-      backInSplitView={{
-        accessibilityLabel: gt`Back to chat`,
-        icon: "chevron.left",
-      }}
-      actions={
-        Platform.OS === "android" && props.isEnvironmentReady
-          ? [
-              {
-                accessibilityLabel: gt`Close terminal`,
-                icon: "trash",
-                // Tabler's trash is 18 units tall; the terminal glyph beside it is 16.
-                iconScale: 16 / 18,
-                destructive: true,
-                disabled: !props.canOperateTerminal,
-                onPress: props.onCloseTerminal,
-              },
-            ]
-          : undefined
-      }
+      {...(props.onBack
+        ? { backInSplitView: { accessibilityLabel: gt`Back to chat`, icon: "chevron.left" } }
+        : {})}
       menus={
-        props.isEnvironmentReady
+        props.isEnvironmentReady || windowItems.length > 0
           ? [
               {
                 title: gt`Terminal options`,
                 icon: "terminal",
                 status: getTerminalStatusLabel(props.status, resolveMessage),
                 items: [
-                  {
-                    id: "text-size",
-                    title: gt`Text size`,
-                    icon: "textformat.size",
-                    inline: true,
-                    items: [
-                      {
-                        id: "font-decrease",
-                        title: gt`A- ${{
-                          size: fontSizeFormat.format(
-                            Math.max(
-                              MIN_TERMINAL_FONT_SIZE,
-                              props.fontSize - TERMINAL_FONT_SIZE_STEP,
-                            ),
-                          ),
-                        }} pt`,
-                        disabled: props.fontSize <= MIN_TERMINAL_FONT_SIZE,
-                        onPress: props.onDecreaseFontSize,
-                      },
-                      {
-                        id: "font-increase",
-                        title: gt`A+ ${{
-                          size: fontSizeFormat.format(
-                            Math.min(
-                              MAX_TERMINAL_FONT_SIZE,
-                              props.fontSize + TERMINAL_FONT_SIZE_STEP,
-                            ),
-                          ),
-                        }} pt`,
-                        disabled: props.fontSize >= MAX_TERMINAL_FONT_SIZE,
-                        onPress: props.onIncreaseFontSize,
-                      },
-                    ],
-                  },
-                  ...props.sessions.map((session) => ({
-                    id: `terminal-session:${session.terminalId}`,
-                    title: session.displayLabel,
-                    icon: "terminal",
-                    subtitle: [
-                      getTerminalStatusLabel(
-                        {
-                          status: session.status,
-                          hasRunningSubprocess: session.hasRunningSubprocess,
-                        },
-                        resolveMessage,
-                      ),
-                      basename(session.cwd),
-                    ]
-                      .filter(Boolean)
-                      .join(" · "),
-                    selected: session.terminalId === props.terminalId,
-                    onPress: () => props.onSelectTerminal(session.terminalId),
-                  })),
-                  {
-                    id: "terminal-new",
-                    disabled: !props.canOperateTerminal,
-                    title: gt`Open new terminal`,
-                    icon: "plus",
-                    subtitle: basename(props.workspaceRoot)
-                      ? gt`Start another shell in ${{ folder: basename(props.workspaceRoot) }}`
-                      : gt`Start another shell in this workspace`,
-                    onPress: props.onOpenNewTerminal,
-                  },
+                  ...(props.isEnvironmentReady ? sessionItems : []),
+                  ...(windowItems.length > 0
+                    ? [{ id: "terminal-window", inline: true, items: windowItems }]
+                    : []),
                 ],
               },
             ]
@@ -299,6 +306,14 @@ type ThreadTerminalRouteScreenProps = StaticScreenProps<{
 }>;
 
 type ThreadSelection = ReturnType<typeof useThreadSelection>;
+type ThreadTerminalParams = ThreadTerminalRouteScreenProps["route"]["params"];
+
+/** The terminal as a tab of the thread's side panel: it switches sessions in place. */
+export type TerminalPane = {
+  readonly onClose: () => void;
+  readonly onMaximize: (terminalId: string) => void;
+  readonly onSelectTerminal: (terminalId: string) => void;
+};
 
 function useTerminalAccess(environmentId: EnvironmentId | null) {
   const session = useEnvironmentQuery(
@@ -320,9 +335,31 @@ function useTerminalAccess(environmentId: EnvironmentId | null) {
 }
 
 export function ThreadTerminalRouteScreen(props: ThreadTerminalRouteScreenProps) {
+  return <TerminalScreen params={props.route.params} selection={useThreadSelection()} />;
+}
+
+export function ThreadTerminalPane(props: {
+  readonly params: ThreadTerminalParams;
+  readonly pane: TerminalPane;
+}) {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the keyboard is native state the terminal raised; leaving the tab must drop it with the chat still on screen
+  useEffect(() => () => void KeyboardController.dismiss(), []);
+  return (
+    <TerminalScreen
+      params={props.params}
+      selection={useResolvedThreadSelection(props.params)}
+      pane={props.pane}
+    />
+  );
+}
+
+function TerminalScreen(props: {
+  readonly params: ThreadTerminalParams;
+  readonly selection: ThreadSelection;
+  readonly pane?: TerminalPane;
+}) {
   const connectionsReady = useConnectionsReady();
-  const params = props.route.params;
-  const selection = useThreadSelection();
+  const { params, selection } = props;
   const { selectedThread } = selection;
   const routeEnvironmentIdRaw = firstRouteParam(params.environmentId);
   const routeEnvironmentId = routeEnvironmentIdRaw
@@ -380,6 +417,7 @@ export function ThreadTerminalRouteScreen(props: ThreadTerminalRouteScreenProps)
       hasExplicitTerminalId={explicitTerminalId !== null}
       access={access}
       knownSessions={knownSessions}
+      {...(props.pane ? { pane: props.pane } : {})}
     />
   );
 }
@@ -405,7 +443,7 @@ function readLiveTerminalSessions(
 }
 
 function ThreadTerminal(props: {
-  readonly params: ThreadTerminalRouteScreenProps["route"]["params"];
+  readonly params: ThreadTerminalParams;
   readonly routeEnvironmentId: EnvironmentId | null;
   readonly selection: ThreadSelection;
   readonly thread: NonNullable<ThreadSelection["selectedThread"]>;
@@ -413,8 +451,9 @@ function ThreadTerminal(props: {
   readonly hasExplicitTerminalId: boolean;
   readonly access: ReturnType<typeof useTerminalAccess>;
   readonly knownSessions: ReturnType<typeof useKnownTerminalSessions>;
+  readonly pane?: TerminalPane;
 }) {
-  const { params, routeEnvironmentId, thread: selectedThread, terminalId } = props;
+  const { params, routeEnvironmentId, thread: selectedThread, terminalId, pane } = props;
   const gt = useGT();
   const messages = useMessages();
   const { selectedThreadProject, selectedEnvironmentConnection } = props.selection;
@@ -484,6 +523,7 @@ function ThreadTerminal(props: {
   );
   const [pasteSession] = useState(createTerminalPasteSession);
   const exitNavigation = useTerminalExitNavigation({
+    ...(pane ? { pane } : {}),
     environmentId: String(selectedThread.environmentId),
     threadId: String(selectedThread.id),
     readFallbackTerminalId: () =>
@@ -739,6 +779,10 @@ function ThreadTerminal(props: {
     if (nextTerminalId === terminalId) {
       return;
     }
+    if (pane) {
+      pane.onSelectTerminal(nextTerminalId);
+      return;
+    }
 
     navigation.dispatch(
       StackActions.replace("ThreadTerminal", {
@@ -750,6 +794,10 @@ function ThreadTerminal(props: {
   };
 
   const handleBack = () => {
+    if (pane) {
+      pane.onClose();
+      return;
+    }
     if (navigation.canGoBack()) {
       navigation.goBack();
       return;
@@ -785,18 +833,23 @@ function ThreadTerminal(props: {
       return;
     }
 
+    const nextTerminalId = nextOpenTerminalId({
+      listedTerminalIds: terminalMenuSessions.map((session) => session.terminalId),
+      activeRouteTerminalId: terminalId,
+      ...(knownSessions === null ||
+      !readEnvironmentScope(selectedThread.environmentId, AuthTerminalReadScope)
+        ? { uniqueSuffix: uuidv4() }
+        : {}),
+    });
+    if (pane) {
+      pane.onSelectTerminal(nextTerminalId);
+      return;
+    }
     navigation.dispatch(
       StackActions.replace("ThreadTerminal", {
         environmentId: String(selectedThread.environmentId),
         threadId: String(selectedThread.id),
-        terminalId: nextOpenTerminalId({
-          listedTerminalIds: terminalMenuSessions.map((session) => session.terminalId),
-          activeRouteTerminalId: terminalId,
-          ...(knownSessions === null ||
-          !readEnvironmentScope(selectedThread.environmentId, AuthTerminalReadScope)
-            ? { uniqueSuffix: uuidv4() }
-            : {}),
-        }),
+        terminalId: nextTerminalId,
       }),
     );
   };
@@ -892,7 +945,8 @@ function ThreadTerminal(props: {
           onClose={() => setCapturedOutput(null)}
           onAttach={() => {
             setCapturedOutput(null);
-            if (navigation.canGoBack()) navigation.goBack();
+            // Beside the chat the composer it attached to is already on screen.
+            if (!pane && navigation.canGoBack()) navigation.goBack();
           }}
         />
       ) : null}
@@ -908,7 +962,7 @@ function ThreadTerminal(props: {
           hasRunningSubprocess: terminal.hasRunningSubprocess,
         }}
         workspaceRoot={selectedThreadProject.workspaceRoot}
-        onBack={handleBack}
+        {...(pane ? { onMaximize: () => pane.onMaximize(terminalId) } : { onBack: handleBack })}
         onCloseTerminal={handleCloseTerminal}
         onDecreaseFontSize={handleDecreaseFontSize}
         onIncreaseFontSize={handleIncreaseFontSize}
@@ -926,6 +980,8 @@ function ThreadTerminal(props: {
                 : terminalTheme.background,
             // Measured top reservation is zero when UIKit already inset the body or moved the bar.
             paddingTop: contentTopInset,
+            // In the side panel the glyphs would otherwise touch the divider beside it.
+            paddingLeft: pane ? 8 : 0,
             paddingBottom: Platform.OS === "android" && !isKeyboardVisible ? insets.bottom : 0,
           }}
         >
