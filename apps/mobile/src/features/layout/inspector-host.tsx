@@ -171,10 +171,13 @@ export function InspectorTabPanes(props: {
         accessibilityElementsHidden={!active}
         importantForAccessibility={active ? "auto" : "no-hide-descendants"}
         pointerEvents={active ? "auto" : "none"}
-        // `display: "none"` destroys the native views, so a diff would come back empty.
+        // `display: "none"` destroys the native views, so a diff would come back empty. The order
+        // never follows the active pane: Fabric takes a view out of the window and puts it back
+        // when its zIndex changes the order, and each scroll view inside then registers with the
+        // bar again, the last one winning, which in a pane of several is not the one shown.
         style={[
           StyleSheet.absoluteFill,
-          { opacity: shown ? 1 : 0, zIndex: active ? 1 : 0 },
+          { opacity: shown ? 1 : 0, zIndex: pane.over ? 1 : 0 },
           active ? props.activeStyle : undefined,
         ]}
       >
