@@ -20,8 +20,10 @@ import { TitleMenuTapArea } from "../../native/TitleMenuTapArea.ios";
 import { isDuoDevice } from "../../lib/device-type";
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/AdaptiveWorkspaceLayout";
 import { useSidebarToggle } from "../../features/layout/useSidebarToggle";
-import { InspectorCloseContext } from "../../features/layout/inspector-bar-store";
-import { FloatingFooterContext } from "../../features/layout/floating-footer-context";
+import {
+  InspectorCloseContext,
+  InspectorTabWindowContext,
+} from "../../features/layout/inspector-bar-store";
 import {
   createNativeMailSearchToolbarItem,
   NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED,
@@ -77,6 +79,8 @@ export function AppBar(props: AppBarProps) {
   const { layout } = useAdaptiveWorkspaceLayout();
   const sidebarToggle = useSidebarToggle();
   const closeInspector = use(InspectorCloseContext);
+  // A phone's tab window fills the screen, so it goes back to the chat from the leading edge.
+  const tabWindow = closeInspector !== null && use(InspectorTabWindowContext);
   const setOptions = useScreenOptionsWriter();
   const ownsInspectorBar = closeInspector !== null && !props.embedded && !props.sheet;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an inspector pane that stops drawing its bar must not leave it in the out-of-tree inspector bar
@@ -105,11 +109,13 @@ export function AppBar(props: AppBarProps) {
   const rootBack =
     ownsInspectorBar && props.onBack
       ? props.onBack
-      : !layout.usesSplitView && props.onBackToList && navigation?.canGoBack() === false
-        ? props.onBackToList
-        : props.guardBack && props.onBack
-          ? props.onBack
-          : null;
+      : tabWindow
+        ? closeInspector
+        : !layout.usesSplitView && props.onBackToList && navigation?.canGoBack() === false
+          ? props.onBackToList
+          : props.guardBack && props.onBack
+            ? props.onBack
+            : null;
   const { themeVariables } = useAppearancePreferences();
   const { colors } = useControlTheme();
   const usesNativeMailSearchToolbar = useNativeMailSearchToolbar();
@@ -129,11 +135,8 @@ export function AppBar(props: AppBarProps) {
     nativeSearchText.current = text;
     search?.onChangeText(text);
   };
-  // A floating footer (the thread dock) owns the bottom edge, so search stays a button in the bar.
-  const overFloatingFooter = use(FloatingFooterContext) > 0;
   const compactSearch =
     search !== undefined &&
-    !overFloatingFooter &&
     (search.compactToolbar ?? !layout.usesSplitView) &&
     usesNativeMailSearchToolbar;
   const trailingMenus = compactSearch ? (menus?.slice(1) ?? []) : (menus ?? []);
@@ -185,7 +188,6 @@ export function AppBar(props: AppBarProps) {
   const duoBottomSearch =
     search !== undefined &&
     !compactSearch &&
-    !overFloatingFooter &&
     NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED &&
     isDuoDevice(deviceType);
   if (props.embedded || props.sheet) return null;
@@ -249,16 +251,15 @@ export function AppBar(props: AppBarProps) {
                 headerSearchBarOptions: compactSearch
                   ? undefined
                   : {
-                      allowToolbarIntegration: !overFloatingFooter,
+                      allowToolbarIntegration: true,
                       ...(duoBottomSearch
                         ? { placement: "integrated" as const }
-                        : NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED &&
-                            (search.mode === "inline" || overFloatingFooter)
+                        : NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED && search.mode === "inline"
                           ? { placement: "integratedButton" as const }
                           : undefined),
                       autoCapitalize: "none",
                       hideNavigationBar: false,
-                      ...(search.mode === "inline" || duoBottomSearch || overFloatingFooter
+                      ...(search.mode === "inline" || duoBottomSearch
                         ? { obscureBackground: false }
                         : undefined),
                       placeholder: search.placeholder,
@@ -311,7 +312,7 @@ export function AppBar(props: AppBarProps) {
       closeInspector ? (
         <Toolbar placement="right">
           {/* UIKit draws the first trailing item at the far end, mirroring the sidebar toggle. */}
-          {closeInspector ? (
+          {closeInspector && !tabWindow ? (
             <ScreenHeaderButton
               accessibilityLabel={gt`Close inspector`}
               icon="sidebar.right"

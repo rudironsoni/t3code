@@ -257,13 +257,6 @@ import {
   ThreadComposer,
   type ThreadComposerProps,
 } from "./ThreadComposer";
-import {
-  THREAD_SURFACE_DOCK_RESERVE,
-  ThreadSurfaceDock,
-  type ThreadSurfaceDockEntries,
-  type ThreadSurfaceId,
-} from "./ThreadSurfaceDock";
-import { threadSurfaceDockBottom } from "./thread-surface-dock-metrics";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
@@ -303,10 +296,6 @@ export interface ThreadDetailScreenProps {
   readonly onCloseSideChats?: (() => void) | undefined;
   readonly onCloseBackground?: (() => void) | undefined;
   readonly onOpenAgentsInspector?: () => void;
-  /** The route's surfaces for the dock under the composer; absent where the layout shows none. */
-  readonly surfaceDock?: ThreadSurfaceDockEntries;
-  /** The dock's selected surface: the open side panel's tab, or the chat. */
-  readonly surfaceDockActive?: ThreadSurfaceId;
   readonly contentPresentation: ThreadContentPresentation;
   /** The thread's cached messages are checking in; see `ThreadFeedProps.syncing`. */
   readonly syncing?: boolean;
@@ -774,13 +763,7 @@ function ThreadDetailBody(
   const [sendingWithKeyboard, setSendingWithKeyboard] = useState(false);
   if (sendingWithKeyboard && !isKeyboardVisible) setSendingWithKeyboard(false);
   const hasSidebarTabBar = useSidebarWorkspaceTabs() === "picker";
-  const surfaceDockShown = props.surfaceDock !== undefined && !props.draftMode;
-  const screenBottomInset = useComposerBottomInset();
-  // The dock sits inside the composer's bottom inset, so the keyboard covers it when it opens.
-  const dockBottom = threadSurfaceDockBottom(screenBottomInset);
-  const composerBottomInset = surfaceDockShown
-    ? dockBottom + THREAD_SURFACE_DOCK_RESERVE
-    : screenBottomInset;
+  const composerBottomInset = useComposerBottomInset();
   const composerKeyboardOffset = composerBottomInset;
   const contentPresentationKind = props.contentPresentation.kind;
   const interruptThreadTurn = useAtomCommand(threadEnvironment.interruptTurn, {
@@ -1161,9 +1144,7 @@ function ThreadDetailBody(
   })();
   const showWorkingControl = floatingStatus !== null;
   const showFloatingStatus =
-    showWorkingControl ||
-    queuedCount > 0 ||
-    (!surfaceDockShown && (devicePreviewCount > 0 || browserTabCount > 0));
+    showWorkingControl || queuedCount > 0 || devicePreviewCount > 0 || browserTabCount > 0;
   const selectedThreadFeed = props.selectedThreadFeed;
   const rowsRef = selectedThreadFeed === undefined ? props.selectedThreadDetailRef : null;
   // A palette message result opens the thread at that message: earlier
@@ -2114,12 +2095,12 @@ function ThreadDetailBody(
                     }
                     lift={floatingControlLift}
                     devicePreview={
-                      devicePreviewCount > 0 && !surfaceDockShown
+                      devicePreviewCount > 0
                         ? { count: devicePreviewCount, onPress: openDevicePreview }
                         : null
                     }
                     browserPreview={
-                      browserTabCount > 0 && !surfaceDockShown
+                      browserTabCount > 0
                         ? { count: browserTabCount, onPress: () => openBrowserPreview() }
                         : null
                     }
@@ -2463,13 +2444,6 @@ function ThreadDetailBody(
                         onHeightChange={handleComposerHeightChange}
                         onEditorFocusChange={handleOwnedInputFocusChange}
                       />
-                      {surfaceDockShown && props.surfaceDock ? (
-                        <ThreadSurfaceDock
-                          active={props.surfaceDockActive ?? "chat"}
-                          bottom={dockBottom}
-                          entries={props.surfaceDock}
-                        />
-                      ) : null}
                     </>
                   )}
                 </View>
