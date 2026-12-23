@@ -25,8 +25,8 @@ import { PaneContext } from "../../components/ui/Pane";
 import { PaneSheet } from "../../components/ui/PaneSheet";
 import { RoutedFormSheetContext } from "../../components/ui/RoutedFormSheetContext";
 import {
+  InspectorBackContext,
   InspectorMaximizeContext,
-  InspectorTabBackContext,
   InspectorTabWindowContext,
 } from "./inspector-bar-store";
 import { InspectorPanes, InspectorTabPanes } from "./inspector-host";
@@ -185,7 +185,7 @@ function InspectorTabs(props: {
           >
             <RoutedFormSheetContext value={false}>
               <InspectorTabWindowContext value>
-                <InspectorTabBackContext value={back !== undefined || props.maximized}>
+                <InspectorBackContext value={back !== undefined || props.maximized ? goBack : null}>
                   <PaneContext value="inspector">
                     <InspectorSwipeBackContext value={swipeRefs}>
                       <InspectorTabPanes
@@ -196,7 +196,7 @@ function InspectorTabs(props: {
                       />
                     </InspectorSwipeBackContext>
                   </PaneContext>
-                </InspectorTabBackContext>
+                </InspectorBackContext>
               </InspectorTabWindowContext>
             </RoutedFormSheetContext>
           </InspectorMaximizeContext>
