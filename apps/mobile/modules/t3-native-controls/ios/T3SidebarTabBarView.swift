@@ -202,8 +202,8 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
     super.layoutSubviews()
     guard drawsDense else { return }
     let height = Self.denseHeight
-    // The home indicator's inset and a small gap, which is also where the composer beside it ends.
-    let row = CGRect(x: 16, y: bounds.maxY - 27 - height, width: bounds.width - 32, height: height)
+    // Just above the home indicator, which is also where the composer beside it ends.
+    let row = CGRect(x: 16, y: bounds.maxY - 14 - height, width: bounds.width - 32, height: height)
     composeButton.frame = CGRect(x: row.maxX - height, y: row.minY, width: height, height: height)
     let tabs = showsCompose ? row.inset(by: UIEdgeInsets(top: 0, left: 0, bottom: 0, right: height + 8)) : row
     // `layoutCrowdedTabBar` takes the row inside the glass, in the tab bar's coordinates.

@@ -35,11 +35,23 @@ export function usePhoneSidebarDock() {
   return Platform.OS === "ios" && deviceType === "phone" && workspace !== null;
 }
 
+/** A sideways iPhone's short tab bar, with compose beside it, close to the bottom edge. */
+export function useDensePhoneDock() {
+  const { layout } = useAdaptiveWorkspaceLayout();
+  return usePhoneSidebarDock() && NATIVE_LIQUID_GLASS_SUPPORTED && layout.usesSplitView;
+}
+
+/** How far above the window's bottom edge content clears the tab bar in an iPhone's sidebar. */
+export function usePhoneSidebarBarTop() {
+  return useDensePhoneDock() ? 62 : 82;
+}
+
 /** The sidebar in view has compose beside its tabs, so the page next to it needs none. */
 export function useSidebarHasCompose() {
-  const tabs = useSidebarWorkspaceTabs();
+  const picker = useSidebarWorkspaceTabs() === "picker";
+  const dense = useDensePhoneDock();
   const { panes } = useWorkspacePaneState();
-  return tabs === "picker" || (tabs === "dock" && panes.primarySidebarVisible);
+  return picker || (dense && panes.primarySidebarVisible);
 }
 
 export function useCompactWorkspaceTabs() {
