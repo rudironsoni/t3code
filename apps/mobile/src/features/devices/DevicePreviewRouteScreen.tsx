@@ -36,6 +36,7 @@ import { deriveBottomControlInsets } from "../../lib/reserved-regions";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { uuidv4 } from "../../lib/uuid";
 import { deviceEnvironment, useDeviceHubAccess } from "../../state/device";
+import { useInspectorMaximizeIcon } from "../layout/inspector-bar-store";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
@@ -102,6 +103,7 @@ export function DevicePreviewScreen({
   const [selectedKey, setSelectedKey] = useState<string | null>(initialDeviceKey ?? null);
   const [inputConnected, setInputConnected] = useState(false);
   const gt = useGT();
+  const maximize = useInspectorMaximizeIcon();
   const [streamAttempt, setStreamAttempt] = useState(0);
   const [shuttingDown, setShuttingDown] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
@@ -284,8 +286,8 @@ export function DevicePreviewScreen({
                 onPress: pressHome,
               },
               {
-                accessibilityLabel: gt`Maximize device`,
-                icon: "arrow.up.left.and.arrow.down.right",
+                accessibilityLabel: maximize.maximized ? gt`Restore panel` : gt`Maximize device`,
+                icon: maximize.icon,
                 onPress: () => onMaximize(preview?.key ?? null),
               },
             ]}

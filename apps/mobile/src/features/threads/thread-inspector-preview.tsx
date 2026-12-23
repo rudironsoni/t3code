@@ -1,12 +1,13 @@
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { type ReactNode } from "react";
+import { type ReactNode, use } from "react";
 import { View } from "react-native";
 
 import { BrowserPreviewScreen } from "../browser/BrowserPreviewRouteScreen";
 import { LocalPreviewScreen } from "../browser/LocalPreviewRouteScreen";
 import { DevicePreviewScreen } from "../devices/DevicePreviewRouteScreen";
 import { ThreadTerminalPane } from "../terminal/ThreadTerminalRouteScreen";
+import { InspectorMaximizeContext } from "../layout/inspector-bar-store";
 import {
   WorkspaceContentWidthContext,
   WorkspaceSettledContentWidthContext,
@@ -44,9 +45,13 @@ export function ThreadInspectorPreview(props: {
 }) {
   const navigation = useNavigation();
   const focused = useIsFocused();
+  // A panel that can grow over the page does that, keeping the pane as it is; otherwise the pane's
+  // surface opens as a page of its own.
+  const panelMaximize = use(InspectorMaximizeContext);
   const { target } = props;
   const maximizeDevice = (deviceKey: string | null) => {
     props.onOpen({ ...target, deviceKey: deviceKey ?? undefined });
+    if (panelMaximize) return panelMaximize.toggle();
     navigation.navigate("ThreadDevicePreview", {
       environmentId: target.environmentId,
       threadId: target.threadId,
@@ -66,6 +71,7 @@ export function ThreadInspectorPreview(props: {
             onClose={props.onClose}
             onMaximize={(url) => {
               props.onOpen({ ...target, url });
+              if (panelMaximize) return panelMaximize.toggle();
               navigation.navigate("ThreadLocalPreview", {
                 environmentId: target.environmentId,
                 url,
@@ -100,6 +106,7 @@ export function ThreadInspectorPreview(props: {
               onSelectTerminal: (terminalId) => props.onOpen({ ...target, terminalId }),
               onMaximize: (terminalId) => {
                 props.onOpen({ ...target, terminalId });
+                if (panelMaximize) return panelMaximize.toggle();
                 navigation.navigate("ThreadTerminal", { ...routeParams, terminalId });
               },
             }}
@@ -113,6 +120,7 @@ export function ThreadInspectorPreview(props: {
             onClose={props.onClose}
             onMaximize={(tabId) => {
               props.onOpen({ ...target, tabId: tabId ?? undefined });
+              if (panelMaximize) return panelMaximize.toggle();
               navigation.navigate("ThreadBrowserPreview", {
                 ...routeParams,
                 ...(tabId === null ? {} : { tabId }),
@@ -128,10 +136,12 @@ export function ThreadInspectorPreview(props: {
                   inspectorPresentation: {
                     ...(props.onBack ? { onBack: props.onBack } : {}),
                     onMaximize: () =>
-                      navigation.navigate("ThreadInspectorFullscreen", {
-                        environmentId: route.params.environmentId,
-                        threadId: route.params.threadId,
-                      }),
+                      panelMaximize
+                        ? panelMaximize.toggle()
+                        : navigation.navigate("ThreadInspectorFullscreen", {
+                            environmentId: route.params.environmentId,
+                            threadId: route.params.threadId,
+                          }),
                   },
                 })
               }
@@ -150,6 +160,7 @@ function LinkedThread(props: {
   readonly onBack?: () => void;
 }) {
   const navigation = useNavigation();
+  const panelMaximize = use(InspectorMaximizeContext);
   const params = linkedThreadRouteParams(
     {
       environmentId: EnvironmentId.make(props.thread.environmentId),
@@ -172,7 +183,10 @@ function LinkedThread(props: {
       }}
       presentation={{
         ...(props.onBack ? { onBack: props.onBack } : {}),
-        onMaximize: () => navigation.navigate("LinkedThreadFullscreen", params),
+        onMaximize: () =>
+          panelMaximize
+            ? panelMaximize.toggle()
+            : navigation.navigate("LinkedThreadFullscreen", params),
       }}
     />
   );
