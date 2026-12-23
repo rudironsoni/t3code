@@ -1,4 +1,4 @@
-import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { useIsFocused, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { type ReactNode, use } from "react";
 import { View } from "react-native";
@@ -44,23 +44,11 @@ export function ThreadInspectorPreview(props: {
     },
   ) => ReactNode;
 }) {
-  const navigation = useNavigation();
   const focused = useIsFocused();
-  // A panel that can grow over the page does that, keeping the pane as it is; otherwise the pane's
-  // surface opens as a page of its own.
-  const panelMaximize = use(InspectorMaximizeContext);
   // A maximized panel is restored before a pane opened from a list goes back to it.
+  const panelMaximize = use(InspectorMaximizeContext);
   const onBack = props.onBack && (panelMaximize?.maximized ? panelMaximize.toggle : props.onBack);
   const { target } = props;
-  const maximizeDevice = (deviceKey: string | null) => {
-    props.onOpen({ ...target, deviceKey: deviceKey ?? undefined });
-    if (panelMaximize) return panelMaximize.toggle();
-    navigation.navigate("ThreadDevicePreview", {
-      environmentId: target.environmentId,
-      threadId: target.threadId,
-      deviceKey: deviceKey ?? undefined,
-    });
-  };
   const routeParams = { environmentId: target.environmentId, threadId: target.threadId };
   // A change request stays mounted, so commenting on its diff doesn't lose the place in it.
   if (target.type === "pullRequest" && target.pullRequest) {
@@ -94,14 +82,7 @@ export function ThreadInspectorPreview(props: {
             environmentId={EnvironmentId.make(target.environmentId)}
             url={target.url}
             onClose={props.onClose}
-            onMaximize={(url) => {
-              props.onOpen({ ...target, url });
-              if (panelMaximize) return panelMaximize.toggle();
-              navigation.navigate("ThreadLocalPreview", {
-                environmentId: target.environmentId,
-                url,
-              });
-            }}
+            inPane
           />
         ) : target.type === "linkedThread" && target.linked ? (
           <LinkedThread
@@ -117,7 +98,7 @@ export function ThreadInspectorPreview(props: {
             threadId={ThreadId.make(target.threadId)}
             initialDeviceKey={target.deviceKey}
             onClose={props.onClose}
-            onMaximize={maximizeDevice}
+            inPane
           />
         ) : target.type === "terminal" ? (
           <ThreadTerminalPane
@@ -129,11 +110,6 @@ export function ThreadInspectorPreview(props: {
             pane={{
               onClose: props.onClose,
               onSelectTerminal: (terminalId) => props.onOpen({ ...target, terminalId }),
-              onMaximize: (terminalId) => {
-                props.onOpen({ ...target, terminalId });
-                if (panelMaximize) return panelMaximize.toggle();
-                navigation.navigate("ThreadTerminal", { ...routeParams, terminalId });
-              },
             }}
           />
         ) : target.type === "browser" ? (
@@ -143,14 +119,7 @@ export function ThreadInspectorPreview(props: {
             threadId={ThreadId.make(target.threadId)}
             initialTabId={target.tabId ?? null}
             onClose={props.onClose}
-            onMaximize={(tabId) => {
-              props.onOpen({ ...target, tabId: tabId ?? undefined });
-              if (panelMaximize) return panelMaximize.toggle();
-              navigation.navigate("ThreadBrowserPreview", {
-                ...routeParams,
-                ...(tabId === null ? {} : { tabId }),
-              });
-            }}
+            inPane
           />
         ) : (
           <View className="flex-1 bg-screen">
@@ -158,16 +127,7 @@ export function ThreadInspectorPreview(props: {
               {(route) =>
                 props.renderThread({
                   route,
-                  inspectorPresentation: {
-                    ...(onBack ? { onBack } : {}),
-                    onMaximize: () =>
-                      panelMaximize
-                        ? panelMaximize.toggle()
-                        : navigation.navigate("ThreadInspectorFullscreen", {
-                            environmentId: route.params.environmentId,
-                            threadId: route.params.threadId,
-                          }),
-                  },
+                  inspectorPresentation: { inPane: true, ...(onBack ? { onBack } : {}) },
                 })
               }
             </ThreadPreviewRoute>
@@ -178,14 +138,12 @@ export function ThreadInspectorPreview(props: {
   );
 }
 
-/** A linked environment's read-only thread in the inspector; Maximize gives it the whole screen. */
+/** A linked environment's read-only thread in the inspector. */
 function LinkedThread(props: {
   readonly thread: Pick<ThreadInspectorTarget, "environmentId" | "threadId">;
   readonly linked: NonNullable<ThreadInspectorTarget["linked"]>;
   readonly onBack?: () => void;
 }) {
-  const navigation = useNavigation();
-  const panelMaximize = use(InspectorMaximizeContext);
   const params = linkedThreadRouteParams(
     {
       environmentId: EnvironmentId.make(props.thread.environmentId),
@@ -206,13 +164,7 @@ function LinkedThread(props: {
         label: params.label,
         title: params.title ?? null,
       }}
-      presentation={{
-        ...(props.onBack ? { onBack: props.onBack } : {}),
-        onMaximize: () =>
-          panelMaximize
-            ? panelMaximize.toggle()
-            : navigation.navigate("LinkedThreadFullscreen", params),
-      }}
+      presentation={{ inPane: true, ...(props.onBack ? { onBack: props.onBack } : {}) }}
     />
   );
 }

@@ -6,7 +6,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { PullRequestDetail } from "@t3tools/contracts";
 import type { MenuAction } from "@react-native-menu/menu";
 import { useGT, select as gtSelect } from "gt-react-native";
-import type { ReactNode } from "react";
+import { use, type ReactNode } from "react";
 import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -20,7 +20,7 @@ import { createNativeHeaderMenu } from "../../components/ui/nativeHeaderMenu.ios
 
 import { useNativeLayoutMetrics } from "../../native/native-layout-metrics";
 import { type PullRequestParams } from "./usePullRequestDiff";
-import { usePullRequestPaneActions } from "./pullRequestPaneContext";
+import { PullRequestPaneContext, usePullRequestPaneActions } from "./pullRequestPaneContext";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
@@ -154,6 +154,7 @@ export function usePullRequestControls(props: {
   const permissions = usePullRequestPermissions(props.params, props.pr);
   const agent = usePullRequestAgentActions(props.params, props.pr, props.filePath);
   const paneActions = usePullRequestPaneActions();
+  const inPane = use(PullRequestPaneContext) !== null;
   const compact = !verticalControls && height < COMPACT_WINDOW_HEIGHT;
   const { selection } = props;
   const selectionLabels = usePullRequestSelectionLabels(selection?.lineCount ?? 0);
@@ -208,7 +209,7 @@ export function usePullRequestControls(props: {
             onPress: () => selection.onAskAgent?.(),
           },
           // Beside the panel's tabs there is no room for it, and the menu has it too.
-          ...(selection.onComment && !paneActions.length
+          ...(selection.onComment && !inPane
             ? [
                 {
                   accessibilityLabel: selectionLabels.comment,

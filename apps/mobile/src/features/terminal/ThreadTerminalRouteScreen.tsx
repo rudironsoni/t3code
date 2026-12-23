@@ -58,7 +58,6 @@ import { useEnvironmentQuery } from "../../state/query";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { uuidv4 } from "../../lib/uuid";
-import { useInspectorMaximizeIcon } from "../layout/inspector-bar-store";
 import { useServerConfigs } from "../../state/entities";
 import { useConnectionsReady } from "../../state/workspace";
 import {
@@ -105,9 +104,8 @@ function TerminalHeader(props: {
   readonly sessions: ReadonlyArray<TerminalMenuSession>;
   readonly status: Parameters<typeof getTerminalStatusLabel>[0];
   readonly workspaceRoot: string;
-  /** Beside the chat the panel's tab strip closes it, so the bar offers Maximize instead of Back. */
+  /** Absent in the side panel, whose tab strip closes it and whose bar carries Maximize. */
   readonly onBack?: () => void;
-  readonly onMaximize?: () => void;
   readonly onCloseTerminal: () => void;
   readonly onDecreaseFontSize: () => void;
   readonly onIncreaseFontSize: () => void;
@@ -115,7 +113,6 @@ function TerminalHeader(props: {
   readonly onSelectTerminal: (terminalId: string) => void;
 }) {
   const gt = useGT();
-  const maximize = useInspectorMaximizeIcon();
   const resolveMessage = useMessages();
   const locale = useFormattingLocale();
   const fontSizeFormat = new Intl.NumberFormat(locale, {
@@ -183,14 +180,6 @@ function TerminalHeader(props: {
   ];
   // The bar keeps one menu, so a side panel's tab strip keeps its width.
   const windowItems: AppBarMenuItem[] = [];
-  if (props.onMaximize) {
-    windowItems.push({
-      id: "terminal-maximize",
-      title: maximize.maximized ? gt`Restore panel` : gt`Maximize terminal`,
-      icon: maximize.icon,
-      onPress: props.onMaximize,
-    });
-  }
   if (Platform.OS === "android" && props.isEnvironmentReady) {
     windowItems.push({
       id: "terminal-close",
@@ -313,7 +302,6 @@ type ThreadTerminalParams = ThreadTerminalRouteScreenProps["route"]["params"];
 /** The terminal as a tab of the thread's side panel: it switches sessions in place. */
 export type TerminalPane = {
   readonly onClose: () => void;
-  readonly onMaximize: (terminalId: string) => void;
   readonly onSelectTerminal: (terminalId: string) => void;
 };
 
@@ -966,7 +954,7 @@ function ThreadTerminal(props: {
           hasRunningSubprocess: terminal.hasRunningSubprocess,
         }}
         workspaceRoot={selectedThreadProject.workspaceRoot}
-        {...(pane ? { onMaximize: () => pane.onMaximize(terminalId) } : { onBack: handleBack })}
+        {...(pane ? {} : { onBack: handleBack })}
         onCloseTerminal={handleCloseTerminal}
         onDecreaseFontSize={handleDecreaseFontSize}
         onIncreaseFontSize={handleIncreaseFontSize}
