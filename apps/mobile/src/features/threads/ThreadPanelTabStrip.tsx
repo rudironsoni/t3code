@@ -66,15 +66,30 @@ export function ThreadPanelTabStrip(props: {
     (width ?? ownWidth) - (more.length > 0 ? OPEN_TAB_WIDTH : 0),
   );
   const scroll = useRef<ScrollViewInstance>(null);
-  const [contentWidth, setContentWidth] = useState(0);
+  const [viewport, setViewport] = useState(0);
+  const open = frames[props.tabs.indexOf(props.active)];
+  // The chips' own frames, not the scroll view's last content size, which lags a tab change.
+  const contentEnd = frames.reduce(
+    (end, frame) => Math.max(end, frame ? frame.x + frame.width : 0),
+    0,
+  );
+  const visible = viewport || shown?.width || 0;
   // UIKit does not clamp a programmatic offset, so one past the content's end would leave the open
-  // tab cut off at the left with empty strip after it.
+  // tab cut off at the left with empty strip after it. The open tab's start wins when it can't fit.
   const offset =
-    shown === undefined ? 0 : Math.max(0, Math.min(shown.x, contentWidth - shown.width));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves the native scroll view
+    shown === undefined || open === undefined
+      ? 0
+      : Math.min(
+          open.x,
+          Math.max(
+            0,
+            Math.min(Math.max(shown.x, open.x + open.width - visible), contentEnd - visible),
+          ),
+        );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves the native scroll view; it re-runs as measurements settle so a stale offset never stays
   useEffect(() => {
-    scroll.current?.scrollTo({ x: offset, animated: true });
-  }, [offset]);
+    if (visible > 0 && contentEnd > 0) scroll.current?.scrollTo({ x: offset, animated: true });
+  }, [offset, visible, contentEnd]);
   return (
     <View
       onLayout={(event) => setOwnWidth(event.nativeEvent.layout.width)}
@@ -85,7 +100,7 @@ export function ThreadPanelTabStrip(props: {
         <ScrollView
           ref={scroll}
           horizontal
-          onContentSizeChange={(contentSizeWidth) => setContentWidth(contentSizeWidth)}
+          onLayout={(event) => setViewport(event.nativeEvent.layout.width)}
           showsHorizontalScrollIndicator={false}
           contentContainerClassName="items-center gap-1"
           decelerationRate="fast"
