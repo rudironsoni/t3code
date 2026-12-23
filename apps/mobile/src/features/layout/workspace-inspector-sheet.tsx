@@ -1,6 +1,14 @@
-import { createContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { BackHandler, Keyboard, Platform, StyleSheet, useWindowDimensions } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { Gesture, GestureDetector, type GestureType } from "react-native-gesture-handler";
 import Animated, {
   runOnJS,
   useAnimatedStyle,
@@ -15,6 +23,7 @@ import { RoutedFormSheetContext } from "../../components/ui/RoutedFormSheetConte
 import { InspectorTabWindowContext } from "./inspector-bar-store";
 import { InspectorPanes, InspectorTabPanes } from "./inspector-host";
 import type { InspectorContent } from "./inspector-panes";
+import { InspectorSwipeBackContext } from "./inspector-swipe-back-context";
 
 /**
  * Closes the inspector sheet around the inspector, then runs `then` once it is gone: a route
@@ -95,7 +104,9 @@ function InspectorTabs(props: {
     );
   });
   // A hidden window takes no touches, so the gesture needs no other guard.
-  const [swipeBack] = useState(() => {
+  const [{ swipeBack, swipeRefs }] = useState(() => {
+    const edgeRef: RefObject<GestureType | undefined> = { current: undefined };
+    const contentRef: RefObject<GestureType | undefined> = { current: undefined };
     const pan = () =>
       Gesture.Pan()
         .enabled(Platform.OS === "ios")
@@ -108,10 +119,10 @@ function InspectorTabs(props: {
         });
     // Any sideways drag claims the touch, so the row under it never opens. It needs more travel
     // than a scroll view, so a sideways scroller wins its own drags.
-    const content = pan().activeOffsetX([-20, 20]);
+    const content = pan().activeOffsetX([-20, 20]).withRef(contentRef);
     // At the edge it claims first, before a scroll view can.
-    const edge = pan().hitSlop({ left: 0, width: 24 }).activeOffsetX(8);
-    return Gesture.Race(edge, content);
+    const edge = pan().hitSlop({ left: 0, width: 24 }).activeOffsetX(8).withRef(edgeRef);
+    return { swipeBack: Gesture.Race(edge, content), swipeRefs: [edgeRef, contentRef] };
   });
   const swipeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: swipeX.get() }] }));
   const stillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: 0 }] }));
@@ -142,12 +153,14 @@ function InspectorTabs(props: {
           <RoutedFormSheetContext value={false}>
             <InspectorTabWindowContext value>
               <PaneContext value="inspector">
-                <InspectorTabPanes
-                  content={props.content}
-                  onClose={() => close()}
-                  // Going back slides the pane off the list it came from, not the window off the chat.
-                  {...(back ? { activeStyle: swipeStyle } : {})}
-                />
+                <InspectorSwipeBackContext value={swipeRefs}>
+                  <InspectorTabPanes
+                    content={props.content}
+                    onClose={() => close()}
+                    // Going back slides the pane off the list it came from, not the window off the chat.
+                    {...(back ? { activeStyle: swipeStyle } : {})}
+                  />
+                </InspectorSwipeBackContext>
               </PaneContext>
             </InspectorTabWindowContext>
           </RoutedFormSheetContext>
