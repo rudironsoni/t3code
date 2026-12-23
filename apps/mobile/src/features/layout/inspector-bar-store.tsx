@@ -1,4 +1,4 @@
-import { createContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, use, useMemo, useState, type ReactNode } from "react";
 
 /** Closes the inspector from its bar: hides the column, or dismisses the sheet. */
 export const InspectorCloseContext = createContext<(() => void) | null>(null);
@@ -43,4 +43,19 @@ export function useInspectorBarSlot() {
     [store],
   );
   return { store, slot };
+}
+
+/** Where the panel can grow over the page in place, its panes' Maximize does that instead. */
+export const InspectorMaximizeContext = createContext<{
+  readonly maximized: boolean;
+  readonly toggle: () => void;
+} | null>(null);
+
+/** A Maximize button's icon, which restores a panel already maximized in place. */
+export function useInspectorMaximizeIcon() {
+  const maximized = use(InspectorMaximizeContext)?.maximized === true;
+  return {
+    maximized,
+    icon: maximized ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+  } as const;
 }
