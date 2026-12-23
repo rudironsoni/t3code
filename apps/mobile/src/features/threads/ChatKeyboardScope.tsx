@@ -1,4 +1,4 @@
-import { createContext, use, useState, type ReactNode } from "react";
+import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import { Platform } from "react-native";
 import {
   KeyboardContext,
@@ -17,8 +17,12 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 
+import { isDuoDevice } from "../../lib/device-type";
 import { useDeviceType } from "../../native/native-layout-metrics";
-import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
+import {
+  useAdaptiveWorkspaceLayout,
+  useWorkspacePaneState,
+} from "../layout/adaptive-workspace-context";
 
 type KeyboardEvent = NativeEvent & { readonly eventName: string };
 type KeyboardListener = {
@@ -38,25 +42,31 @@ export function useChatKeyboardHeight() {
 }
 
 /**
- * A landscape iPhone shows the thread list beside the chat, and both share one keyboard. Inside
+ * A landscape iPhone or an iPad shows the thread list beside the chat, and both share one keyboard. Inside
  * this scope the keyboard counts as closed while it types into the list's search, so the composer
  * and the feed stay put and the keyboard may cover them. The Duo has its own check.
  */
 export function ChatKeyboardScope(props: { readonly children: ReactNode }) {
-  const phone = useDeviceType() === "phone" && Platform.OS === "ios";
-  return phone ? <PhoneChatKeyboardScope>{props.children}</PhoneChatKeyboardScope> : props.children;
+  const sharesKeyboard = !isDuoDevice(useDeviceType()) && Platform.OS === "ios";
+  return sharesKeyboard ? (
+    <SharedKeyboardScope>{props.children}</SharedKeyboardScope>
+  ) : (
+    props.children
+  );
 }
 
-function PhoneChatKeyboardScope(props: { readonly children: ReactNode }) {
+function SharedKeyboardScope(props: { readonly children: ReactNode }) {
   const keyboard = useKeyboardContext();
   const { layout: focusedInput } = keyboard;
   const { height: windowHeight, progress: windowProgress } = keyboard.reanimated;
   const { layout } = useAdaptiveWorkspaceLayout();
+  const { panes } = useWorkspacePaneState();
   const columnRef = useAnimatedRef<Animated.View>();
   // A thread opened from the sidebar's results mounts with the keyboard already up.
   const [initial] = useState(() => {
     if (!KeyboardController.isVisible()) return { owns: true, height: 0, progress: 0 };
-    if (layout.usesSplitView) return { owns: false, height: 0, progress: 0 };
+    if (layout.usesSplitView && panes.primarySidebarVisible)
+      return { owns: false, height: 0, progress: 0 };
     return {
       owns: true,
       height: windowHeight.get(),
@@ -64,6 +74,11 @@ function PhoneChatKeyboardScope(props: { readonly children: ReactNode }) {
     };
   });
   const [ownsKeyboard, setOwnsKeyboard] = useState(initial.owns);
+  const searchHidden = layout.usesSplitView && !panes.primarySidebarVisible && !ownsKeyboard;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the native keyboard of a search whose sidebar was hidden, which would cover the composer
+  useEffect(() => {
+    if (searchHidden) void KeyboardController.dismiss();
+  }, [searchHidden]);
   const owns = useSharedValue(initial.owns);
   const height = useSharedValue(initial.height);
   const progress = useSharedValue(initial.progress);
@@ -159,8 +174,9 @@ function PhoneChatKeyboardScope(props: { readonly children: ReactNode }) {
     scheduleOnUI(() => {
       "worklet";
       listeners.set([...listeners.get(), { id, worklet }]);
-      // Only the end event: a start would also scroll a feed that has not been laid out yet.
-      if (!owns.get()) {
+      // A new feed starts from a keyboard height that can be the search's, or already closed. Only
+      // the end event: a start would also scroll a feed that has not been laid out yet.
+      if (height.get() === 0) {
         const closed = { height: 0, progress: 0, duration: 0, target: -1 };
         worklet({ ...closed, eventName: "onKeyboardMoveEnd" });
       }
