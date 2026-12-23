@@ -10,6 +10,7 @@ import { GLASS_HEADER_OPTIONS } from "../../native/glass-header-options";
 import { NativeColumnContent } from "../../native/NativeColumnContent.ios";
 import { V5StackHeader } from "../../native/V5StackHeader.ios";
 import { WorkspaceSlotOptionsContext } from "../../native/v5-workspace-context";
+import { WORKSPACE_PANE_CSS_EASING, WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
 import {
   InspectorCloseContext,
   InspectorStripContext,
@@ -57,6 +58,11 @@ function PaneScreenContent(props: {
   readonly resetKeys: ReadonlyArray<unknown> | undefined;
   readonly strip?: ReactNode;
   readonly onClose: () => void;
+  /**
+   * Around the content only, as the header config has to stay the screen's own child. A host
+   * passes one always or never, since adding the box would remount the pane.
+   */
+  readonly contentStyle?: ComponentProps<typeof Animated.View>["style"];
 }) {
   const gt = useGT();
   const { store, slot } = useInspectorBarSlot();
@@ -77,7 +83,13 @@ function PaneScreenContent(props: {
       <InspectorStripContext value={props.strip ?? null}>
         <PaneContext value="inspector">
           <PaneHeader store={store} strip={props.strip} />
-          <NativeColumnContent>{content}</NativeColumnContent>
+          {props.contentStyle ? (
+            <Animated.View collapsable={false} style={props.contentStyle}>
+              <NativeColumnContent>{content}</NativeColumnContent>
+            </Animated.View>
+          ) : (
+            <NativeColumnContent>{content}</NativeColumnContent>
+          )}
         </PaneContext>
       </InspectorStripContext>
     </InspectorCloseContext>
@@ -94,8 +106,23 @@ export function InspectorColumnScreens(props: {
   readonly onClose: () => void;
   /** Drawn over the active pane. */
   readonly overlay?: ReactNode;
+  /**
+   * The panes' width while UIKit animates the column to a new one: they would take the new width
+   * at once, leaving the column's own background beside them.
+   */
+  readonly heldWidth?: { readonly width: number; readonly animated: boolean };
 }) {
   const panes = useMountedInspectorPanes(props.content);
+  const { heldWidth } = props;
+  const paneStyle = heldWidth
+    ? {
+        flex: 1,
+        width: heldWidth.width,
+        transitionProperty: "width",
+        transitionDuration: heldWidth.animated ? WORKSPACE_PANE_TIMING.duration : 0,
+        transitionTimingFunction: WORKSPACE_PANE_CSS_EASING,
+      }
+    : { flex: 1 };
   return (
     <Split.Inspector>
       <Stack.Host>
@@ -112,6 +139,7 @@ export function InspectorColumnScreens(props: {
                 resetKeys={props.content?.resetKeys}
                 strip={props.content?.strip}
                 onClose={props.onClose}
+                contentStyle={paneStyle}
               />
               {active ? props.overlay : null}
             </Stack.Screen>
