@@ -90,7 +90,6 @@ function FileHeader(props: Rows["file"]) {
   const { row, collapsed, viewed } = props;
   const fileId = row.fileId ?? "";
   const { onToggleViewedFile } = diff;
-  // Side by side, because Android sends a touch inside a pressable to both of them.
   return (
     <View
       layout={{ flexDirection: "row", alignItems: "center", paddingRight: 8 }}
@@ -376,6 +375,8 @@ export function SplitDiffView(
     readonly collapsedFileIds: ReadonlyArray<string>;
     readonly viewedFileIds: ReadonlyArray<string>;
     readonly scrollTarget: ReviewDiffScrollTarget | null;
+    /** Clearance above the first row, e.g. for a floating search bar. */
+    readonly extraTopInset: number;
     readonly extraBottomInset: number;
     /** Null when every file is loaded. */
     readonly more: { readonly busy: boolean; readonly error: string | null } | null;
@@ -431,7 +432,12 @@ export function SplitDiffView(
         dataSource={source}
         renderers={renderers}
         estimatedItemSize={22}
-        contentPadding={{ left: insets.left, right: insets.right, bottom: bottomPadding }}
+        contentPadding={{
+          top: props.extraTopInset,
+          left: insets.left,
+          right: insets.right,
+          bottom: bottomPadding,
+        }}
         refreshControl={{ refreshing: false, onRefresh: props.onPullToRefresh }}
         // The list scrolls when its anchor changes, so asking for the same row again nudges it.
         {...(scrollTarget && place
