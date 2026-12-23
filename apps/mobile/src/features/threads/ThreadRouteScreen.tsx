@@ -59,7 +59,9 @@ import { useEnvironmentQuery } from "../../state/query";
 import { dismissGitActionResult, useGitActionProgress } from "../../state/use-vcs-action-state";
 import { vcsEnvironment } from "../../state/vcs";
 import { LoadingScreen } from "../../components/LoadingScreen";
-import { Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, View, useWindowDimensions } from "react-native";
+import { useKeyboardState } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HeaderHeightContext } from "@react-navigation/elements";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -731,6 +733,29 @@ function ThreadRouteHeader(
   );
 }
 
+// Material's compact window height: a phone held sideways.
+const COMPACT_WINDOW_HEIGHT = 480;
+
+/**
+ * Android's keyboard leaves a phone held sideways no room for both the header and the find bar, so
+ * the header folds to its status bar strip while find is typed in. iOS draws its bar natively.
+ */
+function FindAwareHeader(props: { readonly findTyping: boolean; readonly children: ReactNode }) {
+  const statusBarHeight = useSafeAreaInsets().top;
+  const windowHeight = useWindowDimensions().height;
+  const keyboardVisible = useKeyboardState((state) => state.isVisible);
+  if (Platform.OS !== "android") return props.children;
+  const folded = props.findTyping && keyboardVisible && windowHeight < COMPACT_WINDOW_HEIGHT;
+  return (
+    <View
+      importantForAccessibility={folded ? "no-hide-descendants" : "auto"}
+      style={folded ? { height: statusBarHeight, overflow: "hidden" } : undefined}
+    >
+      {props.children}
+    </View>
+  );
+}
+
 function ThreadRouteContent(
   props: ThreadRouteScreenProps & {
     readonly detailStatus: ReturnType<typeof useSelectedThreadDetailStatus>;
@@ -902,6 +927,7 @@ function ThreadRouteContent(
   const routeThreadIdentity =
     environmentIdRaw !== null && threadId !== null ? `${environmentIdRaw}:${threadId}` : null;
   const [findThreadIdentity, setFindThreadIdentity] = useState<string | null>(null);
+  const [findFocused, setFindFocused] = useState(false);
   if (findThreadIdentity !== null && findThreadIdentity !== routeThreadIdentity) {
     setFindThreadIdentity(null);
   }
@@ -1622,6 +1648,7 @@ function ThreadRouteContent(
       ?.workspacePreparation?.type === "worktree";
   const serverConfig = routeEnvironmentRuntime?.serverConfig ?? null;
   const canFindInThread = !props.inspectorPresentation && serverConfig?.threadFind === true;
+  const findOpen = canFindInThread && findThreadIdentity !== null;
   return (
     <>
       {inspectorHeader}
@@ -1644,25 +1671,27 @@ function ThreadRouteContent(
       <ThreadScreenBinding
         header={
           props.inspectorPresentation ? null : (
-            <ThreadRouteHeader
-              {...(selectedThreadListed ? { thread: selectedThread } : {})}
-              title={selectedThread.title}
-              project={selectedThreadProject}
-              statusLabel={threadStatusLabel}
-              statusAccent={syncingMessages}
-              environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
-              originLabel={headerOriginLabel}
-              gitControls={threadGitControlProps}
-              activityMenu={activityMenu}
-              hasThreadCwd={selectedThreadCwd !== null}
-              cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
-              inspectorMode={inspectorMode}
-              onOpenFilesInspector={handleOpenFilesInspector}
-              onFindInThread={
-                canFindInThread ? () => setFindThreadIdentity(routeThreadIdentity) : undefined
-              }
-              onReturnToThread={props.onReturnToThread}
-            />
+            <FindAwareHeader findTyping={findOpen && findFocused}>
+              <ThreadRouteHeader
+                {...(selectedThreadListed ? { thread: selectedThread } : {})}
+                title={selectedThread.title}
+                project={selectedThreadProject}
+                statusLabel={threadStatusLabel}
+                statusAccent={syncingMessages}
+                environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
+                originLabel={headerOriginLabel}
+                gitControls={threadGitControlProps}
+                activityMenu={activityMenu}
+                hasThreadCwd={selectedThreadCwd !== null}
+                cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
+                inspectorMode={inspectorMode}
+                onOpenFilesInspector={handleOpenFilesInspector}
+                onFindInThread={
+                  canFindInThread ? () => setFindThreadIdentity(routeThreadIdentity) : undefined
+                }
+                onReturnToThread={props.onReturnToThread}
+              />
+            </FindAwareHeader>
           )
         }
         canOperateThread={canOperateThread}
@@ -1672,7 +1701,8 @@ function ThreadRouteContent(
         onCloseSideChats={activity?.kind === "side-chats" ? hideActivity : undefined}
         onCloseBackground={activity?.kind === "background" ? hideActivity : undefined}
         onOpenAgentsInspector={props.inspectorPresentation ? undefined : handleOpenAgentsInspector}
-        findOpen={canFindInThread && findThreadIdentity !== null}
+        findOpen={findOpen}
+        onFindFocusChange={setFindFocused}
         onCloseFind={() => setFindThreadIdentity(null)}
         contentPresentation={contentPresentation}
         syncing={syncingMessages}
