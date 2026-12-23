@@ -715,10 +715,12 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const chatShown = dockTab === "chat" || inScreenPanel;
   const foldsSidebar = inScreenPanelOpen && splitExpanded;
   const foldedSidebar = useRef(false);
+  const focused = useIsFocused();
   // The native split owns the sidebar: the panel folds it while open and gives it back after.
-  // A collapsed split can't show it, so the fold is kept until it expands again.
+  // A collapsed split can't show it, so the fold is kept until it expands again. A screen pushed
+  // over the thread (a maximized pane) owns the sidebar toggle until the thread is back.
   useEffect(() => {
-    if (split === null || split.isCollapsed) return;
+    if (split === null || split.isCollapsed || !focused) return;
     if (foldsSidebar && split.displayMode !== "detailOnly") {
       foldedSidebar.current = true;
       split.hideSidebar();
@@ -726,7 +728,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       foldedSidebar.current = false;
       split.showSidebar();
     }
-  }, [foldsSidebar, split]);
+  }, [focused, foldsSidebar, split]);
   // A phone has room for the chat and one panel: the in-screen panel and the split's inspector
   // column never show together. Whichever opened last stays; another screen can open the column.
   const inspectorColumnShown = split?.isInspectorVisible === true;
@@ -1014,7 +1016,11 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             subtitle: m(
               msg`${plural({ count: linkedPullRequests }, { other: part`${{ count: linkedPullRequests }} linked` })}`,
             ),
-            onPress: () => navigation.push("ThreadPullRequests", threadRef),
+            // Where a panel fits, the list is its Links tab, so a pull request opens beside it.
+            onPress: () =>
+              canOpenPanel
+                ? openSurface("links")
+                : navigation.push("ThreadPullRequests", threadRef),
           },
         ]
       : []),
