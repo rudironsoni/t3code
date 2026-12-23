@@ -509,6 +509,24 @@ function ReopenedThreadClose(props: {
   return <OpeningThreadLoadingScreen />;
 }
 
+interface RememberedPanel {
+  readonly thread: string | null;
+  readonly tabs: ThreadPanelTabs<ThreadPanelTabId>;
+  readonly previews: ReadonlyMap<ThreadPreviewTabId, ThreadInspectorTarget>;
+}
+
+const rememberedPanels = new Map<string, RememberedPanel>();
+
+function rememberedPanel(thread: string | null): RememberedPanel {
+  return (
+    (thread === null ? undefined : rememberedPanels.get(thread)) ?? {
+      thread,
+      tabs: emptyThreadPanelTabs(),
+      previews: new Map(),
+    }
+  );
+}
+
 export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
   return (
     <ThreadScreenHost>
@@ -894,6 +912,20 @@ function ThreadRouteContent(
     };
   })();
   const navigation = useNavigation();
+  // A file opened from a phone's tab window covers it; going back to the thread shows it again,
+  // as the column stays beside the chat.
+  const panelFileOpen = useRef(false);
+  const revealPanelAfterFile = useEffectEvent(() => showInspector());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reopens the tab window when the thread route regains focus after a file opened from it
+  useEffect(
+    () =>
+      navigation.addListener("focus", () => {
+        if (!panelFileOpen.current) return;
+        panelFileOpen.current = false;
+        revealPanelAfterFile();
+      }),
+    [navigation],
+  );
   const selectDetail = useSelectWorkspaceDetail();
   const openPullRequest = useOpenPullRequest();
   const mergeBack = useAtomCommand(threadEnvironment.mergeBack, "merge thread back");
@@ -1129,11 +1161,14 @@ function ThreadRouteContent(
             environmentId={selectedThread.environmentId}
             projectName={selectedThreadProject?.title ?? gt`Files`}
             selectedPath={null}
-            onSelectFile={(path) =>
-              closeInspectorSheet
-                ? closeInspectorSheet(() => handleSelectInspectorFile(path))
-                : handleSelectInspectorFile(path)
-            }
+            onSelectFile={(path) => {
+              if (!closeInspectorSheet) {
+                handleSelectInspectorFile(path);
+                return;
+              }
+              panelFileOpen.current = true;
+              closeInspectorSheet(() => handleSelectInspectorFile(path));
+            }}
           />
         )}
       </InspectorSheetContext.Consumer>
@@ -1172,19 +1207,20 @@ function ThreadRouteContent(
   ) {
     setChosenInspectorMode(null);
   }
-  // The side panel's tabs: each surface opened in the column stays a tab until it is closed.
-  const [panelTabs, setPanelTabs] =
-    useState<ThreadPanelTabs<ThreadPanelTabId>>(emptyThreadPanelTabs);
-  // A preview that names itself keeps its tab, and its pane, while other tabs are on screen.
-  const [previewTabs, setPreviewTabs] = useState<
-    ReadonlyMap<ThreadPreviewTabId, ThreadInspectorTarget>
-  >(() => new Map());
-  // They show the chat's own targets, so another thread starts without them.
-  const [previewTabsThread, setPreviewTabsThread] = useState(routeThreadIdentity);
-  if (previewTabsThread !== routeThreadIdentity) {
-    setPreviewTabsThread(routeThreadIdentity);
-    setPreviewTabs(new Map());
-  }
+  // The panel's tabs: each surface opened stays a tab until it is closed, and each thread keeps its
+  // own for the session, as on desktop. A preview that names itself keeps its tab and its pane.
+  const [panel, setPanel] = useState(() => rememberedPanel(routeThreadIdentity));
+  if (panel.thread !== routeThreadIdentity) setPanel(rememberedPanel(routeThreadIdentity));
+  const panelTabs = panel.tabs;
+  const previewTabs = panel.previews;
+  const setPanelTabs = (tabs: ThreadPanelTabs<ThreadPanelTabId>) =>
+    setPanel((current) => ({ ...current, tabs }));
+  const setPreviewTabs = (previews: ReadonlyMap<ThreadPreviewTabId, ThreadInspectorTarget>) =>
+    setPanel((current) => ({ ...current, previews }));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- remembers the thread's panel tabs for the session, so leaving and reopening the thread finds them
+  useEffect(() => {
+    if (panel.thread !== null) rememberedPanels.set(panel.thread, panel);
+  }, [panel]);
   const panelTab =
     inspectorMode === null ? null : panelTabForInspectorMode(inspectorMode, previewTarget);
   // Beside the chat the column must be showing; a phone's tab window keeps its tabs while hidden.
