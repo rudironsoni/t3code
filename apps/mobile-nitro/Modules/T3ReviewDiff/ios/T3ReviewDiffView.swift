@@ -1047,8 +1047,13 @@ final class T3ReviewDiffView: UIView, UIScrollViewDelegate {
     }
 
     let visibleHeight = bounds.height - scrollView.contentInset.top - scrollView.contentInset.bottom
-    let targetScreenY = max(0, (visibleHeight - rowFrame.height) * 0.3)
+    // The row's file header stays drawn over the top of the rows.
+    let headerHeight =
+      contentView.rows[initialRowIndex].kind == "file" ? 0 : contentView.style.fileHeaderHeight
+    let room = max(0, visibleHeight - rowFrame.height)
+    let targetScreenY = min(max(headerHeight, room * 0.3), room)
     hasAppliedInitialRowIndex = true
+    contentView.revealCurrentSearchMatch(inRowAt: initialRowIndex)
     setVerticalContentOffset(rowFrame.minY - targetScreenY, animated: false)
   }
 }
@@ -2033,6 +2038,22 @@ private final class ReviewDiffContentView: UIView, UIGestureRecognizerDelegate {
     }
     horizontalOffsetsByFileId[fileId] = offset
     setNeedsDisplayForVisibleBounds()
+  }
+
+  /// Scrolls the row's code sideways when it holds the current match and that is out of view.
+  func revealCurrentSearchMatch(inRowAt index: Int) {
+    guard rows.indices.contains(index), rows[index].id == searchMatches.currentRowId,
+          searchMatches.currentStart >= 0 else {
+      return
+    }
+    let fileId = resolvedFileId(for: rows[index])
+    let visibleWidth = viewportWidth - codeStartX
+    let x = CGFloat(searchMatches.currentStart) * codeCharacterWidth
+    let offset = horizontalOffset(for: fileId)
+    if x >= offset, x <= offset + visibleWidth * 0.8 { return }
+    stopHorizontalDeceleration()
+    let maxOffset = maxHorizontalOffset(for: (fileId: fileId, kind: .code))
+    setHorizontalOffset(min(max(x - visibleWidth * 0.3, 0), maxOffset), for: fileId)
   }
 
   private func clampHorizontalOffsets() {
