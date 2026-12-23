@@ -145,6 +145,27 @@ import { WorkspaceThreadSidebar } from "./workspace/WorkspaceThreadSidebar";
 export { useAdaptiveWorkspaceLayout, useWorkspacePaneState };
 
 /**
+ * The page directly above `routeKey`, on top of the stack, that was opened from its panel
+ * (`fromPanel`): the panel stays as it was beside that page, as beside its own route.
+ */
+export function panelPageAbove(
+  state:
+    | {
+        readonly index: number;
+        readonly routes: ReadonlyArray<{ readonly key: string; readonly params?: object }>;
+      }
+    | undefined,
+  routeKey: string,
+): string | undefined {
+  const top = state?.routes[state.index];
+  if (state === undefined || top === undefined || state.routes[state.index - 1]?.key !== routeKey)
+    return undefined;
+  return (top.params as { readonly fromPanel?: unknown } | undefined)?.fromPanel === true
+    ? top.key
+    : undefined;
+}
+
+/**
  * Shows these panes in the workspace's inspector while this screen is focused. Register on focus
  * events because frozen blurred screens may never clean up.
  */
@@ -173,18 +194,43 @@ export function Inspector(props: {
   };
   const focusedRef = useRef(false);
   const deactivateRef = useRef<(() => void) | null>(null);
+  // The page opened from this panel that it stays beside, while that page is on top.
+  const heldByRef = useRef<string | null>(null);
 
   const syncRegistration = useEffectEvent(() => {
     if (!focusedRef.current) {
       deactivateRef.current?.();
       return;
     }
-    deactivateRef.current = registerWorkspaceInspector(content, route?.key, props.revealKey);
+    const heldBy = heldByRef.current;
+    deactivateRef.current =
+      heldBy === null
+        ? registerWorkspaceInspector(content, route?.key, props.revealKey)
+        : registerWorkspaceInspector(content, heldBy);
   });
+  const holdForPageAbove = (): boolean => {
+    const above =
+      route === undefined ? undefined : panelPageAbove(navigation?.getState(), route.key);
+    if (above === undefined) return false;
+    if (heldByRef.current !== above) {
+      heldByRef.current = above;
+      syncRegistration();
+    }
+    return true;
+  };
   // An overlay (a maximized thread, a sheet) blurs the route but leaves it the visible workspace
   // page, so the column stays registered and the sidebar doesn't shift behind the overlay.
   const handleBlur = useEffectEvent(() => {
     if (route !== undefined && visibleWorkspaceRoute === route.key) return;
+    if (holdForPageAbove()) return;
+    focusedRef.current = false;
+    syncRegistration();
+  });
+  // A page opened from the panel can be swapped for another or left for an unrelated one.
+  const handleStateWhileHeld = useEffectEvent(() => {
+    if (heldByRef.current === null || navigation?.isFocused()) return;
+    if (holdForPageAbove()) return;
+    heldByRef.current = null;
     focusedRef.current = false;
     syncRegistration();
   });
@@ -193,16 +239,20 @@ export function Inspector(props: {
   useEffect(() => {
     if (navigation === undefined) return;
     const focus = () => {
-      if (focusedRef.current) return;
+      if (focusedRef.current && heldByRef.current === null) return;
+      heldByRef.current = null;
       focusedRef.current = true;
       syncRegistration();
     };
     if (navigation.isFocused()) focus();
     const unsubscribeFocus = navigation.addListener("focus", focus);
     const unsubscribeBlur = navigation.addListener("blur", handleBlur);
+    const unsubscribeState = navigation.addListener("state", handleStateWhileHeld);
     return () => {
       unsubscribeFocus();
       unsubscribeBlur();
+      unsubscribeState();
+      heldByRef.current = null;
       focusedRef.current = false;
       deactivateRef.current?.();
       deactivateRef.current = null;
