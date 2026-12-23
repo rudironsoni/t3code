@@ -117,7 +117,9 @@ export function ThreadPanelTabStrip(props: {
             const selected = id === props.active;
             return (
               <View
-                key={id}
+                // A chip that opens grows by its name and ×. A new view lays out afresh, so its
+                // frame can't be the narrow one it had closed, which left the open tab cut off.
+                key={selected ? `${id}:open` : id}
                 onLayout={({ nativeEvent }) => {
                   const { x, width: chipWidth } = nativeEvent.layout;
                   setChips((current) => new Map(current).set(id, { x, width: chipWidth }));
