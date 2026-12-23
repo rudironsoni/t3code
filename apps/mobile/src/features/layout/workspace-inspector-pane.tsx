@@ -121,6 +121,7 @@ export function WorkspaceInspectorPane(props: {
     }),
     [maximizedWidth],
   );
+  const heldSpaceStyle = useAnimatedStyle(() => ({ width: renderedInspectorWidth.value }), []);
   // A hidden or resizing pane takes its width at once; a visible one eases with the column.
   const inspectorContentStyle = {
     width: maximized ? maximizedWidth : (inspectorWidth ?? 0) + edgeInset,
@@ -153,6 +154,10 @@ export function WorkspaceInspectorPane(props: {
           onResizeBy={resizeBy}
           onResizeEnd={endResize}
         />
+      ) : null}
+      {/* Holds the column's place in the row, so the page under a maximized pane doesn't reflow. */}
+      {overlaid && !props.floating ? (
+        <Animated.View className="shrink-0" pointerEvents="none" style={heldSpaceStyle} />
       ) : null}
       {inspectorSupported ? (
         <Animated.View
