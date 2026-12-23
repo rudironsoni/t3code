@@ -9,9 +9,9 @@ import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { useSidebarToggle } from "../../features/layout/useSidebarToggle";
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/adaptive-workspace-context";
 import {
+  InspectorBackContext,
   InspectorCloseContext,
   InspectorStripContext,
-  InspectorTabBackContext,
   InspectorTabWindowContext,
 } from "../../features/layout/inspector-bar-store";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
@@ -96,9 +96,9 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
   const sidebarToggle = useSidebarToggle();
   const closeInspector = use(InspectorCloseContext);
   const inspectorStrip = use(InspectorStripContext);
-  // A phone's tab window fills the screen, so it goes back to the chat from the leading edge.
-  const tabWindow =
-    closeInspector !== null && use(InspectorTabWindowContext) && use(InspectorTabBackContext);
+  const inspectorBack = closeInspector !== null ? use(InspectorBackContext) : null;
+  // A phone's tab window fills the screen, so it goes back from the leading edge.
+  const tabWindow = inspectorBack !== null && use(InspectorTabWindowContext);
   // A side panel's tabs stand in for the pane's title, so the panel keeps one bar.
   const ownTitleContent =
     closeInspector !== null && inspectorStrip ? inspectorStrip : props.titleContent;
@@ -241,9 +241,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
       titleContent={titleContent}
       subtitle={props.subtitle}
       subtitleAccent={props.subtitleAccent}
-      onBack={
-        props.onClose ? undefined : (props.onBack ?? (tabWindow ? closeInspector : undefined))
-      }
+      onBack={props.onClose ? undefined : (props.onBack ?? inspectorBack ?? undefined)}
       leading={
         (props.onClose ? (
           <AndroidHeaderIconButton
