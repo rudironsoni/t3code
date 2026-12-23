@@ -14,13 +14,14 @@ export function useSidebarThreadSearch() {
   const workspace = useWorkspaceTabControls();
   const homeQuery = useWorkspaceTabsSelector((state) => state.tabs.threads.query);
   const { layout, setPrimarySidebarSearchQuery } = useAdaptiveWorkspaceLayout();
-  const { primarySidebarSearchQuery } = useWorkspacePaneState();
+  const { panes, primarySidebarSearchQuery } = useWorkspacePaneState();
   if (Platform.OS !== "ios" || Platform.isPad || workspace === null) {
     return { query: primarySidebarSearchQuery, setQuery: setPrimarySidebarSearchQuery };
   }
   return {
-    // Portrait keeps the sidebar mounted off screen, where it has nothing to search.
-    query: layout.usesSplitView ? (homeQuery ?? "") : "",
+    // Portrait keeps the sidebar mounted off screen, where it has nothing to search; the list
+    // the page slides aside for says it is visible.
+    query: layout.usesSplitView || panes.primarySidebarVisible ? (homeQuery ?? "") : "",
     setQuery: (query: string) => {
       // Native text events can arrive before the render that follows the previous one.
       const search = registry.get(workspace.stateAtom).tabs.threads;

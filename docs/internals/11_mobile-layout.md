@@ -9,6 +9,8 @@
 - Android and iPhone mount Home twice. For Back, accept focus or `usePaneRole() === "sidebar"`.
   Use [selectWorkspaceDetail](../../apps/mobile/src/features/layout/workspace/workspace-detail-selection.ts)
   to replace selection and `StackActions.push` for a Back path. Sidebar transitions also fire for layout changes.
+- On an upright phone a chat slides aside for a [second copy of the list](../../apps/mobile/src/features/layout/thread-list-panel.tsx).
+  Its bar has the sidebar button in place of Back, and UIKit turns off swipe-back without one, so the page has its own swipe.
 - Attach only the active iOS inspector. Opacity leaves hidden native bars over the visible pane.
   Wait for `InspectorSheetContext` dismissal before opening another route.
 - Keep the brand in `headerTitle` or UIKit can turn it into Back. Preserve the
