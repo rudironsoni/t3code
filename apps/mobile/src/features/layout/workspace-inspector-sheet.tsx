@@ -1,5 +1,5 @@
 import { createContext, useEffect, useEffectEvent, useRef, useState } from "react";
-import { BackHandler, Platform, StyleSheet, View } from "react-native";
+import { BackHandler, Keyboard, Platform, StyleSheet, View } from "react-native";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PaneContext } from "../../components/ui/Pane";
@@ -54,14 +54,17 @@ function InspectorTabs(props: {
   );
   if (props.open && mountedRoute !== props.routeKey) setMountedRoute(props.routeKey);
   const closeOnBack = useEffectEvent(() => props.onClose());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Android's back button returns to the conversation while a tab is open
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Android's back button returns to the conversation while a tab is open; the hidden window stays mounted, so closing also drops a terminal's keyboard
   useEffect(() => {
     if (!props.open) return;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       closeOnBack();
       return true;
     });
-    return () => subscription.remove();
+    return () => {
+      subscription.remove();
+      Keyboard.dismiss();
+    };
   }, [props.open]);
   if (mountedRoute === null || mountedRoute !== props.routeKey) return null;
   // Nothing slides away, so a route opened from a tab can follow at once.
@@ -75,7 +78,10 @@ function InspectorTabs(props: {
       accessibilityElementsHidden={!props.open}
       accessibilityViewIsModal={props.open}
       importantForAccessibility={props.open ? "auto" : "no-hide-descendants"}
-      style={[StyleSheet.absoluteFill, { zIndex: 10, display: props.open ? "flex" : "none" }]}
+      pointerEvents={props.open ? "auto" : "none"}
+      // Not `display: "none"`, which destroys the native views: each scroll view would come back at
+      // offset zero instead of below the bar, with its first rows under the bar.
+      style={[StyleSheet.absoluteFill, { zIndex: 10, opacity: props.open ? 1 : 0 }]}
     >
       {/* Null while hidden, so panes that stream (Agents, Background work) can unmount. */}
       <InspectorSheetContext value={props.open ? close : null}>
