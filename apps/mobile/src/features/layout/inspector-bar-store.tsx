@@ -9,6 +9,12 @@ export const InspectorStripContext = createContext<ReactNode>(null);
 /** Inside a phone's tab window, which fills the screen and goes back to the chat from its bar. */
 export const InspectorTabWindowContext = createContext(false);
 
+/**
+ * Whether the tab window's bar draws a back arrow: only when there is a list or a maximized panel
+ * to go back to. The page's strip and its toggle close the panel.
+ */
+export const InspectorTabBackContext = createContext(true);
+
 const NO_ROUTES: ReadonlyMap<string, object> = new Map();
 
 /** The options a pane's AppBar sets. External so a write re-renders the bar, not the pane. */
