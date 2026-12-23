@@ -73,7 +73,9 @@ export function AppBar(props: AppBarProps) {
   const deviceType = useDeviceType();
   const headerId = useId();
   const { layout } = useAdaptiveWorkspaceLayout();
-  const sidebarToggle = useSidebarToggle();
+  const sidebarToggle = useSidebarToggle(props.onBackToList !== undefined && !props.onBack);
+  // The list is behind the page on an upright phone: its button takes Back's place.
+  const opensList = !layout.usesSplitView && sidebarToggle !== null;
   const closeInspector = use(InspectorCloseContext);
   const setOptions = useScreenOptionsWriter();
   const ownsInspectorBar = closeInspector !== null && !props.embedded && !props.sheet;
@@ -103,7 +105,10 @@ export function AppBar(props: AppBarProps) {
   const rootBack =
     ownsInspectorBar && props.onBack
       ? props.onBack
-      : !layout.usesSplitView && props.onBackToList && navigation?.canGoBack() === false
+      : !layout.usesSplitView &&
+          !opensList &&
+          props.onBackToList &&
+          navigation?.canGoBack() === false
         ? props.onBackToList
         : props.guardBack && props.onBack
           ? props.onBack
@@ -193,6 +198,7 @@ export function AppBar(props: AppBarProps) {
             props.onClose === undefined &&
             splitBack === null &&
             !listBeside &&
+            !opensList &&
             !(props.guardBack && props.onBack),
           // Header options merge, so a guard that ends must turn swipe-back on again.
           ...(props.guardBack !== undefined ? { gestureEnabled: !props.guardBack } : undefined),

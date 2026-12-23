@@ -43,7 +43,11 @@ screen never asks which platform or window width it is on.
 5. **Native.** On iOS 26, the columns are `UISplitViewController` columns with a navigation bar
    each. On Android, iPhone (except the unfolded Duo) and iPadOS 18–25, the shell draws the same
    columns in JS from the window and hinge metrics. On iPhone the sidebar stays mounted and wraps
-   out of view below 720pt, so a rotation shows it in the same native resize. Android never shows the native stack header; every bar is drawn in-tree.
+   out of view below 720pt, so a rotation shows it in the same native resize. On an upright phone a
+   chat over the list slides aside for a second copy of it
+   ([`thread-list-panel.tsx`](../../apps/mobile/src/features/layout/thread-list-panel.tsx)): its
+   bar has the sidebar button in place of Back, and UIKit turns its swipe back off without one, so
+   the page has a swipe of its own. Android never shows the native stack header; every bar is drawn in-tree.
 
 Platform splits live in layers 1, 2 and 4, as `.ios` and `.android` files.
 
