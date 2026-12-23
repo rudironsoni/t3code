@@ -32,7 +32,9 @@ screen never asks which platform or window width it is on.
 
 3. **Feature screens.** A screen places content by role. It draws one `AppBar` (or `SheetHeader`
    for a form sheet), renders its page, declares its inspector panes with `<Inspector>`, and asks
-   for them with `showInspector()`. The shell decides between column and sheet. Choosing a route,
+   for them with `showInspector()`. A page opened from a panel is pushed with `fromPanel: true`
+   and declares no panes: the panel it came from stays as it was beside it, and the page's header
+   carries the panel's only toggle. The shell decides between column and sheet. Choosing a route,
    a component, header options or an inset by width or platform here is the bug this structure
    exists to prevent.
 4. **Design system.** Every pane, page, sheet and modal has an `AppBar` with the same contract on

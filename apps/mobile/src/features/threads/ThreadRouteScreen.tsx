@@ -20,6 +20,7 @@ import { AppBar, type AppBarMenu, type AppBarMenuItem } from "../../components/u
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import {
+  CommonActions,
   StackActions,
   useIsFocused,
   useNavigation,
@@ -156,6 +157,7 @@ import {
 } from "./threadContentPresentation";
 import {
   Inspector,
+  panelPageAbove,
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
 } from "../layout/AdaptiveWorkspaceLayout";
@@ -917,20 +919,7 @@ function ThreadRouteContent(
     };
   })();
   const navigation = useNavigation();
-  // A file opened from a phone's tab window covers it; going back to the thread shows it again,
-  // as the column stays beside the chat.
-  const panelFileOpen = useRef(false);
-  const revealPanelAfterFile = useEffectEvent(() => showInspector());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reopens the tab window when the thread route regains focus after a file opened from it
-  useEffect(
-    () =>
-      navigation.addListener("focus", () => {
-        if (!panelFileOpen.current) return;
-        panelFileOpen.current = false;
-        revealPanelAfterFile();
-      }),
-    [navigation],
-  );
+  const routeKey = useRoute().key;
   const selectDetail = useSelectWorkspaceDetail();
   const openPullRequest = useOpenPullRequest();
   const mergeBack = useAtomCommand(threadEnvironment.mergeBack, "merge thread back");
@@ -1120,8 +1109,18 @@ function ThreadRouteContent(
       path: projectPanelPath(path)
         .split("/")
         .filter((segment) => segment.length > 0),
+      fromPanel: true,
     };
-    navigation.navigate("ThreadFile", params);
+    // A file already opened from the panel shows the next one in its place.
+    const shown = panelPageAbove(navigation.getState(), routeKey);
+    if (shown !== undefined) {
+      navigation.dispatch({
+        ...CommonActions.setParams({ ...params, line: undefined }),
+        source: shown,
+      });
+      return;
+    }
+    navigation.dispatch(StackActions.push("ThreadFile", params));
   };
   const renderGitInspector = () => (
     <GitOverviewSheet
@@ -1189,7 +1188,6 @@ function ThreadRouteContent(
                 handleSelectInspectorFile(path);
                 return;
               }
-              panelFileOpen.current = true;
               closeInspectorSheet(() => handleSelectInspectorFile(path));
             }}
           />
