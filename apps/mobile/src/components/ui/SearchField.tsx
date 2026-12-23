@@ -68,6 +68,8 @@ export function SearchField({
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"
+        // In landscape, Android's full-screen editor would cover the results being searched.
+        disableFullscreenUI
         placeholder={placeholder}
         placeholderTextColorClassName="accent-placeholder"
         selectionColorClassName="accent-focus/32"
