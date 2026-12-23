@@ -52,7 +52,7 @@ import { canSnooze, type SnoozePreset } from "@t3tools/client-runtime/state/thre
 import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import type { MenuAction } from "@react-native-menu/menu";
-import { StackActions, useNavigation } from "@react-navigation/native";
+import { StackActions } from "@react-navigation/native";
 import {
   type M,
   mSource,
@@ -174,6 +174,7 @@ import {
   useThreadHostPressureNote,
 } from "./ThreadHostPressureIcon";
 import { useScaledTextRole } from "../settings/appearance/useScaledTextRole";
+import { useAppNavigation } from "../layout/workspace/useAppNavigation";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 import {
@@ -801,7 +802,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   const gt = useGT();
   const m = useMessages();
   const { heading } = props;
-  const navigation = useNavigation();
+  const navigation = useAppNavigation();
   const { projectIconSize } = useThreadRowMetrics();
   const [customSnoozeOpen, setCustomSnoozeOpen] = useState(false);
   const sidebarPane = props.pane === "sidebar";
@@ -1700,7 +1701,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     useCanMoveThreadWorkspace(thread.environmentId) &&
     threadCanChangeProject(thread) &&
     thread.archivedAt === null;
-  const navigation = useNavigation();
+  const navigation = useAppNavigation();
   const handleOpenIssues = useCallback(() => {
     const issues = thread.issues;
     if (!issues || !firstIssue || !issueBadgeLabel) return;

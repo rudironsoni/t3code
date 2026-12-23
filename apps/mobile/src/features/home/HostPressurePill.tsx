@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { useNavigation } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   canHideHostPressureUntilClear,
@@ -38,6 +37,7 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/prefer
 import { environmentPresentations } from "../../state/presentation";
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useAppNavigation } from "../layout/workspace/useAppNavigation";
 import { hostPressureAgentUsage } from "./hostPressureAgentUsage";
 
 export type OpenThread = (target: {
@@ -297,7 +297,7 @@ function HostPressureAgentRow(props: {
   readonly onOpenThread: OpenThread;
 }) {
   const gt = useGT();
-  const navigation = useNavigation();
+  const navigation = useAppNavigation();
   const collapseWarning = use(CollapseWarning);
   const threadId = props.agent.threadId;
   const thread = useQuietThreadShell(
