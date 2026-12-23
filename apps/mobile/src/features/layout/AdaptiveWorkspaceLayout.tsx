@@ -145,7 +145,6 @@ import {
   workspaceTabNavigationState,
 } from "./workspace/workspace-tab-navigation";
 import {
-  WORKSPACE_DOCK,
   workspaceTabOf,
   workspaceUsesColumns,
   type WorkspaceTab,
@@ -1215,12 +1214,7 @@ function AdaptiveWorkspaceLayoutContent(
       >
         <Animated.View
           className={phoneSidebarDock ? "flex-1 bg-drawer" : "flex-1"}
-          style={[
-            iosPhone ? { width: phoneSidebarWidth } : listPaneAnimatedStyle,
-            phoneSidebarDock && {
-              paddingBottom: WORKSPACE_DOCK.height + WORKSPACE_DOCK.bottomGap,
-            },
-          ]}
+          style={iosPhone ? { width: phoneSidebarWidth } : listPaneAnimatedStyle}
         >
           <PaneContext value="sidebar">
             <RenderErrorBoundary

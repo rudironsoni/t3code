@@ -22,7 +22,6 @@ import { dragSidePanel, SidePanel, SidePanelContext } from "./side-panel";
 import { useSidebarToggle } from "./useSidebarToggle";
 import { useWorkspaceBackNavigation } from "./workspace/useAndroidWorkspaceNavigation";
 import { useSidebarThreadSearch } from "./workspace/useSidebarThreadSearch";
-import { WORKSPACE_DOCK } from "./workspace/workspace-tabs-state";
 import { WorkspaceTabDock } from "./workspace/WorkspaceTabDock";
 import { WorkspaceThreadSidebar } from "./workspace/WorkspaceThreadSidebar";
 import { WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
@@ -179,14 +178,7 @@ function ThreadListPanelContent(props: {
         <WorkspacePaneStateContext
           value={{ ...paneState, panes: { ...paneState.panes, primarySidebarVisible: visible } }}
         >
-          <View
-            className="flex-1"
-            style={
-              props.dock
-                ? { paddingBottom: WORKSPACE_DOCK.height + WORKSPACE_DOCK.bottomGap }
-                : null
-            }
-          >
+          <View className="flex-1">
             <PaneContext value="sidebar">
               <RenderErrorBoundary
                 renderFallback={(fallback) => (
