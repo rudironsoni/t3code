@@ -845,7 +845,7 @@ function ThreadRouteContent(
         : scopedThreadKey(selectedThread.environmentId, selectedThread.id),
     // A preview beside its host names its thread, so the two threads' statuses can't be confused.
     subject:
-      props.inspectorPresentation !== undefined && "onMaximize" in props.inspectorPresentation
+      props.inspectorPresentation !== undefined && "inPane" in props.inspectorPresentation
         ? (selectedThread?.title ?? null)
         : null,
     approvalRequestId: requests.activePendingApproval?.requestId ?? null,

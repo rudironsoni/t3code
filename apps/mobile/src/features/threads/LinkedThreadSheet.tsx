@@ -272,7 +272,7 @@ export function LinkedThreadView(props: {
   const locale = useLocale();
   const navigation = useNavigation();
   const presentation = props.presentation ?? { onClose: () => navigation.goBack() };
-  const inInspector = "onMaximize" in presentation;
+  const inInspector = "inPane" in presentation;
   const insets = useSafeAreaInsets();
   const via =
     useEnvironments().environments.find(
