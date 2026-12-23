@@ -10,10 +10,10 @@ export const InspectorStripContext = createContext<ReactNode>(null);
 export const InspectorTabWindowContext = createContext(false);
 
 /**
- * Whether the tab window's bar draws a back arrow: only when there is a list or a maximized panel
- * to go back to. The page's strip and its toggle close the panel.
+ * The inspector bar's back arrow, only where there is a maximized panel or a list to go back to:
+ * restores the panel first. A panel's strip and toggle close it, and a column has its own close.
  */
-export const InspectorTabBackContext = createContext(true);
+export const InspectorBackContext = createContext<(() => void) | null>(null);
 
 const NO_ROUTES: ReadonlyMap<string, object> = new Map();
 
