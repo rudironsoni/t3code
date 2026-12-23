@@ -20,7 +20,16 @@ import {
   type NativeStackNavigatorProps,
   type NativeStackTypeBag,
 } from "@react-navigation/native-stack";
-import { Fragment, use, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  Fragment,
+  use,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
+import { useReducedMotion } from "react-native-reanimated";
 import { withKnownPullRequestSummary } from "../../state/use-thread-pr";
 import {
   currentWorkspaceSelections,
@@ -64,6 +73,7 @@ import {
 import { V5StackHeader } from "../../native/V5StackHeader.ios";
 import { InspectorBackContext, InspectorMaximizeContext } from "./inspector-bar-store";
 import { InspectorColumnScreens } from "./inspector-host";
+import { WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
 import { PaneContext } from "../../components/ui/Pane";
 import { useWorkspaceSidebarHeaderItem } from "./useWorkspaceSidebarHeaderItem";
 import type { AppNativeStackNavigationOptions } from "../../native/StackHeader";
@@ -113,6 +123,13 @@ function ColumnScreen(props: {
   ) => void;
   readonly navigation: ViewProps["navigation"];
   readonly footer?: ReactNode;
+  /**
+   * The page's width while a maximized inspector covers it or is shrinking back: UIKit narrows the
+   * column under the inspector, and the page would empty and then reflow.
+   */
+  readonly heldWidth?: number | null;
+  readonly covered?: boolean;
+  readonly onWidth?: (width: number) => void;
 }) {
   const { descriptor } = props;
   const { layout } = useAdaptiveWorkspaceLayout();
@@ -168,18 +185,29 @@ function ColumnScreen(props: {
               canGoBack={!props.primary}
               column={props.primary ? "primary" : "detail"}
             />
-            <ColumnContent
-              primary={sidebar}
-              column={props.primary ? "primary" : undefined}
-              insetHorizontally={
-                (options as AppNativeStackNavigationOptions).nativeContentInsetHorizontally
+            <View
+              collapsable={false}
+              style={props.heldWidth ? { flex: 1, width: props.heldWidth } : { flex: 1 }}
+              accessibilityElementsHidden={props.covered}
+              onLayout={
+                props.onWidth
+                  ? (event) => props.onWidth?.(event.nativeEvent.layout.width)
+                  : undefined
               }
             >
-              <NativePrimaryColumnContext value={primaryColumn}>
-                {/* The Settings slot swaps pages here; its column keeps its measured insets. */}
-                <Fragment key={key}>{descriptor.render()}</Fragment>
-              </NativePrimaryColumnContext>
-            </ColumnContent>
+              <ColumnContent
+                primary={sidebar}
+                column={props.primary ? "primary" : undefined}
+                insetHorizontally={
+                  (options as AppNativeStackNavigationOptions).nativeContentInsetHorizontally
+                }
+              >
+                <NativePrimaryColumnContext value={primaryColumn}>
+                  {/* The Settings slot swaps pages here; its column keeps its measured insets. */}
+                  <Fragment key={key}>{descriptor.render()}</Fragment>
+                </NativePrimaryColumnContext>
+              </ColumnContent>
+            </View>
             {props.footer}
           </NavigationRouteContext>
         </NavigationContext>
@@ -305,6 +333,26 @@ function WorkspaceColumns(
     (metrics?.width ?? 0) - (metrics?.safeArea.left ?? 0) - (metrics?.safeArea.right ?? 0);
   const maximized = inspectorMaximized && maximizedInspectorWidth > inspectorWidth;
   const columnWidth = maximized ? maximizedInspectorWidth : inspectorWidth;
+  // UIKit animates the column to a maximized or restored width, while React Native lays the panes
+  // and the page out at their new widths at once. Both keep the widths UIKit is animating between
+  // until it is done, which JS can't observe, so it is timed like the native animation.
+  const reduceMotion = useReducedMotion();
+  const [settling, setSettling] = useState(0);
+  const setMaximized = (next: (current: boolean) => boolean) => {
+    setInspectorMaximized(next);
+    if (!reduceMotion) setSettling((current) => current + 1);
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends the held widths once UIKit's column animation has run, which reports nothing to JS
+  useEffect(() => {
+    if (settling === 0) return;
+    const timer = setTimeout(() => setSettling(0), WORKSPACE_PANE_TIMING.duration);
+    return () => clearTimeout(timer);
+  }, [settling]);
+  const holding = maximized || settling > 0;
+  const [pageWidth, setPageWidth] = useState<number | null>(null);
+  const measurePage = (width: number) => {
+    if (width > 0) setPageWidth(width);
+  };
   const compactColumn = activeDetailKey ? "secondary" : "primary";
   const hostRef = useRef<SplitHostCommands>(null);
   const { followAppearance, onCollapse, onExpand } = useCollapsedSplitColumn({
@@ -468,6 +516,11 @@ function WorkspaceColumns(
                 descriptor={descriptor}
                 attached={props.detail.some((current) => current.key === route.key)}
                 animatesPush={!headerOnly && !shownPages.keys.has(route.key)}
+                heldWidth={holding ? pageWidth : null}
+                covered={maximized}
+                {...(showInspector && layout.usesSplitView && !holding
+                  ? { onWidth: measurePage }
+                  : {})}
                 onDismiss={handleNativeDismiss}
                 onAppearance={followAppearance}
                 navigation={props.navigation}
@@ -479,17 +532,18 @@ function WorkspaceColumns(
       <InspectorMaximizeContext
         value={{
           maximized,
-          toggle: () => setInspectorMaximized((current) => !current),
+          toggle: () => setMaximized((current) => !current),
         }}
       >
         <InspectorBackContext
           value={
-            maximized ? () => setInspectorMaximized(false) : (inspector.content?.back?.go ?? null)
+            maximized ? () => setMaximized(() => false) : (inspector.content?.back?.go ?? null)
           }
         >
           <InspectorColumnScreens
             content={inspector.content}
             onClose={hideInspector}
+            {...(holding ? { heldWidth: { width: columnWidth, animated: settling > 0 } } : {})}
             overlay={
               showInspector && !maximized ? (
                 <GestureHandlerRootView
