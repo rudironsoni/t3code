@@ -528,6 +528,7 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`boring sidebar`,
             msg({ context: "settings search keyword" })`group by project`,
             msg({ context: "settings search keyword" })`project folders`,
+            msg({ context: "settings search keyword" })`two-line folder rows`,
             msg({ context: "settings search keyword" })`linked environments`,
             msg({ context: "settings search keyword" })`fast worktree checkout`,
             msg({ context: "settings search keyword" })`background compaction`,

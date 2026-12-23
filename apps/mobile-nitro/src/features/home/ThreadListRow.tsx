@@ -36,10 +36,6 @@ import {
   type ThreadListThreadRow,
   type ThreadListVariant,
 } from "@t3tools/client-runtime/state/thread-list";
-import {
-  threadGroupRowLayout,
-  type ThreadGroupRow,
-} from "@t3tools/client-runtime/state/thread-groups";
 import type { ThreadListProvider } from "@t3tools/client-runtime/state/thread-list-environments";
 import {
   providerInstanceNameLabel,
@@ -145,16 +141,6 @@ const SIDEBAR_CARD_CONTAINER_LAYOUT = {
   paddingRight: 12,
 };
 const GROUP_ROW_MIN_HEIGHT = Platform.OS === "android" ? 48 : 44;
-const GROUP_CARD_CONTAINER_LAYOUT = {
-  ...CARD_CONTAINER_LAYOUT,
-  minHeight: GROUP_ROW_MIN_HEIGHT,
-  justifyContent: "center" as const,
-};
-const SIDEBAR_GROUP_CARD_CONTAINER_LAYOUT = {
-  ...SIDEBAR_CARD_CONTAINER_LAYOUT,
-  minHeight: GROUP_ROW_MIN_HEIGHT,
-  justifyContent: "center" as const,
-};
 const GROUP_CONTENT_LAYOUT = { paddingLeft: TITLE_INSET } as const;
 const GROUP_RAIL_ELBOW_WIDTH = 8;
 const GROUP_RAIL_RADIUS = 4;
@@ -173,6 +159,7 @@ const GROUP_RAIL_SIDEBAR_LAYOUT = {
   bottom: 0,
   width: GROUP_RAIL_ELBOW_WIDTH,
 };
+// A slim row centers its title, so there the elbow meets the row's middle.
 const GROUP_RAIL_CONTINUATION_LAYOUT = {
   position: "absolute" as const,
   left: 0,
@@ -189,6 +176,32 @@ const GROUP_RAIL_ELBOW_CLIP_LAYOUT = {
   height: "50%" as const,
   overflow: "hidden" as const,
 };
+const groupCardLayoutsByScale = new Map<number, ReturnType<typeof makeGroupCardLayouts>>();
+
+function makeGroupCardLayouts(scale: number) {
+  const titleHeight = TITLE_LINE_HEIGHT * scale;
+  const paddingTop = Math.max(
+    CARD_CONTAINER_LAYOUT.paddingTop,
+    (GROUP_ROW_MIN_HEIGHT - titleHeight) / 2,
+  );
+  const elbowY = paddingTop + titleHeight / 2;
+  return {
+    screenCard: { ...CARD_CONTAINER_LAYOUT, minHeight: GROUP_ROW_MIN_HEIGHT, paddingTop },
+    sidebarCard: { ...SIDEBAR_CARD_CONTAINER_LAYOUT, minHeight: GROUP_ROW_MIN_HEIGHT, paddingTop },
+    railContinuation: { ...GROUP_RAIL_CONTINUATION_LAYOUT, top: elbowY },
+    railElbowClip: { ...GROUP_RAIL_ELBOW_CLIP_LAYOUT, height: elbowY },
+  };
+}
+
+/** Grouped cards at the text `scale`: the rail's elbow meets the title, and lines below it grow the row. */
+function groupCardLayouts(scale = 1) {
+  let layouts = groupCardLayoutsByScale.get(scale);
+  if (layouts === undefined) {
+    layouts = makeGroupCardLayouts(scale);
+    groupCardLayoutsByScale.set(scale, layouts);
+  }
+  return layouts;
+}
 // Only the left edge, bottom edge and the corner between them show through the clipping parent.
 const GROUP_RAIL_ELBOW_INNER_LAYOUT = {
   position: "absolute" as const,
@@ -398,6 +411,8 @@ export interface ThreadRowContext {
   /** The typed search, which titles bold at once; searchQuery lags it until messages answer. */
   readonly titleQuery: string;
   readonly rowLayout: SidebarRowLayout;
+  /** Folder rows render as full cards with the configured row layout. */
+  readonly folderRowsAsCards: boolean;
   readonly threadSwipes: ThreadSwipePreferences;
   readonly selected: boolean;
   readonly selectionMode: boolean;
@@ -754,8 +769,6 @@ interface ThreadCardProps {
   readonly hasQueuedMessages: boolean;
   readonly timeLabel: string;
   readonly context: CardContext;
-  /** Set for a thread in a group: the row shows only what differs from its siblings. */
-  readonly outline?: ThreadGroupRow | undefined;
   /** The card's colors on its surface; the screen's when omitted. */
   readonly tone?: ThreadRowTone;
   /** Omitted for a sample in the Thread rows preview: its badges and status do nothing. */
@@ -840,7 +853,6 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
   const { thread, context, live } = props;
   const card = threadCardStatus(thread, props.wokeAt, context);
   const pr = threadPrBadge(thread);
-  const outline = props.outline;
   const provider = threadCardProvider(thread, context);
   const fadeOpacity = card.fade ? FADE_OPACITY : 1;
   const fadeStyle = card.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE;
@@ -851,9 +863,7 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
     tone.status ?? (card.showsWoke ? theme.working : (card.entry?.color(theme) ?? tone.time));
   return (
     <ThreadRowLines
-      layout={
-        outline ? threadGroupRowLayout(outline.differences, context.rowLayout) : context.rowLayout
-      }
+      layout={context.rowLayout}
       projectIconReplacement={props.projectIconReplacement}
       content={{
         tone,
@@ -1233,9 +1243,11 @@ function ThreadGroupRail(props: {
   readonly end: boolean;
   readonly active: boolean;
   readonly sidebarPane: boolean;
+  readonly asCard: boolean;
   readonly theme: Theme;
 }) {
   const { theme, sidebarPane, active, end } = props;
+  const cardLayouts = props.asCard ? groupCardLayouts() : null;
   const color = sidebarPane ? theme.drawerForeground : theme.foreground;
   const opacities =
     theme.appearance === "dark" || Platform.OS !== "android"
@@ -1248,8 +1260,13 @@ function ThreadGroupRail(props: {
       layout={sidebarPane ? GROUP_RAIL_SIDEBAR_LAYOUT : GROUP_RAIL_SCREEN_LAYOUT}
       style={{ opacity }}
     >
-      {end ? null : <View layout={GROUP_RAIL_CONTINUATION_LAYOUT} style={{ background: color }} />}
-      <View layout={GROUP_RAIL_ELBOW_CLIP_LAYOUT}>
+      {end ? null : (
+        <View
+          layout={cardLayouts?.railContinuation ?? GROUP_RAIL_CONTINUATION_LAYOUT}
+          style={{ background: color }}
+        />
+      )}
+      <View layout={cardLayouts?.railElbowClip ?? GROUP_RAIL_ELBOW_CLIP_LAYOUT}>
         <View
           layout={GROUP_RAIL_ELBOW_INNER_LAYOUT}
           style={{ borderColor: color, cornerRadius: GROUP_RAIL_RADIUS }}
@@ -1664,6 +1681,9 @@ function ThreadListRowView(props: ThreadRowData) {
       : rowStyles.sidebarTone;
   preloadRowIcons(theme, tone);
   const inFolder = variant === "folder";
+  const grouped = outline !== undefined;
+  // The folder setting decides for every folder row, so a grouped one matches its neighbors.
+  const asCard = inFolder ? context.folderRowsAsCards : variant === "card" || grouped;
   const folderCard = inFolder ? threadCardStatus(thread, item.item.wokeAt, context) : null;
   const syncDimmed =
     context.syncing === true &&
@@ -1673,13 +1693,12 @@ function ThreadListRowView(props: ThreadRowData) {
     variant === "card" &&
     !isDefaultSidebarRowLayout(context.rowLayout, MOBILE_DEFAULT_STORED_LAYOUT);
   const showsSlimIssues =
-    variant !== "card" &&
+    !asCard &&
     firstIssue !== undefined &&
     !context.rowLayout.hidden.some((token) => token.id === "issues");
   const showsSlimProjectIcon = !context.rowLayout.hidden.some(
     (token) => token.id === "projectIcon",
   );
-  const grouped = outline !== undefined;
   const replacesProjectIcon =
     selectionMode &&
     !grouped &&
@@ -1691,15 +1710,13 @@ function ThreadListRowView(props: ThreadRowData) {
         )
       : !inFolder);
   const selectionCheckbox = renderSelectionCheckbox(replacesProjectIcon);
-  const cardLayout = grouped
-    ? sidebarPane
-      ? SIDEBAR_GROUP_CARD_CONTAINER_LAYOUT
-      : GROUP_CARD_CONTAINER_LAYOUT
-    : variant === "card"
-      ? sidebarPane
+  const cardLayout = !asCard
+    ? null
+    : grouped
+      ? groupCardLayouts()[sidebarPane ? "sidebarCard" : "screenCard"]
+      : sidebarPane
         ? SIDEBAR_CARD_CONTAINER_LAYOUT
-        : CARD_CONTAINER_LAYOUT
-      : null;
+        : CARD_CONTAINER_LAYOUT;
   const body =
     cardLayout !== null ? (
       grouped ? (
@@ -1714,7 +1731,6 @@ function ThreadListRowView(props: ThreadRowData) {
               context,
               tone,
               live,
-              outline,
             },
             theme,
             m,
@@ -1726,7 +1742,7 @@ function ThreadListRowView(props: ThreadRowData) {
           ) : null}
         </View>
       ) : (
-        (usesCustomLayout ? threadCardLines : defaultThreadCard)(
+        (usesCustomLayout || inFolder ? threadCardLines : defaultThreadCard)(
           {
             thread,
             wokeAt: item.item.wokeAt,
@@ -1891,11 +1907,13 @@ function ThreadListRowView(props: ThreadRowData) {
           end={item.item.groupEnd === true}
           active={item.item.groupActive === true}
           sidebarPane={sidebarPane}
+          asCard={asCard}
           theme={theme}
         />
       ) : null}
       {bodyWithSelection}
-      {((variant === "card" && !grouped) || item.item.groupEnd === true) &&
+      {asCard &&
+      (!grouped || item.item.groupEnd === true) &&
       item.showTrailingDivider &&
       !sidebarPane ? (
         <View layout={DIVIDER_LAYOUT} style={rowStyles.dividerBg} />
