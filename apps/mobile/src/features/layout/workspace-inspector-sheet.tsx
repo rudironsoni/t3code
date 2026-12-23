@@ -60,8 +60,11 @@ function InspectorTabs(props: {
     props.open ? props.routeKey : null,
   );
   if (props.open && mountedRoute !== props.routeKey) setMountedRoute(props.routeKey);
-  const closeOnBack = useEffectEvent(() => props.onClose());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Android's back button returns to the conversation while a tab is open; the hidden window stays mounted, so closing also drops a terminal's keyboard
+  // A pane opened from a list goes back to it; a list goes back to the conversation.
+  const back = props.content.back;
+  const goBack = () => (back ? back.go() : props.onClose());
+  const closeOnBack = useEffectEvent(goBack);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Android's back button goes back while a tab is open; the hidden window stays mounted, so closing also drops a terminal's keyboard
   useEffect(() => {
     if (!props.open) return;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -77,11 +80,12 @@ function InspectorTabs(props: {
   // ordinary content, and from the leading edge even over sideways scrollers (diffs, terminal, strip).
   const { width } = useWindowDimensions();
   const swipeX = useSharedValue(0);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a window swiped away comes back in place when it is shown again
+  const activePane = props.content.active;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a window or pane swiped away comes back in place when it is shown again
   useLayoutEffect(() => {
-    if (props.open) swipeX.set(0);
-  }, [props.open, swipeX]);
-  const closeFromSwipe = useEffectEvent(() => props.onClose());
+    if (props.open && activePane) swipeX.set(0);
+  }, [props.open, activePane, swipeX]);
+  const closeFromSwipe = useEffectEvent(goBack);
   const endSwipe = useEffectEvent((translationX: number, velocityX: number) => {
     const dismiss = translationX > width / 3 || velocityX > 800;
     swipeX.set(
@@ -110,6 +114,7 @@ function InspectorTabs(props: {
     return Gesture.Race(edge, content);
   });
   const swipeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: swipeX.get() }] }));
+  const stillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: 0 }] }));
   if (mountedRoute === null || mountedRoute !== props.routeKey) return null;
   // Nothing slides away, so a route opened from a tab can follow at once.
   const close = (then?: () => void) => {
@@ -126,14 +131,23 @@ function InspectorTabs(props: {
         pointerEvents={props.open ? "auto" : "none"}
         // Not `display: "none"`, which destroys the native views: each scroll view would come back at
         // offset zero instead of below the bar, with its first rows under the bar.
-        style={[StyleSheet.absoluteFill, { zIndex: 10, opacity: props.open ? 1 : 0 }, swipeStyle]}
+        style={[
+          StyleSheet.absoluteFill,
+          { zIndex: 10, opacity: props.open ? 1 : 0 },
+          back ? stillStyle : swipeStyle,
+        ]}
       >
         {/* Null while hidden, so panes that stream (Agents, Background work) can unmount. */}
         <InspectorSheetContext value={props.open ? close : null}>
           <RoutedFormSheetContext value={false}>
             <InspectorTabWindowContext value>
               <PaneContext value="inspector">
-                <InspectorTabPanes content={props.content} onClose={() => close()} />
+                <InspectorTabPanes
+                  content={props.content}
+                  onClose={() => close()}
+                  // Going back slides the pane off the list it came from, not the window off the chat.
+                  {...(back ? { activeStyle: swipeStyle } : {})}
+                />
               </PaneContext>
             </InspectorTabWindowContext>
           </RoutedFormSheetContext>
