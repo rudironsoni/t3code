@@ -58,6 +58,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { uuidv4 } from "../../lib/uuid";
+import { useInspectorMaximizeIcon } from "../layout/inspector-bar-store";
 import { useServerConfigs } from "../../state/entities";
 import { useConnectionsReady } from "../../state/workspace";
 import {
@@ -114,6 +115,7 @@ function TerminalHeader(props: {
   readonly onSelectTerminal: (terminalId: string) => void;
 }) {
   const gt = useGT();
+  const maximize = useInspectorMaximizeIcon();
   const resolveMessage = useMessages();
   const locale = useFormattingLocale();
   const fontSizeFormat = new Intl.NumberFormat(locale, {
@@ -184,8 +186,8 @@ function TerminalHeader(props: {
   if (props.onMaximize) {
     windowItems.push({
       id: "terminal-maximize",
-      title: gt`Maximize terminal`,
-      icon: "arrow.up.left.and.arrow.down.right",
+      title: maximize.maximized ? gt`Restore panel` : gt`Maximize terminal`,
+      icon: maximize.icon,
       onPress: props.onMaximize,
     });
   }
