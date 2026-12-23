@@ -1982,6 +1982,18 @@ function ThreadRouteContent(
     selectedThreadDetail.runs.findLast((run) => run.workspacePreparation !== undefined)
       ?.workspacePreparation?.type === "worktree";
   const serverConfig = routeEnvironmentRuntime?.serverConfig ?? null;
+  // Only the open thread's bar carries its title; the list under it, shown by a swipe back, keeps its name.
+  const panelStrip = (activeLabel: string | undefined) =>
+    surfaceEntries && panelTab !== null ? (
+      <ThreadPanelTabStrip
+        tabs={panelStripTabs}
+        active={panelTab}
+        entries={surfaceEntries}
+        previews={panelPreviews}
+        onClose={closePanelTab}
+        {...(activeLabel ? { activeLabel } : {})}
+      />
+    ) : null;
   return (
     <>
       {inspectorHeader}
@@ -1997,16 +2009,10 @@ function ThreadRouteContent(
             surfaceEntries && panelTab !== null
               ? {
                   ...inspectorContent,
-                  strip: (
-                    <ThreadPanelTabStrip
-                      tabs={panelStripTabs}
-                      active={panelTab}
-                      entries={surfaceEntries}
-                      previews={panelPreviews}
-                      onClose={closePanelTab}
-                      {...(openedThreadTitle ? { activeLabel: openedThreadTitle } : {})}
-                    />
-                  ),
+                  strip: panelStrip(openedThreadTitle),
+                  ...(inspectorContent.back
+                    ? { back: { ...inspectorContent.back, strip: panelStrip(undefined) } }
+                    : {}),
                 }
               : inspectorContent
           }
