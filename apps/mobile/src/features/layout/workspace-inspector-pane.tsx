@@ -1,5 +1,5 @@
 import { useGT } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Animated, {
   cubicBezier,
   runOnJS,
@@ -10,7 +10,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
-import { View } from "react-native";
+import { BackHandler, View } from "react-native";
 
 import type { WorkspacePaneLayout } from "../../lib/layout";
 import { WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
@@ -38,6 +38,18 @@ export function WorkspaceInspectorPane(props: {
   const inspectorVisible =
     inspectorSupported && panes.auxiliaryPaneVisible && (props.active ?? true);
   const resizeStartWidth = useRef(0);
+  // A thread opened from a list in the column goes back to that list, as in the phone's window.
+  const hasBack = inspectorVisible && props.content?.back !== undefined;
+  const goBack = useEffectEvent(() => props.content?.back?.go());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Android's back button while the column shows a pane opened from a list
+  useEffect(() => {
+    if (!hasBack) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      goBack();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [hasBack]);
   const [resizing, setResizing] = useState(false);
 
   const inspectorProgress = useSharedValue(inspectorVisible ? 1 : 0);
