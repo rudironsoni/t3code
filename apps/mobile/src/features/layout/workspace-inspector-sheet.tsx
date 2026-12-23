@@ -73,8 +73,8 @@ function InspectorTabs(props: {
       Keyboard.dismiss();
     };
   }, [props.open]);
-  // It looks pushed, so on iOS it goes back with a swipe from the leading edge, like a pushed
-  // screen. Only touches that start at the edge count, so diffs and the terminal keep their scrolling.
+  // It looks pushed, so on iOS a rightward swipe goes back as on a pushed screen: from anywhere over
+  // ordinary content, and from the leading edge even over sideways scrollers (diffs, terminal, strip).
   const { width } = useWindowDimensions();
   const swipeX = useSharedValue(0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a window swiped away comes back in place when it is shown again
@@ -91,19 +91,24 @@ function InspectorTabs(props: {
     );
   });
   // A hidden window takes no touches, so the gesture needs no other guard.
-  const [swipeBack] = useState(() =>
-    Gesture.Pan()
-      .enabled(Platform.OS === "ios")
-      .hitSlop({ left: 0, width: 24 })
-      .activeOffsetX(12)
-      .failOffsetY([-16, 16])
-      .onUpdate((event) => {
-        swipeX.set(Math.max(0, event.translationX));
-      })
-      .onEnd((event) => {
-        runOnJS(endSwipe)(event.translationX, event.velocityX);
-      }),
-  );
+  const [swipeBack] = useState(() => {
+    const pan = () =>
+      Gesture.Pan()
+        .enabled(Platform.OS === "ios")
+        .failOffsetY([-16, 16])
+        .onUpdate((event) => {
+          swipeX.set(Math.max(0, event.translationX));
+        })
+        .onEnd((event) => {
+          runOnJS(endSwipe)(event.translationX, event.velocityX);
+        });
+    // Any sideways drag claims the touch, so the row under it never opens. It needs more travel
+    // than a scroll view, so a sideways scroller wins its own drags.
+    const content = pan().activeOffsetX([-20, 20]);
+    // At the edge it claims first, before a scroll view can.
+    const edge = pan().hitSlop({ left: 0, width: 24 }).activeOffsetX(8);
+    return Gesture.Race(edge, content);
+  });
   const swipeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: swipeX.get() }] }));
   if (mountedRoute === null || mountedRoute !== props.routeKey) return null;
   // Nothing slides away, so a route opened from a tab can follow at once.
