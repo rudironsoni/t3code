@@ -1,6 +1,7 @@
-import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/native";
-import { useCallback, useEffectEvent } from "react";
-import { BackHandler, Keyboard, Platform } from "react-native";
+import { StackActions, useNavigation } from "@react-navigation/native";
+import { Keyboard, Platform } from "react-native";
+
+import { useHardwareBack } from "../../../lib/backHandler";
 import { returnToAndroidWorkspaceList } from "../../../lib/android-workspace-navigation";
 
 export function useWorkspaceBackNavigation() {
@@ -15,19 +16,10 @@ export function useWorkspaceBackNavigation() {
 /** Off for a screen drawn inside the inspector, whose own Back goes back within it. */
 export function useAndroidWorkspaceBack(enabled = true) {
   const goBack = useWorkspaceBackNavigation();
-  // BackHandler calls the newest listener first; one re-registered on each render would take Back
-  // from the inspector opened over this screen.
-  const onBack = useEffectEvent(() => {
+  useHardwareBack(enabled && Platform.OS === "android", () => {
     if (Keyboard.isVisible()) Keyboard.dismiss();
     else goBack();
     return true;
   });
-  useFocusEffect(
-    useCallback(() => {
-      if (Platform.OS !== "android" || !enabled) return;
-      const subscription = BackHandler.addEventListener("hardwareBackPress", () => onBack());
-      return () => subscription.remove();
-    }, [enabled]),
-  );
   return goBack;
 }
