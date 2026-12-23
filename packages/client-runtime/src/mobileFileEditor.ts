@@ -48,12 +48,13 @@ export function fileEditorDocument(original: string) {
 }
 
 /**
- * Writes only if the host still holds `original`, so an edit never overwrites a change made since
- * the editor opened. The server compares and writes in one step (`ifRevisions`). Servers older than
+ * Writes only if the host still holds one of `replaces`, so an edit never overwrites a change made
+ * since the editor opened: the text the edit started from, and any this editor already tried to
+ * save, which a dropped connection may have delivered without its answer. The server compares and writes in one step (`ifRevisions`). Servers older than
  * that field ignore it and replace anything, so the read first catches all but a last-moment change.
  */
 export async function saveWorkspaceFileEdit<ReadError, WriteError>(options: {
-  readonly original: string;
+  readonly replaces: readonly string[];
   readonly contents: string;
   readonly readCurrent: () => Promise<Settled<ProjectReadFileResult, ReadError>>;
   readonly write: (
@@ -71,13 +72,12 @@ export async function saveWorkspaceFileEdit<ReadError, WriteError>(options: {
 > {
   const current = await options.readCurrent();
   if (current._tag === "Failure") return { _tag: "Failure", result: current };
-  // Finding `contents` means an earlier save arrived without its answer.
-  if (![options.original, options.contents].includes(current.value.contents)) {
+  if (![...options.replaces, options.contents].includes(current.value.contents)) {
     return { _tag: "Conflict" };
   }
   const written = await options.write({
     contents: options.contents,
-    ifRevisions: [fileContentRevision(options.original)],
+    ifRevisions: options.replaces.map(fileContentRevision),
   });
   if (written._tag === "Success") return { _tag: "Saved" };
   const error = squashAtomCommandFailure(written);

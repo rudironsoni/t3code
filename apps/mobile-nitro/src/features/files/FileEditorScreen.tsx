@@ -5,7 +5,7 @@ import {
   saveWorkspaceFileEdit,
 } from "@t3tools/client-runtime/mobile-file-editor";
 import { projectEntryPath } from "@t3tools/client-runtime/project-entry-path";
-import { executeAtomQuery, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { fileBasename } from "@t3tools/shared/path";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";
@@ -41,15 +41,14 @@ export function ThreadFileEditorScreen() {
   const bottomInset = useBottomInset();
   const keyboardInset = useKeyboardInset();
   const canWrite = useAtomValue(projectEnvironment.writeFile.permissionAtom(environmentId));
-  const fileAtom = projectEnvironment.readFile({
-    environmentId,
-    input: { cwd, relativePath: path },
-  });
+  const target = { environmentId, input: { cwd, relativePath: path } };
+  const fileAtom = projectEnvironment.readFile(target);
   const fileResult = useAtomValue(fileAtom);
   const file = AsyncResult.getOrElse(fileResult, () => null);
   const [draft, setDraft] = useState<{ original: string; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
+  const sent = useRef<string[]>([]);
   const original = draft?.original ?? (canEditWorkspaceFile(file) ? file.contents : null);
   const document = original === null ? null : fileEditorDocument(original);
   const dirty = draft !== null && document !== null && draft.text !== document.text;
@@ -86,21 +85,27 @@ export function ThreadFileEditorScreen() {
     dismissKeyboard();
     setSaving(true);
     const outcome = await saveWorkspaceFileEdit({
-      original: draft.original,
+      replaces: [draft.original, ...sent.current],
       contents: document.contents(draft.text),
       readCurrent: () =>
-        executeAtomQuery(appAtomRegistry, fileAtom, { refresh: true, reportFailure: false }),
-      write: (edit) =>
-        runAtomCommand(
+        runAtomCommand(appAtomRegistry, projectEnvironment.readFileNow, target, {
+          reportFailure: false,
+        }),
+      write: (edit) => {
+        sent.current.push(edit.contents);
+        return runAtomCommand(
           appAtomRegistry,
           projectEnvironment.writeFile,
           { environmentId, input: { cwd, relativePath: path, ...edit } },
           { reportFailure: false },
-        ),
+        );
+      },
     }).finally(() => {
       inFlight.current = false;
       setSaving(false);
     });
+    // The viewer under this screen shows the same read.
+    if (outcome._tag !== "Failure") appAtomRegistry.refresh(fileAtom);
     if (outcome._tag !== "Saved") {
       alert(
         m(msg("Could not save file")),
@@ -110,7 +115,6 @@ export function ThreadFileEditorScreen() {
       );
       return;
     }
-    appAtomRegistry.refresh(fileAtom);
     navigation.goBack();
   };
 

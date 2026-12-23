@@ -71,23 +71,26 @@ describe("saveWorkspaceFileEdit", () => {
 
   it.each([
     ["the contents the edit started from", file()],
-    ["this edit, from a save whose answer got lost", file({ contents: "b\n" })],
+    ["an earlier edit, from a save whose answer got lost", file({ contents: "sent\n" })],
+    ["this edit already", file({ contents: "b\n" })],
   ])("writes when the host has %s", async (_name, current) => {
     written.length = 0;
     const result = await saveWorkspaceFileEdit({
-      original: "a\n",
+      replaces: ["a\n", "sent\n"],
       contents: "b\n",
       readCurrent: () => Promise.resolve(AsyncResult.success(current)),
       write,
     });
     expect(result._tag).toBe("Saved");
-    expect(written).toEqual([{ contents: "b\n", ifRevisions: [fileContentRevision("a\n")] }]);
+    expect(written).toEqual([
+      { contents: "b\n", ifRevisions: ["a\n", "sent\n"].map(fileContentRevision) },
+    ]);
   });
 
   it("does not write over a file that changed on the host", async () => {
     written.length = 0;
     const result = await saveWorkspaceFileEdit({
-      original: "a\n",
+      replaces: ["a\n"],
       contents: "b\n",
       readCurrent: () => Promise.resolve(AsyncResult.success(file({ contents: "host\n" }))),
       write,
@@ -103,7 +106,7 @@ describe("saveWorkspaceFileEdit", () => {
       failure: "changed_on_disk",
     });
     const result = await saveWorkspaceFileEdit({
-      original: "a\n",
+      replaces: ["a\n"],
       contents: "b\n",
       readCurrent: () => Promise.resolve(AsyncResult.success(file())),
       write: () => Promise.resolve(AsyncResult.failure(Cause.fail(changed))),
@@ -115,7 +118,7 @@ describe("saveWorkspaceFileEdit", () => {
     const readFailure = AsyncResult.failure<ProjectReadFileResult, string>(Cause.fail("offline"));
     expect(
       await saveWorkspaceFileEdit({
-        original: "a\n",
+        replaces: ["a\n"],
         contents: "b\n",
         readCurrent: () => Promise.resolve(readFailure),
         write,
@@ -125,7 +128,7 @@ describe("saveWorkspaceFileEdit", () => {
     const writeFailure = AsyncResult.failure<void, string>(Cause.fail("denied"));
     expect(
       await saveWorkspaceFileEdit({
-        original: "a\n",
+        replaces: ["a\n"],
         contents: "b\n",
         readCurrent: () => Promise.resolve(AsyncResult.success(file())),
         write: () => Promise.resolve(writeFailure),

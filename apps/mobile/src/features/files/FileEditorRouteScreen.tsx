@@ -1,15 +1,14 @@
-import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { useAtomValue } from "@effect/atom-react";
 import {
   canEditWorkspaceFile,
   fileEditorDocument,
   saveWorkspaceFileEdit,
 } from "@t3tools/client-runtime/mobile-file-editor";
 import { projectEntryPath } from "@t3tools/client-runtime/project-entry-path";
-import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 import { type EnvironmentId, type ProjectWriteFileInput } from "@t3tools/contracts";
 import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
-import { useContext, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -34,19 +33,19 @@ export function FileEditorRouteScreen({ route }: StaticScreenProps<FileEditorPar
   const navigation = useNavigation();
   const gt = useGT();
   const resolve = useMessages();
-  const registry = useContext(RegistryContext);
   const topInset = useBarOverlap();
   const { environmentId, cwd, relativePath } = route.params;
   const canWrite = useAtomValue(projectEnvironment.writeFile.permissionAtom(environmentId));
-  const fileAtom = projectEnvironment.readFile({ environmentId, input: { cwd, relativePath } });
-  const file = useEnvironmentQuery(fileAtom);
+  const target = { environmentId, input: { cwd, relativePath } };
+  const file = useEnvironmentQuery(projectEnvironment.readFile(target));
+  const read = useAtomCommand(projectEnvironment.readFileNow, { reportFailure: false });
   const write = useAtomCommand(projectEnvironment.writeFile, { reportFailure: false });
   const [draft, setDraft] = useState<{ original: string; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
+  const sent = useRef<string[]>([]);
   const saved = useRef(false);
-  const source = file.successResult?.value;
-  const original = draft?.original ?? (canEditWorkspaceFile(source) ? source.contents : null);
+  const original = draft?.original ?? (canEditWorkspaceFile(file.data) ? file.data.contents : null);
   const document = original === null ? null : fileEditorDocument(original);
   const initialText = document?.text ?? null;
   const text = draft?.text ?? initialText;
@@ -72,15 +71,19 @@ export function FileEditorRouteScreen({ route }: StaticScreenProps<FileEditorPar
     inFlight.current = true;
     setSaving(true);
     const outcome = await saveWorkspaceFileEdit({
-      original: draft.original,
+      replaces: [draft.original, ...sent.current],
       contents: document.contents(draft.text),
-      readCurrent: () =>
-        executeAtomQuery(registry, fileAtom, { refresh: true, reportFailure: false }),
-      write: (edit) => write({ environmentId, input: { cwd, relativePath, ...edit } }),
+      readCurrent: () => read(target),
+      write: (edit) => {
+        sent.current.push(edit.contents);
+        return write({ environmentId, input: { cwd, relativePath, ...edit } });
+      },
     }).finally(() => {
       inFlight.current = false;
       setSaving(false);
     });
+    // The viewer under this screen shows the same read.
+    if (outcome._tag !== "Failure") file.refresh();
     const failure =
       outcome._tag === "Saved"
         ? null
@@ -92,7 +95,6 @@ export function FileEditorRouteScreen({ route }: StaticScreenProps<FileEditorPar
       return;
     }
     saved.current = true;
-    file.refresh();
     navigation.goBack();
   };
 
