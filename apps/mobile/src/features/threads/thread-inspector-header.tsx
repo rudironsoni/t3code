@@ -2,6 +2,7 @@ import { useGT } from "gt-react-native";
 
 import { AppBar, type AppBarMenu } from "../../components/ui/AppBar";
 import { SheetHeader } from "../../components/ui/SheetHeader";
+import { useInspectorMaximizeIcon } from "../layout/inspector-bar-store";
 
 /** A thread shown outside its route: in the inspector pane, or presented full screen with a close. */
 export type ThreadInspectorPresentation =
@@ -16,6 +17,7 @@ export function ThreadInspectorHeader(
   },
 ) {
   const gt = useGT();
+  const maximize = useInspectorMaximizeIcon();
   const menus = props.activityMenu ? [props.activityMenu] : [];
   if ("onMaximize" in props) {
     return (
@@ -26,8 +28,8 @@ export function ThreadInspectorHeader(
         menus={menus}
         actions={[
           {
-            accessibilityLabel: gt`Maximize thread`,
-            icon: "arrow.up.left.and.arrow.down.right",
+            accessibilityLabel: maximize.maximized ? gt`Restore panel` : gt`Maximize thread`,
+            icon: maximize.icon,
             onPress: props.onMaximize,
           },
         ]}

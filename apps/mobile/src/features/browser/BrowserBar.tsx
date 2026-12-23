@@ -20,7 +20,7 @@ import { deriveSharedTopBand } from "../../lib/reserved-regions";
 import { isDarkThemeColor, themeColorWithAlpha } from "../../lib/mobileTheme";
 import { AppBar } from "../../components/ui/AppBar";
 import { useBarInset, useBarOverlap } from "../../components/ui/useBarInset";
-import { InspectorStripContext } from "../layout/inspector-bar-store";
+import { InspectorStripContext, useInspectorMaximizeIcon } from "../layout/inspector-bar-store";
 import { WorkspaceColumnMetricsContext } from "../../native/v5-workspace-context";
 import { isDuoDevice } from "../../lib/device-type";
 import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
@@ -125,6 +125,7 @@ function BrowserBar(
   },
 ) {
   const gt = useGT();
+  const maximize = useInspectorMaximizeIcon();
   const [draft, setDraft] = useState<string | null>(null);
   const layout = useBrowserBarLayout(props.inPane, props.underPanelBar);
   const reduceMotion = useReducedMotion();
@@ -247,8 +248,8 @@ function BrowserBar(
           {props.trailing}
           {props.onMaximize ? (
             <RoundButton
-              icon="arrow.up.left.and.arrow.down.right"
-              label={gt`Maximize page`}
+              icon={maximize.icon}
+              label={maximize.maximized ? gt`Restore panel` : gt`Maximize page`}
               ink={ink}
               onPress={props.onMaximize}
             />
