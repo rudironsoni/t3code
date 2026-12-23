@@ -7063,6 +7063,8 @@
   "f174b5d3c91658f9": "El hilo se mueve con su conversación y su código, incluidos los commits que no has enviado y los cambios sin confirmar. Esta copia pasa a ser de solo lectura.",
   "a87c05459518cd4a": "Aún hay un mensaje pendiente de envío en este dispositivo. Envíalo o descártalo primero.",
   "7fa8a4d836b4d075": "Esta máquina no tiene máquinas vinculadas. Vincula una en Ajustes desde la app de escritorio o la web.",
+  "40e87b26054f143d": "Cerrar panel",
+  "1ccab6a38e41dea0": "Abrir panel",
   "195408eb265c7db4": "Cerrar archivos",
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "b25c8e5689b78802": "Audio",

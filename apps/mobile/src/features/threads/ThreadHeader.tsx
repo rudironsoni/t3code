@@ -54,11 +54,11 @@ export function ThreadHeader(props: {
   readonly cwd: string | null;
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
-  /** The surface dock under the composer already offers Files. */
-  readonly filesInDock?: boolean;
-  /** The dock's Diffs tab replaces the Git menu. */
+  /** The thread's panel of surface tabs; its button replaces the Files button. */
+  readonly panel?: { readonly open: boolean; readonly onToggle: () => void };
+  /** The panel's Diffs tab replaces the Git menu. */
   readonly gitInDock?: boolean;
-  /** The dock's Terminal tab replaces the Terminal menu. */
+  /** The panel's Terminal tab replaces the Terminal menu. */
   readonly terminalInDock?: boolean;
 }) {
   const gt = useGT();
@@ -134,7 +134,15 @@ export function ThreadHeader(props: {
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const actions: AppBarAction[] = [];
-  if (props.hasThreadCwd && !props.filesInDock) {
+  if (props.panel) {
+    actions.push({
+      accessibilityLabel: props.panel.open ? gt`Close panel` : gt`Open panel`,
+      icon: "sidebar.right",
+      selected: props.panel.open,
+      separateBackground: false,
+      onPress: props.panel.onToggle,
+    });
+  } else if (props.hasThreadCwd) {
     actions.push({
       accessibilityLabel: filesVisible ? gt`Close files` : gt`Open files`,
       icon: "folder",
@@ -165,7 +173,7 @@ export function ThreadHeader(props: {
     });
   }
   const headerGitMenu = props.gitInDock ? null : gitMenu;
-  // Merge back lives only in the Git menu, so it stays in the header when the dock replaces that menu.
+  // Merge back lives only in the Git menu, so it stays in the header when the panel replaces that menu.
   const mergeBack = props.gitInDock
     ? gitMenu?.items.filter((item) => item.id === "git-merge-back")
     : undefined;
