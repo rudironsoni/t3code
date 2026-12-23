@@ -335,6 +335,7 @@ export interface ThreadDetailScreenProps {
   readonly historyControls?: ThreadFeedHistoryControls;
   readonly findOpen?: boolean;
   readonly onCloseFind?: () => void;
+  readonly onFindFocusChange?: (focused: boolean) => void;
   readonly activeThreadBusy: boolean;
   readonly canStopThread: boolean;
   readonly queuedRunEdit: QueuedRunEdit | null;
@@ -1189,6 +1190,7 @@ function ThreadDetailBody(
   };
   const handleFindFocusChange = (focused: boolean) => {
     setFindFocused(focused);
+    props.onFindFocusChange?.(focused);
     if (!focused || foundMatch === null) return;
     const list = listRef.current;
     const state = list?.getState();
@@ -1421,11 +1423,15 @@ function ThreadDetailBody(
   // header height, so the window height overstates the room by the header.
   const [screenHeight, setScreenHeight] = useState<number | null>(null);
   const handleScreenLayout = (event: LayoutChangeEvent) => {
-    setScreenHeight(event.nativeEvent.layout.height);
+    const { height } = event.nativeEvent.layout;
+    setScreenHeight(height);
     const width = Math.round(event.nativeEvent.layout.width);
+    // Android's header folds for find on a short window, and the feed follows its end as it returns.
+    const headerMoved =
+      Platform.OS === "android" && screenHeight !== null && Math.abs(screenHeight - height) > 1;
     if (
       screenWidth !== null &&
-      Math.abs(screenWidth - width) > 1 &&
+      (headerMoved || Math.abs(screenWidth - width) > 1) &&
       foundMatch !== leftFindMatch &&
       findMatchNearby()
     ) {
