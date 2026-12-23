@@ -22,6 +22,7 @@ import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
 } from "@t3tools/contracts/chatAttachment";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { blankCodexQuestionFences } from "@t3tools/shared/codexQuestionBlocks";
 import { assistantMarkdownOpening } from "@t3tools/shared/markdownProseText";
 import {
   collectComposerContextReferences,
@@ -112,7 +113,7 @@ function readTargets(ref: ScopedThreadRef) {
 /** apps/mobile's reply action: adds a reference to the whole response to the composer. */
 export function replyToResponse(ref: ScopedThreadRef, message: ThreadFeedMessage): void {
   const itemId = message.projectedItem?.sourceItemId;
-  const opening = assistantMarkdownOpening(message.text);
+  const opening = assistantMarkdownOpening(blankCodexQuestionFences(message.text));
   if (itemId === undefined || opening === null) return;
   const projection = appAtomRegistry.get(environmentThreadDetails.quietThreadAtom(ref))?.projection;
   const subagents = projection
