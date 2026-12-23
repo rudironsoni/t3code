@@ -232,14 +232,63 @@ final class NavigationBarItemsView: UIView, UISearchResultsUpdating, UISearchCon
   override func didMoveToWindow() {
     super.didMoveToWindow()
     if window == nil {
+      let suspended = searchController.flatMap { $0.isActive ? $0 : nil }
+      if let suspended { suspendSearch(suspended) }
       removeItems()
+      // UIKit is still closing the old one; its controller would report that over the resumed search.
+      if suspended != nil { _ = makeSearchController() }
     } else {
       ComposeTab.refreshTabRootInsets()
       apply()
+      resumeSearch()
       // The screen's list is often added after this view; register it once it exists.
       registerAttempts = 0
       DispatchQueue.main.async { [weak self] in self?.registerContentScrollView() }
     }
+  }
+
+  /// Text of a search that was open when the screen left its window. Rotating a phone that splits
+  /// in landscape moves the screen to another navigation stack, which must not close its search.
+  private var suspendedSearchText: String?
+  private var searchSuspensionExpiry: DispatchWorkItem?
+
+  private func suspendSearch(_ search: UISearchController) {
+    suspendedSearchText = search.searchBar.text ?? ""
+    search.delegate = nil
+    search.searchResultsUpdater = nil
+    search.searchBar.delegate = nil
+    searchSuspensionExpiry?.cancel()
+    let expiry = DispatchWorkItem { [weak self] in
+      guard let self, self.suspendedSearchText != nil else { return }
+      self.suspendedSearchText = nil
+      self.onSearchActiveChanged?.callAndForget(false)
+    }
+    searchSuspensionExpiry = expiry
+    // Longer than a rotation; a screen covered by another one closes its search.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: expiry)
+  }
+
+  private func resumeSearch() {
+    guard let text = suspendedSearchText else { return }
+    suspendedSearchText = nil
+    searchSuspensionExpiry?.cancel()
+    if let coordinator = hostViewController()?.transitionCoordinator,
+      coordinator.animate(
+        alongsideTransition: nil, completion: { [weak self] _ in self?.reopenSearch(text) })
+    {
+      return
+    }
+    DispatchQueue.main.async { [weak self] in self?.reopenSearch(text) }
+  }
+
+  private func reopenSearch(_ text: String) {
+    guard window != nil, let searchController, configuredItem?.searchController === searchController
+    else {
+      onSearchActiveChanged?.callAndForget(false)
+      return
+    }
+    searchController.searchBar.text = text
+    searchController.isActive = true
   }
 
   /// The navigation item this view last configured, so it can take its items back out when the
