@@ -73,19 +73,19 @@ function BrowserUnavailableScreen({ onClose }: { readonly onClose: () => void })
   );
 }
 
-/** The thread's server browser: full screen, or with `onMaximize`, in the thread's side panel. */
+/** The thread's server browser: full screen, or with `inPane`, in the thread's side panel. */
 export function BrowserPreviewScreen({
   environmentId,
   threadId,
   initialTabId,
   onClose,
-  onMaximize,
+  inPane = false,
 }: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly initialTabId: string | null;
   readonly onClose: () => void;
-  readonly onMaximize?: (tabId: string | null) => void;
+  readonly inPane?: boolean;
 }) {
   const gt = useGT();
   const resolveMessage = useMessages();
@@ -134,15 +134,14 @@ export function BrowserPreviewScreen({
   return (
     // The route spans the Duo's rail, so the screen insets its own sides; the pane is inset already.
     <SafeAreaView
-      edges={onMaximize ? [] : ["left", "right"]}
+      edges={inPane ? [] : ["left", "right"]}
       style={{ flex: 1, backgroundColor: themeVariables["--color-sheet-solid"] }}
     >
       <BrowserChrome
         key={tab ? `address:${tab.tabId}` : "address"}
         scrollsUnderBar={false}
-        inPane={onMaximize !== undefined}
+        inPane={inPane}
         bar={{
-          onMaximize: onMaximize ? () => onMaximize(tabId) : undefined,
           url: tab ? browserTabUrl(tab) : "",
           editable: ready,
           canGoBack: ready && (tab?.canGoBack ?? false),
