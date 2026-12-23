@@ -4,6 +4,7 @@ import type { SearchBarCommands } from "react-native-screens";
 
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
 import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
+import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 import { getConnectionAwareBrandHeaderOptions } from "./brand-header-options";
 import { createWorkspaceListHeaderItems } from "./workspace-list-header-items";
 import { useRememberThreadSearch } from "../../home/useThreadSearchHistory";
@@ -24,6 +25,7 @@ function SidebarColumnHeader(
   const gt = useGT();
   const m = useMessages();
   const { search, sidebar } = props;
+  const { layout } = useAdaptiveWorkspaceLayout();
   const searchBarRef = useRef<SearchBarCommands>(null);
   const lastNativeQueryRef = useRef(search.value);
   const rememberSearch = useRememberThreadSearch();
@@ -37,6 +39,8 @@ function SidebarColumnHeader(
     if (searchValue === "") onSearchActiveChange?.(false);
   }, [searchValue, sidebar.visible, onSearchActiveChange]);
   useHardwareKeyboardCommand("focusSearch", () => {
+    // An iPhone in portrait keeps this sidebar mounted off screen; Home has the search there.
+    if (!layout.usesSplitView) return false;
     const focus = () => searchBarRef.current?.focus();
     if (!sidebar.visible) {
       sidebar.onRequestVisibility();
