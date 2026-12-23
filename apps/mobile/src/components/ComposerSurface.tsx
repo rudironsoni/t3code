@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { I18nManager, Platform, type ViewStyle } from "react-native";
+import { I18nManager, Platform, useWindowDimensions, type ViewStyle } from "react-native";
 import Animated, {
   FadeIn,
   type LayoutAnimationFunction,
@@ -280,6 +280,11 @@ export function useComposerBottomInset() {
   const { layout } = useAdaptiveWorkspaceLayout();
   const bottomBarInset = useDuoBottomBarInset();
   const hasSidebarTabBar = useSidebarWorkspaceTabs() === "picker";
+  const deviceType = useDeviceType();
+  const { width, height } = useWindowDimensions();
+  // Height is scarce on a sideways iPhone: end just above the home indicator, level with the
+  // sidebar's tab bar.
+  if (Platform.OS === "ios" && deviceType === "phone" && width > height) return 8;
   // A pushed screen temporarily inherits the outgoing tab bar's safe area.
   // Use the window edge so hiding that bar cannot move the composer mid-push.
   const bottomSafeArea =

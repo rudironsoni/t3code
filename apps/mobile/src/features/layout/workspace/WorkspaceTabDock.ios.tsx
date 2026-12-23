@@ -13,7 +13,11 @@ import {
 } from "./navigation-tabs";
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
-import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
+import {
+  useDensePhoneDock,
+  useFloatingWorkspaceTabs,
+  useSidebarWorkspaceTabs,
+} from "./useSystemWorkspaceTabBar";
 import { useWorkspaceCompose } from "./useWorkspaceCompose";
 import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 import { SidePanelContext } from "../side-panel";
@@ -64,7 +68,7 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
   const sidebarPicker = useSidebarWorkspaceTabs() === "picker";
   const sidebarCompose = sidebarPicker || (deviceType === "pad" && layout.usesSplitView);
   // A sideways phone has little height, so its sidebar takes the short bar, compose beside it.
-  const dense = deviceType === "phone" && layout.usesSplitView;
+  const dense = useDensePhoneDock();
   const onCompose = compact || sidebarCompose || dense ? compose?.onPress : undefined;
   const width =
     props.placement === "column"
