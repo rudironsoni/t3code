@@ -43,3 +43,17 @@ export function setThreadPanelOpen<Id extends string>(
   if (state.open === open || (open && state.active === null)) return state;
   return { ...state, open };
 }
+
+/**
+ * The tab the panel reopens on: its last one, else the newest tab still usable, else the first
+ * usable surface. Never one that can no longer open, which would close at once and keep the panel
+ * from opening at all.
+ */
+export function threadPanelTabToReopen<Id extends string>(
+  state: ThreadPanelTabs<Id>,
+  usable: (id: Id) => boolean,
+  surfaces: ReadonlyArray<Id>,
+): Id | undefined {
+  if (state.active !== null && usable(state.active)) return state.active;
+  return state.tabs.findLast(usable) ?? surfaces.find(usable);
+}

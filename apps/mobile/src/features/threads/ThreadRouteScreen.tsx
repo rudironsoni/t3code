@@ -6,6 +6,7 @@ import {
   closeThreadPanelTab,
   emptyThreadPanelTabs,
   openThreadPanelTab,
+  threadPanelTabToReopen,
   type ThreadPanelTabs,
 } from "@t3tools/client-runtime/thread-panel-tabs";
 import { useRememberThreadProject } from "./useRememberThreadProject";
@@ -1110,7 +1111,7 @@ function ThreadRouteContent(
     environmentId !== null && threadId !== null ? (
       <InspectorWhileVisible
         key={`${environmentId}:${threadId}`}
-        active={inspectorMode === "agents"}
+        active={inspectorMode === "agents" || previewTarget?.from === "agents"}
       >
         <ThreadAgentsSheet
           presentation="inspector"
@@ -1127,7 +1128,9 @@ function ThreadRouteContent(
     ) : null;
   const renderBackgroundInspector = () =>
     environmentId !== null && threadId !== null ? (
-      <InspectorWhileVisible active={inspectorMode === "background"}>
+      <InspectorWhileVisible
+        active={inspectorMode === "background" || previewTarget?.from === "background"}
+      >
         <ThreadBackgroundWorkSheet
           presentation="inspector"
           route={{ params: { environmentId, threadId: ThreadId.make(threadId) } }}
@@ -1138,6 +1141,7 @@ function ThreadRouteContent(
     <InspectorSheetContext.Consumer>
       {(closeInspectorSheet) => (
         <ThreadSideChatsPane
+          source={{ environmentId: environmentIdRaw ?? "", threadId: threadId ?? "" }}
           sideChats={sideChats}
           onOpen={(sideChat) => {
             const open = () =>
@@ -1173,7 +1177,7 @@ function ThreadRouteContent(
   const renderPreviewInspector = (target: ThreadInspectorTarget) => (
     <ThreadInspectorPreviewWhileVisible
       target={target}
-      onBack={target.fromAgents ? handleOpenAgentsInspector : undefined}
+      onBack={target.from ? () => openInspectorMode(target.from!) : undefined}
       renderThread={(screen) => <ThreadRouteScreen {...screen} />}
       onClose={toggleAuxiliaryPane}
       onOpen={(inspector) => {
@@ -1187,8 +1191,8 @@ function ThreadRouteContent(
         }
         navigation.setParams({
           inspector:
-            target.fromAgents && inspector.fromAgents === undefined
-              ? { ...inspector, fromAgents: true }
+            target.from && inspector.from === undefined
+              ? { ...inspector, from: target.from }
               : inspector,
         });
       }}
@@ -1241,11 +1245,14 @@ function ThreadRouteContent(
   ) {
     setPreviewTabs(new Map(previewTabs).set(previewPaneKey, previewTarget));
   }
+  // A thread opened from one of the panel's lists goes back to it.
+  const backPane = previewTarget?.from;
   const inspectorContent: InspectorContent | null =
     inspectorMode === null
       ? null
       : {
           active: previewPaneKey ?? inspectorMode,
+          ...(backPane ? { back: { pane: backPane, go: () => openInspectorMode(backPane) } } : {}),
           resetKeys: [routeThreadIdentity, selectedThreadCwd],
           panes: [
             ...(previewTarget && previewPaneKey === null
@@ -1264,13 +1271,19 @@ function ThreadRouteContent(
             { key: "files", render: renderFilesInspector, prewarm: true },
             { key: "git", render: renderGitInspector, prewarm: true },
             { key: "agents", render: renderAgentsInspector },
-            ...(inspectorMode === "links" || panelTabs.tabs.includes("links")
+            ...(inspectorMode === "links" ||
+            panelTabs.tabs.includes("links") ||
+            backPane === "links"
               ? [{ key: "links", render: renderLinksInspector }]
               : []),
-            ...(inspectorMode === "side-chats" || panelTabs.tabs.includes("side-chats")
+            ...(inspectorMode === "side-chats" ||
+            panelTabs.tabs.includes("side-chats") ||
+            backPane === "side-chats"
               ? [{ key: "side-chats", render: renderSideChatsInspector }]
               : []),
-            ...(inspectorMode === "background" || panelTabs.tabs.includes("background")
+            ...(inspectorMode === "background" ||
+            panelTabs.tabs.includes("background") ||
+            backPane === "background"
               ? [{ key: "background", render: renderBackgroundInspector }]
               : []),
             ...(props.renderInspector ? [{ key: "route", render: props.renderInspector }] : []),
@@ -1552,7 +1565,8 @@ function ThreadRouteContent(
       },
       devices: {
         badge: dockDevicePreviewCount,
-        disabled: !dockDevicesEnabled,
+        // Like the browser, it closes itself with nothing to show.
+        disabled: !dockDevicesEnabled || dockDevicePreviewCount === 0,
         onPress: () => {
           navigation.setParams({ inspector: { type: "device", ...routeParams } });
           showInspector();
@@ -1607,16 +1621,14 @@ function ThreadRouteContent(
       toggleAuxiliaryPane();
       return;
     }
-    const last = panelTabs.active ?? panelStripTabs.at(-1);
-    if (last !== undefined && last !== null) {
-      if (isThreadPreviewTabId(last)) panelPreviews.get(last)?.onPress();
-      else surfaceEntries?.[last]?.onPress();
-      return;
-    }
-    const first = THREAD_SURFACE_ORDER.find(
-      (id) => id !== "chat" && surfaceEntries?.[id] !== undefined && !surfaceEntries[id].disabled,
-    );
-    if (first !== undefined) surfaceEntries?.[first]?.onPress();
+    const usable = (id: ThreadPanelTabId) =>
+      isThreadPreviewTabId(id)
+        ? panelPreviews.has(id)
+        : id !== "chat" && surfaceEntries?.[id] !== undefined && !surfaceEntries[id].disabled;
+    const last = threadPanelTabToReopen(panelTabs, usable, THREAD_SURFACE_ORDER);
+    if (last === undefined) return;
+    if (isThreadPreviewTabId(last)) panelPreviews.get(last)?.onPress();
+    else surfaceEntries?.[last]?.onPress();
   };
   const handleEditFailedCreation = async () => {
     const creation = selectedThreadCreation?.message;
