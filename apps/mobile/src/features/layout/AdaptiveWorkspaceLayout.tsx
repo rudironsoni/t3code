@@ -204,7 +204,7 @@ export function Inspector(props: {
   };
   const focusedRef = useRef(false);
   const deactivateRef = useRef<(() => void) | null>(null);
-  // The page opened from this panel that it stays beside, while that page is on top.
+  // The page opened from this panel that it stays beside, kept while something covers that page.
   const heldByRef = useRef<string | null>(null);
 
   const syncRegistration = useEffectEvent(() => {
@@ -223,8 +223,9 @@ export function Inspector(props: {
     const above =
       route === undefined ? undefined : panelPageAbove(navigation?.getState(), route.key);
     if (above === undefined) return false;
-    if (heldByRef.current !== above) {
+    if (heldByRef.current !== above || !focusedRef.current) {
       heldByRef.current = above;
+      focusedRef.current = true;
       syncRegistration();
     }
     return true;
@@ -233,16 +234,20 @@ export function Inspector(props: {
   // page, so the column stays registered and the sidebar doesn't shift behind the overlay.
   const isUnderSheet = () => {
     if (route === undefined || navigation === undefined) return false;
-    if (visibleWorkspaceRoute !== null) return visibleWorkspaceRoute === route.key;
+    const isShown = (key: string | undefined) =>
+      key !== undefined && (key === route.key || key === heldByRef.current);
+    if (visibleWorkspaceRoute !== null) return isShown(visibleWorkspaceRoute);
     if (Platform.OS !== "ios") return false;
     const state = rootStackState(navigation);
     const shown = state?.routes.slice(0, state.index + 1) ?? [];
-    return workspaceTabRoutesOf(shown).workspace.at(-1)?.key === route.key;
+    return isShown(workspaceTabRoutesOf(shown).workspace.at(-1)?.key);
   };
   const handleCovered = useEffectEvent(() => {
-    if (!focusedRef.current || navigation?.isFocused() || isUnderSheet()) return;
+    if (navigation?.isFocused()) return;
+    if (!focusedRef.current && heldByRef.current === null) return;
+    // The page opened from the panel is back on top without this route regaining focus.
     if (holdForPageAbove()) return;
-    heldByRef.current = null;
+    if (!focusedRef.current || isUnderSheet()) return;
     focusedRef.current = false;
     syncRegistration();
   });
