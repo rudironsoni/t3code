@@ -2306,7 +2306,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
               accessibilityRole="button"
               accessibilityLabel={m(msg("Reply to this response"))}
               onPress={() => {
-                const opening = captureMobileAssistantMessageOpening(renderedText, m);
+                const opening = captureMobileAssistantMessageOpening(shownMarkdown, m);
                 const sourceItemId = message.projectedItem?.sourceItemId;
                 if (opening === null || sourceItemId === undefined) return;
                 props.onReplyToResponse?.({

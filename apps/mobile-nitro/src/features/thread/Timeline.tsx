@@ -998,7 +998,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
                   environmentId: threadRef.environmentId,
                   threadId: threadRef.threadId,
                   messageId: message.id,
-                  markdown: text,
+                  markdown: shownText,
                   onCite: onQuote,
                 })
               }
