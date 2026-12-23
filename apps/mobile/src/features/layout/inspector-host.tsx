@@ -1,6 +1,7 @@
 import { useGT } from "gt-react-native";
-import { useSyncExternalStore, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import { StyleSheet } from "react-native";
+import Animated from "react-native-reanimated";
 import { Split, Stack } from "react-native-screens";
 
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
@@ -146,23 +147,30 @@ export function InspectorPanes(props: {
 
 /**
  * The panes as a phone's thread tabs: each its own one-screen stack, only the active one shown, so
- * switching swaps them in place like a tab bar instead of pushing or popping.
+ * switching swaps them in place like a tab bar instead of pushing or popping. A pane opened from
+ * another shows that one under it, for a swipe back to reveal.
  */
 export function InspectorTabPanes(props: {
   readonly content: InspectorContent | undefined;
   readonly onClose: () => void;
+  readonly activeStyle?: ComponentProps<typeof Animated.View>["style"];
 }) {
   const panes = useMountedInspectorPanes(props.content);
   return panes.map((pane) => {
     const active = pane.key === props.content?.active;
+    const shown = active || pane.key === props.content?.back?.pane;
     return (
-      <View
+      <Animated.View
         key={pane.key}
         accessibilityElementsHidden={!active}
         importantForAccessibility={active ? "auto" : "no-hide-descendants"}
         pointerEvents={active ? "auto" : "none"}
         // `display: "none"` destroys the native views, so a diff would come back empty.
-        style={[StyleSheet.absoluteFill, { opacity: active ? 1 : 0 }]}
+        style={[
+          StyleSheet.absoluteFill,
+          { opacity: shown ? 1 : 0, zIndex: active ? 1 : 0 },
+          active ? props.activeStyle : undefined,
+        ]}
       >
         <Stack.Host>
           <Stack.Screen screenKey={`inspector-tab:${pane.key}`} activityMode="attached">
@@ -174,7 +182,7 @@ export function InspectorTabPanes(props: {
             />
           </Stack.Screen>
         </Stack.Host>
-      </View>
+      </Animated.View>
     );
   });
 }

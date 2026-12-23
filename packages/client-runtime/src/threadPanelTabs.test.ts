@@ -5,6 +5,7 @@ import {
   emptyThreadPanelTabs,
   openThreadPanelTab,
   setThreadPanelOpen,
+  threadPanelTabToReopen,
 } from "./threadPanelTabs.ts";
 
 describe("thread panel tabs", () => {
@@ -29,5 +30,15 @@ describe("thread panel tabs", () => {
     expect(state).toEqual({ tabs: ["agents"], active: "agents", open: false });
     expect(setThreadPanelOpen(state, true).open).toBe(true);
     expect(setThreadPanelOpen(emptyThreadPanelTabs<string>(), true).open).toBe(false);
+  });
+
+  it("reopens on a usable tab when the last one can no longer open", () => {
+    let state = openThreadPanelTab(emptyThreadPanelTabs<string>(), "diffs");
+    state = openThreadPanelTab(state, "devices");
+    const surfaces = ["agents", "diffs", "devices"];
+    expect(threadPanelTabToReopen(state, () => true, surfaces)).toBe("devices");
+    expect(threadPanelTabToReopen(state, (id) => id !== "devices", surfaces)).toBe("diffs");
+    expect(threadPanelTabToReopen(state, (id) => id === "agents", surfaces)).toBe("agents");
+    expect(threadPanelTabToReopen(state, () => false, surfaces)).toBeUndefined();
   });
 });

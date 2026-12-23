@@ -1,7 +1,7 @@
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useGT } from "gt-react-native";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
@@ -10,24 +10,39 @@ import { ListRow } from "../../components/ui/ListRow";
 import { Menu } from "../../components/ui/Menu";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetPane } from "../../components/ui/SheetPane";
+import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useThreadListActions } from "../home/useThreadListActions";
+import { useOpenThreadInspector } from "./thread-inspector-navigation";
 
 /**
  * The phone's Side chats tab. Each opens as a normal thread, so its approvals and questions can be
  * answered from the phone; a long press deletes one.
  */
 export function ThreadSideChatsPane(props: {
+  /** The thread whose side chats these are. */
+  readonly source: { readonly environmentId: string; readonly threadId: string };
   readonly sideChats: ReadonlyArray<EnvironmentThreadShell>;
+  /** Where the panel can't show a side chat in place. */
   readonly onOpen: (sideChat: EnvironmentThreadShell) => void;
 }) {
   const gt = useGT();
+  const openInspector = useOpenThreadInspector();
+  const open = (sideChat: EnvironmentThreadShell) => {
+    const target = {
+      type: "thread",
+      environmentId: sideChat.environmentId,
+      threadId: sideChat.id,
+      from: "side-chats",
+    } as const;
+    if (!openInspector(props.source, target)) props.onOpen(sideChat);
+  };
   const insets = useSafeAreaInsets();
   const { confirmDeleteThread } = useThreadListActions();
   return (
     <SheetPane surface="screen">
       <AppBar title={gt`Side chats`} />
       <ScreenContent>
-        <ScrollView
+        <NativeScrollView
           className="flex-1"
           contentInsetAdjustmentBehavior="automatic"
           contentContainerClassName="px-4 pt-2"
@@ -67,14 +82,14 @@ export function ThreadSideChatsPane(props: {
                             description:
                               needs === "approval" ? gt`Needs approval` : gt`Needs your input`,
                           })}
-                      onPress={() => props.onOpen(sideChat)}
+                      onPress={() => open(sideChat)}
                     />
                   </Menu>
                 );
               })}
             </View>
           )}
-        </ScrollView>
+        </NativeScrollView>
       </ScreenContent>
     </SheetPane>
   );
