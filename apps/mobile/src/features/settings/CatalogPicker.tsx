@@ -70,6 +70,7 @@ export function CatalogPicker<Entry extends CatalogEntry>({
           placeholder={placeholder}
           autoCapitalize="none"
           autoCorrect={false}
+          disableFullscreenUI
           editable={!disabled}
           value={query}
           onChangeText={setQuery}

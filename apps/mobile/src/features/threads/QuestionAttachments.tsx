@@ -207,6 +207,7 @@ export function QuestionAttachments(props: {
           multiline={props.question.initialAnswer !== undefined}
           submitBehavior={props.question.initialAnswer !== undefined ? "newline" : undefined}
           editable={!props.disabled}
+          disableFullscreenUI
           onChangeText={(text) => {
             nativeText.current = text;
             props.onChangeText(text);
