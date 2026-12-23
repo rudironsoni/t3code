@@ -35,8 +35,13 @@ function SidebarColumnHeader(
     // A hidden sidebar has no search of its own; keep the field's text for when it returns.
     if (!sidebar.visible || searchValue === lastNativeQueryRef.current) return;
     lastNativeQueryRef.current = searchValue;
-    searchBarRef.current?.setText(searchValue);
-    if (searchValue === "") onSearchActiveChange?.(false);
+    if (searchValue !== "") {
+      searchBarRef.current?.setText(searchValue);
+      return;
+    }
+    // Emptying the text alone leaves the field active, with its cancel button showing.
+    searchBarRef.current?.cancelSearch();
+    onSearchActiveChange?.(false);
   }, [searchValue, sidebar.visible, onSearchActiveChange]);
   useHardwareKeyboardCommand("focusSearch", () => {
     // An iPhone in portrait keeps this sidebar mounted off screen; Home has the search there.
