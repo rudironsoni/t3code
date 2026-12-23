@@ -1217,7 +1217,13 @@ function ThreadRouteContent(
             ...(previewTarget && previewPaneKey === null
               ? [{ key: "preview", render: () => renderPreviewInspector(previewTarget) }]
               : []),
-            ...[...previewTabs].map(([key, target]) => ({
+            // The open preview has its pane even before the side panel keeps it as a tab: over
+            // the chat (a window too narrow for the column) nothing else would show it.
+            ...[
+              ...(previewTarget && previewPaneKey !== null
+                ? new Map(previewTabs).set(previewPaneKey, previewTarget)
+                : previewTabs),
+            ].map(([key, target]) => ({
               key,
               render: () => renderPreviewInspector(target),
             })),
