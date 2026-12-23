@@ -12,6 +12,7 @@ import {
   useSafeAreaFrame,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { KeyboardController } from "react-native-keyboard-controller";
 import {
   AdaptiveWorkspaceContext,
   WorkspacePaneStateContext,
@@ -117,6 +118,7 @@ import { PaneContext } from "../../components/ui/Pane";
 import { WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
 import { WorkspaceInspectorPane } from "./workspace-inspector-pane";
 import { WorkspaceInspectorSheet } from "./workspace-inspector-sheet";
+import { ThreadListPanel, useThreadListPanel } from "./thread-list-panel";
 import type { InspectorContent } from "./inspector-panes";
 import {
   WorkspaceContentWidthContext,
@@ -262,6 +264,7 @@ function useStableActions(actions: Required<AdaptiveWorkspaceActions>): Adaptive
     togglePrimarySidebar: () => latest.current.togglePrimarySidebar(),
     revealPrimarySidebar: () => latest.current.revealPrimarySidebar(),
     setPrimarySidebarVisible: (visible) => latest.current.setPrimarySidebarVisible(visible),
+    closeThreadList: () => latest.current.closeThreadList(),
     openWorkspaceTab: (tab, options) => latest.current.openWorkspaceTab(tab, options),
     setAuxiliaryPaneWidth: (width) => latest.current.setAuxiliaryPaneWidth(width),
     setNativeInspectorWidth: (width) => latest.current.setNativeInspectorWidth(width),
@@ -562,8 +565,29 @@ function AdaptiveWorkspaceLayoutContent(
     setFileInspectorPreferredVisible(false);
     setInspectorSheetRoute(null);
   };
+  // The window alone decides, as `SidePanel` does: a short phone held sideways can stay compact.
+  const threadListSlides =
+    !nativeWorkspace &&
+    (iosPhone || Platform.OS === "android") &&
+    !layout.usesSplitView &&
+    !windowLandscape;
+  const threadList = useThreadListPanel({
+    slides: threadListSlides,
+    available: threadListSlides && pathname !== "/" && !pathname.startsWith("/settings"),
+    pathname,
+    onOpen: () => {
+      void KeyboardController.dismiss();
+      setInspectorSheetRoute(null);
+      // Android's sidebar lists the selected tab, which a link to a chat leaves as it was.
+      if (Platform.OS === "android") workspace?.dispatch({ type: "select", tab: "threads" });
+    },
+  });
   const togglePrimarySidebar = () => {
     if (primarySidebarPinned) {
+      return;
+    }
+    if (threadList.available) {
+      if (!threadList.close()) threadList.open();
       return;
     }
     if (!panes.primarySidebarVisible && panes.primarySidebarSuppressedByAuxiliary) {
@@ -574,6 +598,10 @@ function AdaptiveWorkspaceLayoutContent(
     setPrimarySidebarVisible(!preferredSidebarVisible);
   };
   const revealPrimarySidebar = () => {
+    if (threadList.available) {
+      threadList.open();
+      return;
+    }
     if (panes.primarySidebarSuppressedByAuxiliary) {
       dismissInspectorSheet();
     }
@@ -657,6 +685,7 @@ function AdaptiveWorkspaceLayoutContent(
   function handleSelectDetail(detail: WorkspaceDetail, sheet?: WorkspaceDetailSheet) {
     threadSelectionDeferral.run(() => {
       if (Platform.OS === "android") Keyboard.dismiss();
+      threadList.close();
       setFileInspectorPreferredVisible(false);
       setInspectorSheetRoute(null);
       if (layout.variant === "medium") setPrimarySidebarVisible(false);
@@ -732,6 +761,7 @@ function AdaptiveWorkspaceLayoutContent(
     });
     // Without a project the draft would only push the picker over itself a frame later; open it directly.
     if (destination.draft.projectId === undefined) {
+      threadList.close();
       navigation.dispatch(CommonActions.navigate("NewTaskProject"));
       return;
     }
@@ -1094,6 +1124,7 @@ function AdaptiveWorkspaceLayoutContent(
     togglePrimarySidebar,
     revealPrimarySidebar,
     setPrimarySidebarVisible,
+    closeThreadList: threadList.close,
     openWorkspaceTab,
     setAuxiliaryPaneWidth: setInspectorWidth,
     setNativeInspectorWidth: (width: number) =>
@@ -1106,8 +1137,9 @@ function AdaptiveWorkspaceLayoutContent(
       nativeInspectorWidth,
       workspacePageWidth,
       workspaceWidth: viewportWidth,
+      threadListSlides,
     }),
-    [actions, layout, nativeInspectorWidth, workspacePageWidth, viewportWidth],
+    [actions, layout, nativeInspectorWidth, workspacePageWidth, viewportWidth, threadListSlides],
   );
   const sidebarToggleable = layout.usesSplitView && !primarySidebarPinned && !workspacePage;
   const paneState = useMemo(
@@ -1404,6 +1436,15 @@ function AdaptiveWorkspaceLayoutContent(
     </SafeAreaInsetsContext>
   );
 
+  const withThreadList = (page: ReactNode, sidebar?: ReactNode) =>
+    isPad ? (
+      <>{page}</>
+    ) : (
+      <ThreadListPanel controls={threadList} sidebar={sidebar} dock={phoneSidebarDock}>
+        {page}
+      </ThreadListPanel>
+    );
+
   return (
     <HomeListOptionsProvider
       projectGroupingMode={projectGroupingMode}
@@ -1413,11 +1454,17 @@ function AdaptiveWorkspaceLayoutContent(
         <WorkspacePaneStateContext value={paneState}>
           <WindowHingeContext value={windowHinge}>
             {usesPresentationHost ? (
-              <WorkspaceColumnsRendererContext value={renderColumns}>
+              <WorkspaceColumnsRendererContext
+                value={(children, sidebar) =>
+                  withThreadList(renderColumns(children, sidebar), sidebar)
+                }
+              >
                 {props.children}
               </WorkspaceColumnsRendererContext>
             ) : (
-              <View className="flex-1 bg-screen">{renderColumns(props.children)}</View>
+              <View className="flex-1 bg-screen">
+                {withThreadList(renderColumns(props.children))}
+              </View>
             )}
           </WindowHingeContext>
         </WorkspacePaneStateContext>
