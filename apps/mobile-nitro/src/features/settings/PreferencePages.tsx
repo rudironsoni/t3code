@@ -153,6 +153,20 @@ export function GeneralScreen() {
           value={preferences.boringSidebarEnabled}
           onChange={(boringSidebarEnabled) => void savePreferences({ boringSidebarEnabled })}
         />
+        {preferences.boringSidebarEnabled ? (
+          <ToggleRow
+            title={m(msg("Two-line folder rows"))}
+            description={m(
+              msg(
+                "Show folder threads on two lines: the title, then the items you place in Thread rows.",
+              ),
+            )}
+            value={preferences.boringSidebarMultilineRows}
+            onChange={(boringSidebarMultilineRows) =>
+              void savePreferences({ boringSidebarMultilineRows })
+            }
+          />
+        ) : null}
       </GroupedSection>
       <GroupedSection title={m(msg("New threads"))}>
         <ToggleRow
