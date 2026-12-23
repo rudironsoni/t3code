@@ -62,6 +62,7 @@ import {
   useNativeWorkspaceColumnsSupported,
 } from "../../native/NativeWorkspaceColumns";
 import { V5StackHeader } from "../../native/V5StackHeader.ios";
+import { InspectorMaximizeContext } from "./inspector-bar-store";
 import { InspectorColumnScreens } from "./inspector-host";
 import { PaneContext } from "../../components/ui/Pane";
 import { useWorkspaceSidebarHeaderItem } from "./useWorkspaceSidebarHeaderItem";
@@ -307,6 +308,15 @@ function WorkspaceColumns(
   const hideInspector = () => {
     if (showInspector) toggleAuxiliaryPane();
   };
+  // A pane's Maximize gives the inspector column the whole width, with its panes as they are, and
+  // the same button gives the page its room back.
+  const [inspectorMaximized, setInspectorMaximized] = useState(false);
+  if (inspectorMaximized && !showInspector) setInspectorMaximized(false);
+  const metrics = useNativeLayoutMetrics();
+  const maximizedInspectorWidth =
+    (metrics?.width ?? 0) - (metrics?.safeArea.left ?? 0) - (metrics?.safeArea.right ?? 0);
+  const maximized = inspectorMaximized && maximizedInspectorWidth > inspectorWidth;
+  const columnWidth = maximized ? maximizedInspectorWidth : inspectorWidth;
   const compactColumn = activeDetailKey ? "secondary" : "primary";
   const hostRef = useRef<SplitHostCommands>(null);
   const { followAppearance, onCollapse, onExpand } = useCollapsedSplitColumn({
@@ -367,7 +377,11 @@ function WorkspaceColumns(
       }
       portraitPreferredSplitBehavior={sidebarByOrientation ? "overlay" : undefined}
       portraitPreferredDisplayMode={
-        sidebarByOrientation ? sidebarDisplayMode(sidebarByOrientation.portrait, true) : undefined
+        sidebarByOrientation
+          ? maximized
+            ? "secondaryOnly"
+            : sidebarDisplayMode(sidebarByOrientation.portrait, true)
+          : undefined
       }
       primaryBackgroundStyle={deviceType === "pad" ? "none" : "default"}
       topColumnForCollapsing={compactColumn}
@@ -385,20 +399,23 @@ function WorkspaceColumns(
         openWorkspaceTab(tab ?? "threads", { columns: true, keepPages: true });
       }}
       preferredDisplayMode={
-        sidebarByOrientation
-          ? sidebarDisplayMode(sidebarByOrientation.landscape, false)
-          : sidebarDisplayMode(
-              // UIKit applies the mode as a collapsed split expands, before the new width reaches
-              // JS, so a collapsed split already carries the sidebar the expanded one will show.
-              (layout.usesSplitView
-                ? panes.primarySidebarVisible
-                : panes.primarySidebarWhenExpanded) ||
-                (!layout.usesSplitView && !activeDetailKey),
-              layout.variant === "medium",
-            )
+        maximized
+          ? "secondaryOnly"
+          : sidebarByOrientation
+            ? sidebarDisplayMode(sidebarByOrientation.landscape, false)
+            : sidebarDisplayMode(
+                // UIKit applies the mode as a collapsed split expands, before the new width reaches
+                // JS, so a collapsed split already carries the sidebar the expanded one will show.
+                (layout.usesSplitView
+                  ? panes.primarySidebarVisible
+                  : panes.primarySidebarWhenExpanded) ||
+                  (!layout.usesSplitView && !activeDetailKey),
+                layout.variant === "medium",
+              )
       }
       onDisplayModeWillChange={({ nativeEvent }) => {
-        if (layout.variant !== "medium") return;
+        // Maximizing hides the sidebar for the inspector, not for good.
+        if (layout.variant !== "medium" || maximized) return;
         if (nativeEvent.nextDisplayMode === "oneOverSecondary") setPrimarySidebarVisible(true);
         else if (nativeEvent.nextDisplayMode === "secondaryOnly") setPrimarySidebarVisible(false);
       }}
@@ -411,11 +428,11 @@ function WorkspaceColumns(
         maximumPrimaryColumnWidth:
           layout.variant === "medium" ? primaryColumnWidth : Math.max(380, primaryColumnWidth),
         preferredPrimaryColumnWidthOrFraction: primaryColumnWidth,
-        minimumSecondaryColumnWidth: INSPECTOR_MIN_MAIN_WIDTH,
+        minimumSecondaryColumnWidth: maximized ? 0 : INSPECTOR_MIN_MAIN_WIDTH,
         // UIKit can retain its automatic width despite a new preference; constrain both edges.
-        minimumInspectorColumnWidth: inspectorWidth,
-        maximumInspectorColumnWidth: inspectorWidth,
-        preferredInspectorColumnWidthOrFraction: inspectorWidth,
+        minimumInspectorColumnWidth: columnWidth,
+        maximumInspectorColumnWidth: columnWidth,
+        preferredInspectorColumnWidthOrFraction: columnWidth,
       }}
     >
       <Split.Column>
@@ -470,40 +487,51 @@ function WorkspaceColumns(
           })}
         </Stack.Host>
       </Split.Column>
-      <InspectorColumnScreens
-        content={inspector.content}
-        onClose={hideInspector}
-        overlay={
-          showInspector ? (
-            <GestureHandlerRootView
-              style={[StyleSheet.absoluteFill, { zIndex: 100 }]}
-              pointerEvents="box-none"
-              collapsable={false}
-            >
-              <SafeAreaView style={{ flex: 1 }} edges={["left", "right"]} pointerEvents="box-none">
-                <View className="flex-1" pointerEvents="box-none">
-                  <View
-                    className="absolute inset-y-0 left-0 w-[22px] flex-row"
-                    pointerEvents="box-none"
-                  >
-                    <WorkspacePaneDivider
-                      accessibilityLabel={gt`Resize inspector`}
-                      currentWidth={inspectorWidth}
-                      resizeDirection={-1}
-                      onResizeStart={() => {
-                        resizeStartWidth.current = inspectorWidth;
-                      }}
-                      onResizeBy={(delta) =>
-                        setNativeInspectorWidth(resizeStartWidth.current + delta)
-                      }
-                    />
+      <InspectorMaximizeContext
+        value={{
+          maximized,
+          toggle: () => setInspectorMaximized((current) => !current),
+        }}
+      >
+        <InspectorColumnScreens
+          content={inspector.content}
+          onClose={hideInspector}
+          overlay={
+            showInspector && !maximized ? (
+              <GestureHandlerRootView
+                style={[StyleSheet.absoluteFill, { zIndex: 100 }]}
+                pointerEvents="box-none"
+                collapsable={false}
+              >
+                <SafeAreaView
+                  style={{ flex: 1 }}
+                  edges={["left", "right"]}
+                  pointerEvents="box-none"
+                >
+                  <View className="flex-1" pointerEvents="box-none">
+                    <View
+                      className="absolute inset-y-0 left-0 w-[22px] flex-row"
+                      pointerEvents="box-none"
+                    >
+                      <WorkspacePaneDivider
+                        accessibilityLabel={gt`Resize inspector`}
+                        currentWidth={inspectorWidth}
+                        resizeDirection={-1}
+                        onResizeStart={() => {
+                          resizeStartWidth.current = inspectorWidth;
+                        }}
+                        onResizeBy={(delta) =>
+                          setNativeInspectorWidth(resizeStartWidth.current + delta)
+                        }
+                      />
+                    </View>
                   </View>
-                </View>
-              </SafeAreaView>
-            </GestureHandlerRootView>
-          ) : null
-        }
-      />
+                </SafeAreaView>
+              </GestureHandlerRootView>
+            ) : null
+          }
+        />
+      </InspectorMaximizeContext>
     </Split.Host>
   );
 }
