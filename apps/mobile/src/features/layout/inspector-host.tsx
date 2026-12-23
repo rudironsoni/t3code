@@ -1,7 +1,7 @@
 import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { useGT } from "gt-react-native";
 import { use, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { Split, Stack } from "react-native-screens";
 
@@ -114,6 +114,12 @@ function PaneScreenContent(props: {
           {props.contentStyle ? (
             <Animated.View collapsable={false} style={props.contentStyle}>
               <NativeColumnContent>{content}</NativeColumnContent>
+              {/* A held pane can trail UIKit's column by a few points; the screen's color fills
+                  the gap instead of the column's own background. */}
+              <View
+                pointerEvents="none"
+                className="absolute inset-y-0 left-full w-full bg-screen"
+              />
             </Animated.View>
           ) : (
             <NativeColumnContent>{content}</NativeColumnContent>

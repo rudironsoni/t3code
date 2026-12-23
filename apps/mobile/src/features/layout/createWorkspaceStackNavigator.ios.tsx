@@ -200,6 +200,7 @@ function ColumnScreen(props: {
                 insetHorizontally={
                   (options as AppNativeStackNavigationOptions).nativeContentInsetHorizontally
                 }
+                frozen={Boolean(props.heldWidth)}
               >
                 <NativePrimaryColumnContext value={primaryColumn}>
                   {/* The Settings slot swaps pages here; its column keeps its measured insets. */}
