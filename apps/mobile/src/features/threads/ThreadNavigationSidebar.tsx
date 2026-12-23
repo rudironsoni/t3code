@@ -115,6 +115,7 @@ import {
 } from "./thread-list-shelf-anchor";
 import { useThreadListScrollAnchor } from "./thread-list-scroll-anchor";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
+import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { RecentSearchList } from "../home/RecentSearchList";
 import { useRememberThreadSearch } from "../home/useThreadSearchHistory";
@@ -184,12 +185,14 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   // The workspace keeps a hidden sidebar mounted. Search results read live rows, so the held
   // list is off screen and catches up meanwhile.
   useThreadListOnScreen(tabActive && props.visible && !searching);
-  // An iPhone keeps this sidebar mounted off screen in portrait for rotation; don't feed it there.
+  // An iPhone keeps this sidebar mounted off screen in portrait for rotation, and an upright phone
+  // keeps the list its page slid aside for; don't feed either while it is hidden.
+  const { layout } = useAdaptiveWorkspaceLayout();
   const deviceType = useDeviceType();
   const iosPhone = Platform.OS === "ios" && deviceType === "phone";
   const threads = useAtomValueWhileVisible(
     searching ? searchThreadShellsAtom : steadyNavigationThreadShellsAtom,
-    tabActive && (props.visible || !iosPhone),
+    tabActive && (props.visible || (layout.usesSplitView && !iosPhone)),
   );
   const selectedThreadKey = useSidebarRowThreadKey(props.selectedThreadKey);
   const { environments: workspaceEnvironments, state: catalogState } = useWorkspaceState();
