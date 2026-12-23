@@ -73,7 +73,10 @@ import {
   diffReviewFile,
 } from "./pullRequestDiffComments.ts";
 import { usePullRequestDiffContext } from "./pullRequestDiffContext.ts";
-import { PullRequestDiffSearchBar, usePullRequestDiffSearch } from "./PullRequestDiffSearch.tsx";
+import {
+  usePullRequestDiffSearch,
+  usePullRequestDiffSearchControls,
+} from "./PullRequestDiffSearch.tsx";
 import { usePullRequestPermissions } from "./pullRequestPermissions.ts";
 import { LoadMoreFiles } from "./PullRequestUI.tsx";
 import { SplitDiffView, useSplitDiffAvailable } from "./SplitDiffView.tsx";
@@ -501,6 +504,12 @@ export function PullRequestDiffScreen() {
           ],
         },
   );
+  const found = usePullRequestDiffSearchControls(
+    search,
+    diff.error === null && (diff.pending || diff.nextCursor !== null),
+  );
+  // Picked lines replace the bar's search field with their own buttons.
+  const searching = picked.header === null ? found : null;
   const toggleFile = (fileId: string) => {
     dropFocus();
     foldFile(fileId, !collapsedIds.includes(fileId));
@@ -523,18 +532,18 @@ export function PullRequestDiffScreen() {
     <View layout={{ flex: 1 }} style={{ background: theme.codeBackground }}>
       {canUseInspector ? <SplitInspector config={inspectorConfig} /> : null}
       <NavigationBar
-        {...(commit
-          ? { title: { text: m(msg("Commit changes")), subtitle: commit.slice(0, 7) } }
-          : staleDiff || replacingDraftId
-            ? {
-                title: {
-                  text: m(msg`#${{ number: params.number }} changes`),
-                  subtitle: staleDiff
-                    ? m(msg("Branch changed · Reload to comment"))
-                    : m(msg("Tap a line to move the draft")),
-                },
+        title={
+          commit
+            ? { text: m(msg("Commit changes")), subtitle: commit.slice(0, 7) }
+            : {
+                text: m(msg`#${{ number: params.number }} changes`),
+                ...(staleDiff
+                  ? { subtitle: m(msg("Branch changed · Reload to comment")) }
+                  : replacingDraftId
+                    ? { subtitle: m(msg("Tap a line to move the draft")) }
+                    : {}),
               }
-            : {})}
+        }
         actions={{
           items: [
             ...(staleDiff
@@ -619,6 +628,7 @@ export function PullRequestDiffScreen() {
           onSubmit: (text) =>
             text === search.query ? search.step(1) : search.find(text, selectedFileId),
         }}
+        {...searching?.header}
         {...picked.header}
       />
       <View layout={{ flex: 1 }}>
@@ -633,6 +643,7 @@ export function PullRequestDiffScreen() {
             selectedRowIds={selectedRowIds}
             searchMarks={search.marks}
             scrollTarget={scrollTarget ?? (openRowId ? { rowId: openRowId, request: 0 } : null)}
+            extraTopInset={searching?.clearance ?? 0}
             extraBottomInset={picked.clearance}
             more={diff.nextCursor === null ? null : { busy: diff.pending, error: diff.error }}
             onLoadMore={diff.error === null ? diff.loadMore : diff.retry}
@@ -650,6 +661,7 @@ export function PullRequestDiffScreen() {
             collapsedFileIds={collapsedIds}
             selectedRowIds={selectedRowIds}
             searchMarks={search.marks}
+            extraTopInset={searching?.clearance ?? 0}
             extraBottomInset={picked.clearance}
             viewedFileIds={viewedIds}
             initialFileId={focusIndex >= 0 ? "" : (target?.id ?? "")}
@@ -672,13 +684,7 @@ export function PullRequestDiffScreen() {
             onPullToRefresh={reload}
           />
         )}
-        {/* Picked lines replace the bar's search field with their own buttons. */}
-        {picked.header === null ? (
-          <PullRequestDiffSearchBar
-            search={search}
-            loading={diff.error === null && (diff.pending || diff.nextCursor !== null)}
-          />
-        ) : null}
+        {searching?.bar}
       </View>
       {!empty && !splitLayout && picked.bar === null && diff.error !== null && diff.nextCursor ? (
         <View layout={{ paddingBottom: bottomInset }}>
