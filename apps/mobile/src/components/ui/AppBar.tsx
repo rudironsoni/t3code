@@ -21,6 +21,7 @@ import { useAdaptiveWorkspaceLayout } from "../../features/layout/AdaptiveWorksp
 import { useSidebarToggle } from "../../features/layout/useSidebarToggle";
 import {
   InspectorCloseContext,
+  InspectorTabBackContext,
   InspectorTabWindowContext,
 } from "../../features/layout/inspector-bar-store";
 import {
@@ -79,7 +80,8 @@ export function AppBar(props: AppBarProps) {
   const sidebarToggle = useSidebarToggle();
   const closeInspector = use(InspectorCloseContext);
   // A phone's tab window fills the screen, so it goes back to the chat from the leading edge.
-  const tabWindow = closeInspector !== null && use(InspectorTabWindowContext);
+  const tabWindow =
+    closeInspector !== null && use(InspectorTabWindowContext) && use(InspectorTabBackContext);
   const setOptions = useScreenOptionsWriter();
   const ownsInspectorBar = closeInspector !== null && !props.embedded && !props.sheet;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an inspector pane that stops drawing its bar must not leave it in the out-of-tree inspector bar
