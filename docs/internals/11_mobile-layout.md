@@ -30,7 +30,7 @@ screen never asks which platform or window width it is on.
      panel, and what the panel opens closes it; in landscape the panel stays beside the page,
      which narrows once the panel covers it, so it never reflows mid-slide. A pane's Maximize
      grows that panel, or iOS's inspector column, over the window in place instead of opening
-     the surface's own route.
+     the surface's own route, and every Back restores it before going anywhere else.
 
    The workspace tabs, dock and toolbars live in `features/layout/workspace`. Stacks nested in a
    sheet or popover, and screens rendered under a route of their own, also come from here.
