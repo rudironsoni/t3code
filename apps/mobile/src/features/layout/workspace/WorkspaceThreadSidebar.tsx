@@ -15,6 +15,7 @@ import { uuidv4 } from "../../../lib/uuid";
 import { NativeWorkspaceTabActivityContext } from "../../../native/v5-workspace-context";
 import { usePendingTaskListActions } from "../../home/usePendingTaskListActions";
 import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "../adaptive-workspace-context";
+import { SidePanelContext } from "../side-panel";
 import { openSettings } from "../../settings/settings-navigation";
 import { ThreadNavigationSidebar } from "../../threads/ThreadNavigationSidebar";
 import { useOpenThreadPullRequests } from "../../threads/use-open-thread-pull-requests";
@@ -52,6 +53,7 @@ export function WorkspaceThreadSidebar(props: { readonly width?: number }) {
   const navigation = useNavigation();
   const { layout, revealPrimarySidebar, openWorkspaceTab } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
+  const panel = use(SidePanelContext);
   const search = useSidebarThreadSearch();
   const selectDetail = useSelectWorkspaceDetail();
   const openThreadPullRequests = useOpenThreadPullRequests();
@@ -66,7 +68,7 @@ export function WorkspaceThreadSidebar(props: { readonly width?: number }) {
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
   return (
     <ThreadNavigationSidebar
-      width={props.width ?? layout.listPaneWidth ?? 0}
+      width={props.width ?? layout.listPaneWidth ?? panel?.width ?? 0}
       visible={panes.primarySidebarVisible && tabActive}
       onRequestVisibility={revealPrimarySidebar}
       selectedThreadKey={selectedThread}
