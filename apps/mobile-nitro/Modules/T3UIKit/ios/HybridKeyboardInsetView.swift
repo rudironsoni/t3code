@@ -94,6 +94,11 @@ final class KeyboardInsetHostView: UIView {
   private var lastSafeAreaRight: CGFloat = -1
   private var lastBottomSafeArea: CGFloat = -1
 
+  private weak var keyboardInput: UIView?
+  /// The keyboard types into the sidebar beside this screen. A closing keyboard has no input, so the
+  /// last answer holds until it is gone.
+  private var keyboardInSidebar = false
+
   override func safeAreaInsetsDidChange() {
     super.safeAreaInsetsDidChange()
     // On iOS 27 (Duo), navigation bar minimization animates top safe area every scroll frame;
@@ -115,7 +120,9 @@ final class KeyboardInsetHostView: UIView {
     lastSafeAreaRight = safeAreaInsets.right
     lastBottomSafeArea = safeAreaInsets.bottom
     // The children already sit above the home indicator, so only the keyboard beyond it counts.
-    let overlap = max(0, tracker.frame.height - safeAreaInsets.bottom)
+    let keyboardOverlap = max(0, tracker.frame.height - safeAreaInsets.bottom)
+    if keyboardOverlap > 0 { updateKeyboardInSidebar() } else { keyboardInSidebar = false }
+    let overlap = keyboardInSidebar ? 0 : keyboardOverlap
     let children = subviews.filter { $0 !== tracker && $0 !== scrollToEnd }
     let composer = children.last
     let targetTransform = CGAffineTransform(
@@ -273,10 +280,36 @@ final class KeyboardInsetHostView: UIView {
   }
 
   @objc private func inputBeganEditing(_ notification: Notification) {
-    guard let input = notification.object as? UIView, let scrollView = insetScrollView,
-      input.isDescendant(of: scrollView)
+    guard let input = notification.object as? UIView, let window, input.window === window
     else { return }
-    revealFocusedInput()
+    let wasInSidebar = keyboardInSidebar
+    keyboardInput = input
+    updateKeyboardInSidebar()
+    // Focus can cross columns while the keyboard stays up, so no keyboard layout follows.
+    if keyboardInSidebar != wasInSidebar, tracker.frame.height > safeAreaInsets.bottom {
+      setNeedsLayout()
+      UIView.animate(withDuration: 0.25, delay: 0, options: .beginFromCurrentState) {
+        self.layoutIfNeeded()
+      }
+    }
+    if let scrollView = insetScrollView, input.isDescendant(of: scrollView) { revealFocusedInput() }
+  }
+
+  /// A phone held sideways has no height to lift a chat for the search in the sidebar beside it.
+  private func updateKeyboardInSidebar() {
+    guard traitCollection.userInterfaceIdiom == .phone, !ComposeTab.isDuoDevice,
+      let split = sequence(first: self as UIResponder, next: { $0.next })
+        .first(where: { $0 is UISplitViewController }) as? UISplitViewController,
+      !split.isCollapsed, let sidebar = split.viewController(for: .primary)?.view,
+      !isDescendant(of: sidebar)
+    else {
+      keyboardInSidebar = false
+      return
+    }
+    if keyboardInput?.isFirstResponder != true {
+      keyboardInput = window.flatMap { Self.firstResponder(in: $0) }
+    }
+    if let keyboardInput { keyboardInSidebar = keyboardInput.isDescendant(of: sidebar) }
   }
 
   /// UIKit does not scroll a form's focused field above this inset: not when the keyboard rises,
