@@ -41,6 +41,8 @@ export function ThreadPanelTabStrip(props: {
   readonly entries: ThreadSurfaceEntries;
   readonly previews: ReadonlyMap<ThreadPreviewTabId, ThreadPreviewTab>;
   readonly onClose: (id: ThreadPanelTabId) => void;
+  /** Names the open tab while it shows one thing from its list, such as a side chat. */
+  readonly activeLabel?: string;
 }) {
   const gt = useGT();
   const surfaceLabels = useThreadSurfaceLabels();
@@ -119,7 +121,7 @@ export function ThreadPanelTabStrip(props: {
               <View
                 // A chip that opens grows by its name and ×. A new view lays out afresh, so its
                 // frame can't be the narrow one it had closed, which left the open tab cut off.
-                key={selected ? `${id}:open` : id}
+                key={selected ? `${id}:open:${props.activeLabel ?? ""}` : id}
                 onLayout={({ nativeEvent }) => {
                   const { x, width: chipWidth } = nativeEvent.layout;
                   setChips((current) => new Map(current).set(id, { x, width: chipWidth }));
@@ -132,7 +134,7 @@ export function ThreadPanelTabStrip(props: {
               >
                 <Pressable
                   accessibilityRole="tab"
-                  accessibilityLabel={labelOf(id)}
+                  accessibilityLabel={(selected && props.activeLabel) || labelOf(id)}
                   accessibilityState={{ selected }}
                   className="flex-row items-center gap-1.5"
                   onPress={() => select(id)}
@@ -149,7 +151,7 @@ export function ThreadPanelTabStrip(props: {
                       numberOfLines={1}
                       className="max-w-28 text-sm font-t3-medium text-foreground"
                     >
-                      {labelOf(id)}
+                      {props.activeLabel ?? labelOf(id)}
                     </AppText>
                   ) : null}
                 </Pressable>
