@@ -41,7 +41,8 @@ private final class WorkspaceTabBar: UITabBar {
   }
 }
 
-/// The tabs where UITabBar has too little room: the same glass, with a pill no wider than its tab.
+/// The tabs where UITabBar has too little room or is too tall: the same glass, with a pill no wider
+/// than its tab.
 @available(iOS 26.0, *)
 private final class CrowdedTabBar: UIVisualEffectView, UIGestureRecognizerDelegate {
   private final class Segments: UISegmentedControl {
@@ -89,7 +90,8 @@ private final class CrowdedTabBar: UIVisualEffectView, UIGestureRecognizerDelega
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    segments.frame = bounds.insetBy(dx: 8, dy: 8)
+    let inset: CGFloat = bounds.height > T3SidebarTabBarView.denseHeight ? 8 : 4
+    segments.frame = bounds.insetBy(dx: inset, dy: inset)
   }
 
   @objc private func tapped(_ tap: UITapGestureRecognizer) {
@@ -132,6 +134,14 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
       tabBar.setNeedsLayout()
     }
   }
+  static let denseHeight: CGFloat = 44
+  /// A bar shorter than UITabBar gets, as far from the sidebar's edges as its search field.
+  var dense = false {
+    didSet {
+      setNeedsLayout()
+      tabBar.setNeedsLayout()
+    }
+  }
   var showsCompose = false {
     didSet {
       composeButton.isHidden = !showsCompose
@@ -171,8 +181,9 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
     // UIKit's floating row changes with window geometry. Follow its laid-out items
     // instead of estimating their position from a second set of safe-area updates.
     tabBar.onContentLayout = { [weak self] frame, crowded in
-      self?.layoutCompose(alongside: frame)
-      self?.layoutCrowdedTabBar(over: crowded ? frame : nil)
+      guard let self, !drawsDense else { return }
+      layoutCompose(alongside: frame)
+      layoutCrowdedTabBar(over: crowded ? frame : nil)
     }
     composeButton.addAction(UIAction { [weak self] _ in self?.onCompose() }, for: .touchUpInside)
     composeButton.isHidden = true
@@ -180,6 +191,23 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
     configureCompose()
     prepareItems()
     updateItems()
+  }
+
+  private var drawsDense: Bool {
+    if #available(iOS 26.0, *) { return dense }
+    return false
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    guard drawsDense else { return }
+    let height = Self.denseHeight
+    // Just above the home indicator, which is also where the composer beside it ends.
+    let row = CGRect(x: 16, y: bounds.maxY - 14 - height, width: bounds.width - 32, height: height)
+    composeButton.frame = CGRect(x: row.maxX - height, y: row.minY, width: height, height: height)
+    let tabs = showsCompose ? row.inset(by: UIEdgeInsets(top: 0, left: 0, bottom: 0, right: height + 8)) : row
+    // `layoutCrowdedTabBar` takes the row inside the glass, in the tab bar's coordinates.
+    layoutCrowdedTabBar(over: convert(tabs, to: tabBar).insetBy(dx: 4, dy: 4))
   }
 
   private func configureCompose() {

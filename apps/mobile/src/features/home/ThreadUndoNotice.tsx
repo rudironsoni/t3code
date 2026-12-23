@@ -12,10 +12,8 @@ import {
   useNativeLayoutMetrics,
   useNativeColumnLayoutMetrics,
 } from "../../native/native-layout-metrics";
-import {
-  WORKSPACE_DOCK,
-  workspaceSearchBottomClearance,
-} from "../layout/workspace/workspace-tabs-state";
+import { workspaceSearchBottomClearance } from "../layout/workspace/workspace-tabs-state";
+import { usePhoneSidebarBarTop } from "../layout/workspace/useSystemWorkspaceTabBar";
 import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
@@ -27,8 +25,6 @@ import {
   readThreadUndoNotice,
   useThreadUndoNotice,
 } from "./thread-undo-notice";
-
-const PHONE_SIDEBAR_BAR_OVERHANG = 28;
 
 /**
  * The bottom notice slot: an undo while one is offered, otherwise the machine load pill.
@@ -59,8 +55,9 @@ export function ThreadUndoNotice(props: {
     use(PaneContext) === "sidebar" &&
     deviceType === "phone" &&
     workspace !== null;
-  // The phone's landscape sidebar reserves less than UIKit's floating tab bar covers.
-  const sidebarBarOverhang = phoneSidebar ? PHONE_SIDEBAR_BAR_OVERHANG : 0;
+  // The phone's sidebar list runs under the tab bar that floats over it.
+  const phoneBarTop = usePhoneSidebarBarTop();
+  const sidebarBarTop = phoneSidebar ? phoneBarTop : 0;
   const keyboardHeight = phoneSidebar ? 0 : windowKeyboardHeight;
   const showsPill = notice === null && !hasSelectionBar;
   const horizontalInsets =
@@ -111,20 +108,15 @@ export function ThreadUndoNotice(props: {
               safeBottom,
               coveredBar,
               (workspace?.bottomClearance ?? 0) - workspacePadding - coveredBar,
-              sidebarBarOverhang,
+              sidebarBarTop,
             ) + 8
       : floatingTabsEnabled && keyboardHeight === 0
         ? Math.max(insets.bottom + 12, workspace?.bottomClearance ?? 0)
         : Math.max(insets.bottom, fabTop ?? 0) + 12;
-  // The phone's sidebar ends above its tab dock, so the keyboard covers less of it. Barely a row of
-  // results is left there, so the keyboard lifts the undo and the selection bar but hides the pill.
+  // Barely a row of results is left above the keyboard in the phone's sidebar, so it lifts the undo
+  // and the selection bar but hides the pill.
   const slotBottom =
-    phoneSidebar && !showsPill
-      ? Math.max(
-          bottom,
-          windowKeyboardHeight - WORKSPACE_DOCK.height - WORKSPACE_DOCK.bottomGap + 8,
-        )
-      : bottom;
+    phoneSidebar && !showsPill ? Math.max(bottom, windowKeyboardHeight + 8) : bottom;
   const pillHidden = phoneSidebar && showsPill && windowKeyboardHeight > 0;
   const reportClearance = (measuredHeight?: number) => {
     const height = measuredHeight ?? pillHeight.current;
