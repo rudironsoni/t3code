@@ -148,6 +148,17 @@ it("opens a subagent from the Agents sheet without replacing the parent thread",
   });
 });
 
+it("opens a thread's previews in its panel window where there is no column, but not its threads", () => {
+  using screen = setup(false, false, false);
+  const terminal = { type: "terminal", ...screen.source } as const;
+  expect(screen.open(terminal)).toBe(true);
+  expect(screen.state.routes.at(-1)).toMatchObject({
+    key: screen.parentKey,
+    params: { ...screen.source, inspector: terminal },
+  });
+  expect(screen.open({ type: "thread", ...screen.source, threadId: "child" })).toBe(false);
+});
+
 it.each(["main chat", "parent chat", "delegate"])(
   "returns from a file opened in the %s to the original chat in one action",
   (origin) => {
