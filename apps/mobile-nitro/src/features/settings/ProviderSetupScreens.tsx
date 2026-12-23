@@ -92,6 +92,8 @@ export function providerStatusLabel(kind: ProviderStatusKind, m: MessageResolver
   switch (kind) {
     case "off":
       return m(msg("Turned off"));
+    case "checking":
+      return m(msg("Checking…"));
     case "notInstalled":
       return m(msg("Not installed"));
     case "notSignedIn":

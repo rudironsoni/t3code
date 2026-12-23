@@ -126,6 +126,8 @@ export function ProviderSetup({
     switch (providerStatusKind(provider)) {
       case "off":
         return gt`Turned off`;
+      case "checking":
+        return gt`Checking…`;
       case "notInstalled":
         return gt`Not installed`;
       case "notSignedIn":

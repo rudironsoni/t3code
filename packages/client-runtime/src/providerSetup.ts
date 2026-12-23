@@ -18,6 +18,7 @@ import * as Schema from "effect/Schema";
 
 import { providerClients } from "./providerClients.ts";
 import { deriveAvailableInstanceId, deriveInstanceId } from "./providerInstanceIds.ts";
+import { isProviderCheckPending } from "./state/providerInstanceDisplay.ts";
 
 export const ACP_REGISTRY = ProviderDriverKind.make("acpRegistry");
 
@@ -49,6 +50,7 @@ export function listedProviders(
 
 export type ProviderStatusKind =
   | "off"
+  | "checking"
   | "notInstalled"
   | "notSignedIn"
   | "ready"
@@ -58,6 +60,8 @@ export type ProviderStatusKind =
 
 export function providerStatusKind(provider: ServerProvider): ProviderStatusKind {
   if (!provider.enabled) return "off";
+  // An ACP Registry agent that is not prepared looks the same as a pending check, for good.
+  if (provider.driver !== ACP_REGISTRY && isProviderCheckPending(provider)) return "checking";
   if (!provider.installed) return "notInstalled";
   if (provider.auth.status === "unauthenticated") return "notSignedIn";
   if (provider.status === "ready" && provider.availability !== "unavailable") return "ready";
