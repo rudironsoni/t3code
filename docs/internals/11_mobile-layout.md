@@ -16,8 +16,9 @@
   panel](../../apps/mobile/src/features/layout/side-panel.tsx) that keeps its panes while hidden. In portrait
   the page slides aside, a strip of it closes the panel, and what the panel opens closes it. In landscape the
   page narrows only once the panel covers it, so it never reflows mid-slide.
-- A pane's Maximize grows that panel, or iOS's inspector column, over the window in place instead of opening
-  the surface's own route, and every Back restores it before going anywhere else.
+- The panel's bar, not its panes, ends with Maximize on every tab. It grows that panel, or iOS's inspector
+  column, over the window in place instead of opening the surface's own route, and every Back restores it
+  before going anywhere else.
 - Push a page opened from a panel with `fromPanel: true` and declare no panes on it: the panel stays as it was
   beside it, and the page's header carries the panel's only toggle.
 - Keep the brand in `headerTitle` or UIKit can turn it into Back. Preserve the

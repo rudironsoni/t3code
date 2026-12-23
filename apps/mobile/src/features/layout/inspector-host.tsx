@@ -1,5 +1,6 @@
+import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { useGT } from "gt-react-native";
-import { useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import { use, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { StyleSheet } from "react-native";
 import Animated from "react-native-reanimated";
 import { Split, Stack } from "react-native-screens";
@@ -13,8 +14,10 @@ import { WorkspaceSlotOptionsContext } from "../../native/v5-workspace-context";
 import { WORKSPACE_PANE_CSS_EASING, WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
 import {
   InspectorCloseContext,
+  InspectorMaximizeContext,
   InspectorStripContext,
   useInspectorBarSlot,
+  useInspectorMaximizeIcon,
   type InspectorBarStore,
 } from "./inspector-bar-store";
 import {
@@ -23,12 +26,19 @@ import {
   type InspectorPane,
 } from "./inspector-panes";
 
+type HeaderItems = NonNullable<NativeStackNavigationOptions["unstable_headerRightItems"]>;
+
 // A pane without an AppBar has no bar; one with it gets the glass the workspace's screens get.
 const PANE_HEADER_OPTIONS = { ...GLASS_HEADER_OPTIONS, headerShown: false };
 
 function PaneHeader(props: { readonly store: InspectorBarStore; readonly strip: ReactNode }) {
+  const gt = useGT();
   const options = useSyncExternalStore(props.store.subscribe, props.store.getSnapshot);
   const strip = props.strip;
+  const panel = use(InspectorMaximizeContext);
+  const maximize = useInspectorMaximizeIcon();
+  const rightItems = (options as { unstable_headerRightItems?: HeaderItems } | undefined)
+    ?.unstable_headerRightItems;
   // Its own search identity, so opening the inspector doesn't morph the sidebar's search into it.
   return (
     <V5StackHeader
@@ -44,6 +54,24 @@ function PaneHeader(props: { readonly store: InspectorBarStore; readonly strip: 
               headerTitle: () => strip,
               headerTitleMenu: undefined,
               unstable_headerSubtitle: undefined,
+            }
+          : undefined),
+        // Every tab's bar ends with the panel's Maximize, after the pane's own items. The first
+        // trailing item sits at the bar's far end.
+        ...(strip && panel
+          ? {
+              unstable_headerRightItems: (itemProps: Parameters<HeaderItems>[0]) => [
+                {
+                  type: "button" as const,
+                  identifier: "inspector-maximize",
+                  label: "",
+                  accessibilityLabel: maximize.maximized ? gt`Restore panel` : gt`Maximize`,
+                  icon: { type: "sfSymbol" as const, name: maximize.icon },
+                  onPress: panel.toggle,
+                  sharesBackground: false,
+                },
+                ...(rightItems?.(itemProps) ?? []),
+              ],
             }
           : undefined),
       }}

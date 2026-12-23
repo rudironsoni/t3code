@@ -11,7 +11,9 @@ import { useAdaptiveWorkspaceLayout } from "../../features/layout/adaptive-works
 import {
   InspectorBackContext,
   InspectorCloseContext,
+  InspectorMaximizeContext,
   InspectorStripContext,
+  useInspectorMaximizeIcon,
 } from "../../features/layout/inspector-bar-store";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { AndroidHeaderIconButton, AndroidScreenHeader } from "./AndroidScreenHeader.android";
@@ -96,9 +98,11 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
   const closeInspector = use(InspectorCloseContext);
   const inspectorStrip = use(InspectorStripContext);
   const inspectorBack = closeInspector !== null ? use(InspectorBackContext) : null;
+  const inPanel = closeInspector !== null && Boolean(inspectorStrip);
+  const panelMaximize = inPanel ? use(InspectorMaximizeContext) : null;
+  const maximize = useInspectorMaximizeIcon();
   // A side panel's tabs stand in for the pane's title, so the panel keeps one bar.
-  const ownTitleContent =
-    closeInspector !== null && inspectorStrip ? inspectorStrip : props.titleContent;
+  const ownTitleContent = inPanel ? inspectorStrip : props.titleContent;
   // A bottom sheet owns the pull at its top, so refresh needs a button there.
   const inBottomSheet = use(BottomSheetContext);
   const inline = search?.mode === "inline";
@@ -208,6 +212,14 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
       )}
     </AndroidAnchoredMenu>
   ));
+  // Every tab of the panel ends its bar with the panel's Maximize.
+  const maximizeButton = panelMaximize ? (
+    <AndroidHeaderIconButton
+      accessibilityLabel={maximize.maximized ? gt`Restore panel` : gt`Maximize`}
+      icon={maximize.icon}
+      onPress={panelMaximize.toggle}
+    />
+  ) : null;
   const confirmButton = props.confirm ? (
     <View className="self-center">
       <Button
@@ -273,11 +285,12 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
       }
       trailing={
         // An empty trailing host takes the bar's width from the tab strip.
-        menuView?.length || props.trailing || props.confirm ? (
+        menuView?.length || props.trailing || props.confirm || maximizeButton ? (
           <>
             {menuView}
             {props.trailing}
             {confirmButton}
+            {maximizeButton}
           </>
         ) : undefined
       }
