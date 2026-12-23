@@ -7,6 +7,8 @@ import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import { useNavigation, useNavigationState } from "@react-navigation/native";
 import { use } from "react";
+import { Platform } from "react-native";
+import { KeyboardController } from "react-native-keyboard-controller";
 
 import { scopedThreadKey } from "../../../lib/scopedEntities";
 import { uuidv4 } from "../../../lib/uuid";
@@ -54,8 +56,11 @@ export function WorkspaceThreadSidebar(props: { readonly width?: number }) {
   const selectDetail = useSelectWorkspaceDetail();
   const openThreadPullRequests = useOpenThreadPullRequests();
   const selectedThread = useNavigationState(selectedThreadKey);
-  const selectThreadRoute = (params: ReactNavigation.RootParamList["Thread"]) =>
+  const selectThreadRoute = (params: ReactNavigation.RootParamList["Thread"]) => {
+    // The search's keyboard would cover the composer of the thread it found; Android closes it itself.
+    if (Platform.OS === "ios") void KeyboardController.dismiss();
     selectDetail({ name: "Thread", params });
+  };
   const { openPendingTask } = usePendingTaskListActions(selectThreadRoute);
   // A retained Android tab pane keeps this list mounted while another tab is shown.
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
