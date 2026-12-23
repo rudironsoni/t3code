@@ -255,11 +255,12 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
   const nativePopup =
     local === null || anchor === null || anchor.keyboardWasVisible ? null : (
       <MenuPopup
-        // Compose aligns to the trigger's start if it fits; hinge-safe triggers keep menus on their side.
+        // Anchored to the placed menu's own span: Compose only tries the trigger's start and end, and a
+        // trigger mid-bar (the tab strip's +) fits neither, so it fell to the window's edge.
         anchor={{
-          x: windowHinge ? left - local.x : 0,
+          x: left - local.x,
           y: 0,
-          width: windowHinge ? menuWidth : local.width,
+          width: menuWidth,
           height: local.height,
         }}
         menuWidth={menuWidth}
