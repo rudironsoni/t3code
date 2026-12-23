@@ -34,8 +34,12 @@ function PaneHeader(props: { readonly store: InspectorBarStore; readonly strip: 
       options={{
         ...PANE_HEADER_OPTIONS,
         ...options,
+        // The strip is how the panel moves between tabs, so its bar shows from a pane's first frame
+        // and stays while the pane's AppBar is unmounted (Agents and Background work while hidden),
+        // instead of UIKit sliding it back in when the AppBar returns.
         ...(strip
           ? {
+              headerShown: true,
               headerTitle: () => strip,
               headerTitleMenu: undefined,
               unstable_headerSubtitle: undefined,
