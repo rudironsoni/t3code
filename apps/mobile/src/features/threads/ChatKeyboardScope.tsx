@@ -1,4 +1,4 @@
-import { createContext, use, useEffect, useState, type ReactNode } from "react";
+import { createContext, use, useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { Platform } from "react-native";
 import {
   KeyboardContext,
@@ -23,6 +23,7 @@ import {
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
 } from "../layout/adaptive-workspace-context";
+import { useWorkspaceTabsSelector } from "../layout/workspace/WorkspaceTabsContext";
 
 type KeyboardEvent = NativeEvent & { readonly eventName: string };
 type KeyboardListener = {
@@ -61,6 +62,14 @@ function SharedKeyboardScope(props: { readonly children: ReactNode }) {
   const { height: windowHeight, progress: windowProgress } = keyboard.reanimated;
   const { layout } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
+  const pad = useDeviceType() === "pad";
+  // The iPad's search opens from a button, and UIKit replaces its field while it expands, so the
+  // measured frame can stay wrong for as long as the field has focus. Its own focus events decide.
+  const searching =
+    useWorkspaceTabsSelector(
+      (state) => pad && state.tabs[state.selectedTab].searchMode === "active",
+    ) === true;
+  const sidebarSearching = useSharedValue(searching);
   const columnRef = useAnimatedRef<Animated.View>();
   // A thread opened from the sidebar's results mounts with the keyboard already up.
   const [initial] = useState(() => {
@@ -74,11 +83,15 @@ function SharedKeyboardScope(props: { readonly children: ReactNode }) {
     };
   });
   const [ownsKeyboard, setOwnsKeyboard] = useState(initial.owns);
-  const searchHidden = layout.usesSplitView && !panes.primarySidebarVisible && !ownsKeyboard;
+  const sidebarHidden = layout.usesSplitView && !panes.primarySidebarVisible;
+  // Only as the sidebar hides: UIKit's edge swipe brings it back without `panes` hearing of it.
+  const closeSearchKeyboard = useEffectEvent(() => {
+    if (!ownsKeyboard) void KeyboardController.dismiss();
+  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the native keyboard of a search whose sidebar was hidden, which would cover the composer
   useEffect(() => {
-    if (searchHidden) void KeyboardController.dismiss();
-  }, [searchHidden]);
+    if (sidebarHidden) closeSearchKeyboard();
+  }, [sidebarHidden]);
   const owns = useSharedValue(initial.owns);
   const height = useSharedValue(initial.height);
   const progress = useSharedValue(initial.progress);
@@ -96,9 +109,16 @@ function SharedKeyboardScope(props: { readonly children: ReactNode }) {
   // Blurring reports no field; the last owner then keeps the keyboard until it has closed.
   const findOwner = () => {
     "worklet";
-    const input = focusedInput.get()?.layout;
+    const field = focusedInput.get();
+    // React Native tags its own fields; the native search field has no tag.
+    if (field && field.target <= 0 && sidebarSearching.get()) {
+      setOwner(false);
+      return;
+    }
+    const input = field?.layout;
     const column = input ? measure(columnRef) : null;
-    if (input && column) setOwner(input.absoluteX + input.width > column.pageX + 1);
+    // Until those events arrive, the left edge is the part an expanding field gets right.
+    if (input && column) setOwner(input.absoluteX + (pad ? 0 : input.width) > column.pageX + 1);
   };
   const send = (event: KeyboardEvent) => {
     "worklet";
@@ -153,17 +173,28 @@ function SharedKeyboardScope(props: { readonly children: ReactNode }) {
       if (event.height === 0) setOwner(true);
     },
   });
+  const settle = () => {
+    "worklet";
+    findOwner();
+    if (owns.get()) moveTo(windowHeight.get(), windowProgress.get());
+    else moveTo(0, 0);
+  };
   useAnimatedReaction(
     () => focusedInput.get(),
     () => {
       // A keyboard event for the same focus change arrives first and wins.
-      requestAnimationFrame(() => {
-        findOwner();
-        if (owns.get()) moveTo(windowHeight.get(), windowProgress.get());
-        else moveTo(0, 0);
-      });
+      requestAnimationFrame(settle);
     },
   );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the native search's focus to the UI thread, which moves the chat
+  useEffect(() => {
+    scheduleOnUI(() => {
+      "worklet";
+      if (sidebarSearching.get() === searching) return;
+      sidebarSearching.set(searching);
+      settle();
+    });
+  }, [searching, settle, sidebarSearching]);
 
   const setKeyboardHandlers: KeyboardAnimationContext["setKeyboardHandlers"] = (handler) => {
     // The provider reaches into Reanimated's handler the same way to register it.
