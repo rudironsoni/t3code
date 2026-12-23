@@ -2,7 +2,8 @@ import ExpoModulesCore
 import UIKit
 
 private final class WorkspaceTabBar: UITabBar {
-  var onContentLayout: ((CGRect) -> Void)?
+  /// The row of tabs, and whether the selected tab's pill reaches its neighbours' icons.
+  var onContentLayout: ((CGRect, Bool) -> Void)?
 
   override func layoutSubviews() {
     super.layoutSubviews()
@@ -17,7 +18,14 @@ private final class WorkspaceTabBar: UITabBar {
       return abs(size.width - $0.bounds.width) < 1 && abs(size.height - $0.bounds.height) < 1
     }
     let row = buttons.reduce(CGRect.null) { $0.union(convert($1.bounds, from: $1)) }
-    if !row.isNull { onContentLayout?(row) }
+    if !row.isNull { onContentLayout?(row, isCrowded(buttons)) }
+  }
+
+  // UIKit overlaps neighbouring tabs by a fixed amount, and draws the pill as wide as its tab.
+  private func isCrowded(_ buttons: [UIView]) -> Bool {
+    let frames = buttons.map { convert($0.bounds, from: $0) }.sorted { $0.midX < $1.midX }
+    guard let first = frames.first, let next = frames.first(where: { $0.midX - first.midX > 1 }) else { return false }
+    return first.width / 2 > next.midX - first.midX - 16
   }
 
   override func safeAreaInsetsDidChange() {
@@ -33,10 +41,72 @@ private final class WorkspaceTabBar: UITabBar {
   }
 }
 
+/// The tabs where UITabBar has too little room: the same glass, with a pill no wider than its tab.
+@available(iOS 26.0, *)
+private final class CrowdedTabBar: UIVisualEffectView, UIGestureRecognizerDelegate {
+  private final class Segments: UISegmentedControl {
+    override func layoutSubviews() {
+      super.layoutSubviews()
+      // The control's own gray track, which would show as a second capsule on the glass.
+      for case let track as UIImageView in subviews { track.isHidden = true }
+    }
+  }
+
+  private let segments = Segments()
+  var onSelect: ((Int) -> Void)?
+  var onReselect: ((Int) -> Void)?
+
+  init() {
+    let glass = UIGlassEffect(style: .regular)
+    glass.isInteractive = true
+    super.init(effect: glass)
+    cornerConfiguration = .capsule()
+    segments.setDividerImage(UIImage(), forLeftSegmentState: .normal, rightSegmentState: .normal, barMetrics: .default)
+    segments.selectedSegmentTintColor = UIColor { UIColor(white: 0, alpha: $0.userInterfaceStyle == .dark ? 0.7 : 0.09) }
+    segments.addAction(UIAction { [weak self] _ in
+      guard let self else { return }
+      onSelect?(segments.selectedSegmentIndex)
+    }, for: .valueChanged)
+    // A segmented control stays silent when its selected segment is tapped, which a tab bar reports.
+    let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
+    tap.cancelsTouchesInView = false
+    tap.delegate = self
+    segments.addGestureRecognizer(tap)
+    contentView.addSubview(segments)
+  }
+
+  required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+  func show(_ images: [UIImage], selected: Int?) {
+    if segments.numberOfSegments != images.count {
+      segments.removeAllSegments()
+      for (index, image) in images.enumerated() { segments.insertSegment(with: image, at: index, animated: false) }
+    } else {
+      for (index, image) in images.enumerated() { segments.setImage(image, forSegmentAt: index) }
+    }
+    segments.selectedSegmentIndex = selected ?? UISegmentedControl.noSegment
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    segments.frame = bounds.insetBy(dx: 8, dy: 8)
+  }
+
+  @objc private func tapped(_ tap: UITapGestureRecognizer) {
+    guard segments.numberOfSegments > 0, segments.bounds.width > 0 else { return }
+    let index = Int(tap.location(in: segments).x / segments.bounds.width * CGFloat(segments.numberOfSegments))
+    onReselect?(min(max(index, 0), segments.numberOfSegments - 1))
+  }
+
+  func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { true }
+}
+
 final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
   let onSelectionChange = EventDispatcher()
   let onCompose = EventDispatcher()
   private let tabBar = WorkspaceTabBar()
+  /// Stands in for `tabBar`, which stays laid out beneath it and still says where the row is.
+  private var crowdedTabBar: UIVisualEffectView?
   private let composeButton = UIButton(type: .system)
   private lazy var tabBarTrailing = tabBar.trailingAnchor.constraint(equalTo: trailingAnchor)
   private var itemsByTab: [String: UITabBarItem] = [:]
@@ -45,9 +115,17 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
   }
   var selectedTab = "threads" { didSet { updateSelection() } }
   var tabLabels: [String: String] = [:] {
-    didSet { itemsByTab.forEach { tab, item in item.accessibilityLabel = tabLabels[tab] } }
+    didSet {
+      itemsByTab.forEach { tab, item in item.accessibilityLabel = tabLabels[tab] }
+      updateCrowdedTabBar()
+    }
   }
-  var selectedColor: UIColor = .systemBlue { didSet { tabBar.tintColor = selectedColor } }
+  var selectedColor: UIColor = .systemBlue {
+    didSet {
+      tabBar.tintColor = selectedColor
+      updateCrowdedTabBar()
+    }
+  }
   var compact = false {
     didSet {
       tabBarTrailing.constant = showsCompose ? (compact ? -64 : -74) : 0
@@ -68,7 +146,10 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
     didSet { composeButton.accessibilityLabel = composeLabel }
   }
   var appearance = "light" {
-    didSet { overrideUserInterfaceStyle = appearance == "dark" ? .dark : .light }
+    didSet {
+      overrideUserInterfaceStyle = appearance == "dark" ? .dark : .light
+      updateCrowdedTabBar()
+    }
   }
 
   required init(appContext: AppContext? = nil) {
@@ -89,7 +170,10 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
     ])
     // UIKit's floating row changes with window geometry. Follow its laid-out items
     // instead of estimating their position from a second set of safe-area updates.
-    tabBar.onContentLayout = { [weak self] frame in self?.layoutCompose(alongside: frame) }
+    tabBar.onContentLayout = { [weak self] frame, crowded in
+      self?.layoutCompose(alongside: frame)
+      self?.layoutCrowdedTabBar(over: crowded ? frame : nil)
+    }
     composeButton.addAction(UIAction { [weak self] _ in self?.onCompose() }, for: .touchUpInside)
     composeButton.isHidden = true
     addSubview(composeButton)
@@ -144,9 +228,52 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
     composeButton.frame = CGRect(x: row.maxX + 16, y: row.midY - size / 2, width: size, height: size)
   }
 
+  private func layoutCrowdedTabBar(over frame: CGRect?) {
+    guard #available(iOS 26.0, *) else { return }
+    if let frame {
+      if crowdedTabBar == nil {
+        let bar = CrowdedTabBar()
+        bar.onSelect = { [weak self] index in
+          guard let self, tabs.indices.contains(index) else { return }
+          updateCrowdedTabBar(selected: index)
+          onSelectionChange(["tab": tabs[index]])
+        }
+        bar.onReselect = { [weak self] index in
+          guard let self, tabs.indices.contains(index), tabs[index] == selectedTab else { return }
+          onSelectionChange(["tab": selectedTab])
+        }
+        crowdedTabBar = bar
+        insertSubview(bar, belowSubview: composeButton)
+        updateCrowdedTabBar()
+      }
+      // The glass reaches 4 points past the row, as the tab bar's own does.
+      crowdedTabBar?.frame = convert(frame, from: tabBar).insetBy(dx: -4, dy: -4)
+    }
+    crowdedTabBar?.isHidden = frame == nil
+    tabBar.alpha = frame == nil ? 1 : 0
+  }
+
+  private func updateCrowdedTabBar(selected: Int? = nil) {
+    guard #available(iOS 26.0, *), let bar = crowdedTabBar as? CrowdedTabBar else { return }
+    let selected = selected ?? tabs.firstIndex(of: selectedTab)
+    // Segments don't tint their images by state.
+    let label = UIColor.label.resolvedColor(with: UITraitCollection(userInterfaceStyle: appearance == "dark" ? .dark : .light))
+    let images = tabs.enumerated().compactMap { index, tab -> UIImage? in
+      guard let item = itemsByTab[tab] else { return nil }
+      let image = (index == selected ? item.selectedImage ?? item.image : item.image)?
+        .withTintColor(index == selected ? selectedColor : label, renderingMode: .alwaysOriginal)
+      image?.accessibilityLabel = tabLabels[tab]
+      return image
+    }
+    bar.show(images, selected: selected)
+  }
+
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
     if showsCompose, let target = composeButton.hitTest(convert(point, to: composeButton), with: event) {
       return target
+    }
+    if let crowdedTabBar, !crowdedTabBar.isHidden {
+      return crowdedTabBar.hitTest(convert(point, to: crowdedTabBar), with: event)
     }
     return tabBar.hitTest(convert(point, to: tabBar), with: event)
   }
@@ -168,6 +295,7 @@ final class T3SidebarTabBarView: ExpoView, UITabBarDelegate {
   }
 
   private func updateSelection() {
+    updateCrowdedTabBar()
     guard let item = itemsByTab[selectedTab], tabBar.items?.contains(item) == true else { return }
     guard tabBar.selectedItem !== item else { return }
     tabBar.selectedItem = item
