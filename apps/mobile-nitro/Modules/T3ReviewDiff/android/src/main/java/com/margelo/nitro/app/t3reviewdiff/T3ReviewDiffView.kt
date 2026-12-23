@@ -350,8 +350,7 @@ class T3ReviewDiffView(context: Context) : FrameLayout(context) {
     } else if (pendingInitialScroll) {
       pendingInitialScroll = false
       val index = initialRowIndex.coerceIn(0, visibleRows.lastIndex)
-      val target = (canvasView.rowTop(index) - canvasView.height / 3).coerceAtLeast(0)
-      canvasView.setVerticalOffset(target)
+      canvasView.revealRow(index)
     }
     canvasView.setViewportEventsPaused(false)
   }
@@ -968,6 +967,23 @@ private class DiffCanvasView(context: Context) : View(context) {
   override fun onTouchEvent(event: MotionEvent): Boolean = gestureDetector.onTouchEvent(event)
 
   fun rowTop(index: Int): Int = rowOffsets[index.coerceIn(0, max(0, rowOffsets.size - 2))]
+
+  /** Shows the row clear of its file's sticky header and of the insets, with its current match. */
+  fun revealRow(index: Int) {
+    val row = rows[index]
+    val room = max(0, height - paddingTop - paddingBottom - (rowOffsets[index + 1] - rowOffsets[index]))
+    val headerHeight = if (row.kind == "file") 0 else style.fileHeaderHeightPx.toInt()
+    setVerticalOffset(rowOffsets[index] - min(max(headerHeight, room * 3 / 10), room))
+    if (row.id == searchMatches.currentRowId && searchMatches.currentStart >= 0) {
+      revealCode(drawing.codeWidth(row, searchMatches.currentStart, style))
+    }
+  }
+
+  private fun revealCode(x: Float) {
+    val visible = width - style.changeBarWidthPx - style.gutterWidthPx - style.codePaddingPx
+    if (x >= horizontalOffset && x <= horizontalOffset + visible * 0.8f) return
+    setHorizontalOffset((x - visible * 0.3f).toInt())
+  }
 
   fun setVerticalOffset(value: Int) {
     val maxOffset = maxVerticalOffset()
