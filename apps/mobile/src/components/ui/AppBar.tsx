@@ -291,21 +291,8 @@ export function AppBar(props: AppBarProps) {
           ) : null}
         </Toolbar>
       ) : null}
-      {actions.length ||
-      visibleMenus.length ||
-      props.trailing ||
-      props.confirm ||
-      closeInspector ? (
+      {actions.length || visibleMenus.length || props.trailing || props.confirm ? (
         <Toolbar placement="right">
-          {/* UIKit draws the first trailing item at the far end, mirroring the sidebar toggle. */}
-          {closeInspector && !tabWindow ? (
-            <ScreenHeaderButton
-              accessibilityLabel={gt`Close inspector`}
-              icon="sidebar.right"
-              onPress={closeInspector}
-              separateBackground
-            />
-          ) : null}
           {actions.map(({ loading, ...action }) =>
             loading ? (
               <Toolbar.Custom key={action.accessibilityLabel}>
