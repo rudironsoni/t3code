@@ -5,6 +5,8 @@ export interface InspectorPane {
   readonly render: () => ReactNode;
   /** Opening one of these panes soon mounts the others too, so switching between them is instant. */
   readonly prewarm?: boolean;
+  /** Drawn over the panes without it, as a preview over the list it was opened from. */
+  readonly over?: boolean;
 }
 
 /** What a route shows in the workspace's inspector: its panes and the one on screen. */
