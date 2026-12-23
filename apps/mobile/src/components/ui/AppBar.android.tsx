@@ -12,7 +12,6 @@ import {
   InspectorBackContext,
   InspectorCloseContext,
   InspectorStripContext,
-  InspectorTabWindowContext,
 } from "../../features/layout/inspector-bar-store";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { AndroidHeaderIconButton, AndroidScreenHeader } from "./AndroidScreenHeader.android";
@@ -97,8 +96,6 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
   const closeInspector = use(InspectorCloseContext);
   const inspectorStrip = use(InspectorStripContext);
   const inspectorBack = closeInspector !== null ? use(InspectorBackContext) : null;
-  // A phone's tab window fills the screen, so it goes back from the leading edge.
-  const tabWindow = inspectorBack !== null && use(InspectorTabWindowContext);
   // A side panel's tabs stand in for the pane's title, so the panel keeps one bar.
   const ownTitleContent =
     closeInspector !== null && inspectorStrip ? inspectorStrip : props.titleContent;
@@ -276,7 +273,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
       }
       trailing={
         // An empty trailing host takes the bar's width from the tab strip.
-        menuView?.length || props.trailing || props.confirm || (closeInspector && !tabWindow) ? (
+        menuView?.length || props.trailing || props.confirm ? (
           <>
             {menuView}
             {props.trailing}
