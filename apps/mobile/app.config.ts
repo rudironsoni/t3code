@@ -511,7 +511,8 @@ const config: ExpoConfig = {
       tracesToken: repoEnv.EXPO_PUBLIC_OTLP_TRACES_TOKEN ?? null,
     },
     eas: {
-      ...(projectId ? { projectId } : {}),
+      // expo-observe crashes at launch on Android when this is missing, so unlinked builds carry a nil ID.
+      projectId: projectId || "00000000-0000-0000-0000-000000000000",
       observe: { endpointUrl: observeEndpointUrl },
     },
   },
