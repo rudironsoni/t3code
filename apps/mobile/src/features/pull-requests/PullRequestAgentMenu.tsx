@@ -1,11 +1,10 @@
 import type { PullRequestChatSubject } from "@t3tools/client-runtime/pull-request-handoff";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { Menu } from "../../components/ui/Menu";
-import { pullRequestAgentSubactions, pullRequestAgentThreadActions } from "./pullRequestAgentTasks";
 import {
   pullRequestHandoffDestination,
   type PullRequestHandoffDestination,
@@ -20,8 +19,8 @@ interface HandoffAction {
 }
 
 /**
- * Actions that end in an agent's composer. Opened from a thread they go to its chat; otherwise each
- * one offers the threads linked to the change request, or a new one.
+ * Actions that end in an agent's composer. Each one offers the chat the change request was opened
+ * from, the threads linked to it, and a new one.
  */
 export function PullRequestHandoffMenu(props: {
   readonly agent: PullRequestHandoffs;
@@ -29,10 +28,8 @@ export function PullRequestHandoffMenu(props: {
   readonly children: ReactNode;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const { agent } = props;
   if (!agent.available) return null;
-  const choose = agent.origin === null && agent.threads.length > 0;
   return (
     <Menu
       accessibilityLabel={gt`AI helpers`}
@@ -40,21 +37,13 @@ export function PullRequestHandoffMenu(props: {
         id: action.id,
         title: action.title,
         image: action.icon,
-        ...(choose
-          ? {
-              subactions: pullRequestAgentSubactions(
-                pullRequestAgentThreadActions(agent.threads, action.id, agent.canAsk, m),
-                Platform.OS === "android",
-                m,
-              ),
-            }
-          : {}),
+        ...(agent.choose ? { subactions: agent.threadActions(action.id) } : {}),
       }))}
       onPressAction={({ nativeEvent }) => {
         const [id] = nativeEvent.event.split(":");
         props.actions
           .find((action) => action.id === id)
-          ?.run(pullRequestHandoffDestination(agent, nativeEvent.event));
+          ?.run(pullRequestHandoffDestination(nativeEvent.event));
       }}
     >
       {props.children}
@@ -71,32 +60,26 @@ export function PullRequestHandoffPress(props: {
   readonly run: (destination: PullRequestHandoffDestination) => void;
   readonly children: ReactNode;
 }) {
-  const m = useMessages();
   const { agent } = props;
-  const choose = agent.origin === null && agent.threads.length > 0;
   const control = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel}
       accessibilityState={{ disabled: agent.busy }}
       disabled={agent.busy}
-      onPress={choose ? undefined : () => props.run(agent.origin === null ? "new" : "origin")}
+      onPress={agent.choose ? undefined : () => props.run("new")}
       className={`${props.className} active:opacity-70`}
     >
       {props.children}
     </Pressable>
   );
-  if (!choose || agent.busy) return control;
+  if (!agent.choose || agent.busy) return control;
   return (
     <Menu
       title={props.accessibilityLabel}
-      actions={pullRequestAgentSubactions(
-        pullRequestAgentThreadActions(agent.threads, props.kind, agent.canAsk, m),
-        Platform.OS === "android",
-        m,
-      )}
+      actions={agent.threadActions(props.kind)}
       onPressAction={({ nativeEvent }) =>
-        props.run(pullRequestHandoffDestination(agent, nativeEvent.event))
+        props.run(pullRequestHandoffDestination(nativeEvent.event))
       }
     >
       {control}

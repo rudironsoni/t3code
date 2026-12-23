@@ -6827,6 +6827,7 @@
   "6412eceb5b20f04d": "Zachowaj commity i dodaj commit scalenia.",
   "150f968e128f81fd": "Dodaj commity bez commita scalenia.",
   "f540512317e4ec1a": "Dodaj commity takimi, jakie są. Wymaga, aby gałąź zawierała bazę.",
+  "30b4bbcb8cf6365d": "Bieżący czat",
   "96e36e0333af5535": "Wątki dokończone",
   "d640091c26cf252c": "Wideo",
   "89225c450ff7f5a6": ["Część zawartości plików jest niedostępna. Otwórz ", ["term", "select", { "cr": "zgłoszenie zmiany", "mr": "merge request", "other": "pull request" }], " u jego dostawcy, aby zobaczyć pełne zmiany."],

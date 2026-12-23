@@ -6152,6 +6152,7 @@
   "6412eceb5b20f04d": "Behåll commits och lägg till en merge-commit.",
   "150f968e128f81fd": "Lägg till commits utan en merge-commit.",
   "f540512317e4ec1a": "Lägg till commits som de är. Kräver att grenen innehåller basen.",
+  "30b4bbcb8cf6365d": "Aktuell chatt",
   "96e36e0333af5535": "Klara trådar",
   "d640091c26cf252c": "Video",
   "89225c450ff7f5a6": ["En del filinnehåll är inte tillgängligt. Öppna ", ["term", "select", { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }], " hos leverantören för att se alla ändringar."],
