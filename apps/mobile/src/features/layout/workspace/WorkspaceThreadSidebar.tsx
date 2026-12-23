@@ -18,6 +18,7 @@ import { openSettings } from "../../settings/settings-navigation";
 import { ThreadNavigationSidebar } from "../../threads/ThreadNavigationSidebar";
 import { useOpenThreadPullRequests } from "../../threads/use-open-thread-pull-requests";
 import { useSelectWorkspaceDetail } from "./useSelectWorkspaceDetail";
+import { usePhoneSidebarDock } from "./useSystemWorkspaceTabBar";
 import { useSidebarThreadSearch } from "./useSidebarThreadSearch";
 import { readNewThreadProject } from "../../../state/new-thread-project";
 
@@ -52,6 +53,7 @@ export function WorkspaceThreadSidebar(props: { readonly width?: number }) {
   const { layout, revealPrimarySidebar, openWorkspaceTab } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
   const panel = use(SidePanelContext);
+  const dock = usePhoneSidebarDock();
   const search = useSidebarThreadSearch();
   const selectDetail = useSelectWorkspaceDetail();
   const openThreadPullRequests = useOpenThreadPullRequests();
@@ -70,7 +72,7 @@ export function WorkspaceThreadSidebar(props: { readonly width?: number }) {
       visible={panes.primarySidebarVisible && tabActive}
       onRequestVisibility={revealPrimarySidebar}
       selectedThreadKey={selectedThread}
-      onOpenSettings={() => openWorkspaceTab("settings")}
+      {...(dock ? {} : { onOpenSettings: () => openWorkspaceTab("settings") })}
       onOpenEnvironmentSettings={() => openSettings(navigation, "SettingsEnvironments")}
       onNewThreadInProject={(folderProject: EnvironmentProject) => {
         const project = readNewThreadProject(folderProject);

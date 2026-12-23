@@ -114,6 +114,8 @@ import {
 } from "./thread-list-shelf-anchor";
 import { useThreadListScrollAnchor } from "./thread-list-scroll-anchor";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
+import { WORKSPACE_DOCK } from "../layout/workspace/workspace-tabs-state";
+import { usePhoneSidebarDock } from "../layout/workspace/useSystemWorkspaceTabBar";
 import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { RecentSearchList } from "../home/RecentSearchList";
@@ -135,7 +137,8 @@ interface ThreadNavigationSidebarProps {
   readonly width: number;
   readonly visible: boolean;
   readonly selectedThreadKey: string | null;
-  readonly onOpenSettings: () => void;
+  /** Left out where the tab bar under the list has Settings. */
+  readonly onOpenSettings?: () => void;
   readonly onOpenEnvironmentSettings: () => void;
   readonly onNewThreadOnBranch: (thread: EnvironmentThreadShell) => void;
   readonly onNewThreadInProject: (project: EnvironmentProject) => void;
@@ -448,7 +451,12 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         ]
       : threadListItems;
   const listItems: readonly SidebarListItem[] = insertThreadListShelfSpacer(baseListItems);
-  const iosListPaddingBottom = Math.max(noticeClearance, Math.max(insets.bottom, 16) + 16);
+  const phoneDock = usePhoneSidebarDock();
+  const iosListPaddingBottom = phoneDock
+    ? // The list runs under the phone's tab bar; UIKit adds the home indicator's inset itself.
+      Math.max(noticeClearance, WORKSPACE_DOCK.height + WORKSPACE_DOCK.bottomGap + 32) -
+      insets.bottom
+    : Math.max(noticeClearance, Math.max(insets.bottom, 16) + 16);
   const androidListPaddingBottom = Math.max(
     // The list ends this inset above the bottom the notice measures from.
     noticeClearance - insets.bottom,
@@ -793,7 +801,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     <WorkspaceListHeader
       accessibilityLabel={gt`${{ appName: "T3 Code" }}, Threads`}
       onOpenEnvironments={props.onOpenEnvironmentSettings}
-      onOpenSettings={props.onOpenSettings}
+      {...(props.onOpenSettings ? { onOpenSettings: props.onOpenSettings } : {})}
       search={{
         value: props.searchQuery,
         onChangeText: props.onSearchQueryChange,
