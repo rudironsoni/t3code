@@ -448,6 +448,15 @@ public final class TerminalSurfaceView: UIView, UITextFieldDelegate, UIEditMenuI
     resizeSurface()
   }
 
+  // UIKit's own resign, once the view is already out of the window (a side panel unmounted by a
+  // rotation), leaves the window's keyboard layout guide at the keyboard's height.
+  public override func willMove(toWindow newWindow: UIWindow?) {
+    if newWindow == nil, inputField.isFirstResponder {
+      inputField.resignFirstResponder()
+    }
+    super.willMove(toWindow: newWindow)
+  }
+
   public override func didMoveToWindow() {
     super.didMoveToWindow()
 
