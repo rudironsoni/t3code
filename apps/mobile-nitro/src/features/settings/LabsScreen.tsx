@@ -66,6 +66,10 @@ export function LabsScreen() {
   const noticeDismissed = useAtomValue(preferencesAtom, (prefs) => prefs.labsWarningAccepted);
   const groupTint = useAtomValue(preferencesAtom, (prefs) => prefs.sidebarThreadGroupTint);
   const boringSidebarEnabled = useAtomValue(preferencesAtom, (prefs) => prefs.boringSidebarEnabled);
+  const boringSidebarMultilineRows = useAtomValue(
+    preferencesAtom,
+    (prefs) => prefs.boringSidebarMultilineRows,
+  );
   const environments = useConnectedEnvironments();
   const threadGroups = environments.filter(
     (entry) => entry.config.environment.capabilities.threadGroups,
@@ -93,6 +97,18 @@ export function LabsScreen() {
           value={boringSidebarEnabled}
           onChange={(value) => void savePreferences({ boringSidebarEnabled: value })}
         />
+        {boringSidebarEnabled ? (
+          <ToggleRow
+            title={m(msg("Two-line folder rows"))}
+            description={m(
+              msg(
+                "Show folder threads on two lines: the title, then the items you place in Thread rows.",
+              ),
+            )}
+            value={boringSidebarMultilineRows}
+            onChange={(value) => void savePreferences({ boringSidebarMultilineRows: value })}
+          />
+        ) : null}
         <ToggleRow
           title={m(msg("Group color background"))}
           value={groupTint}
