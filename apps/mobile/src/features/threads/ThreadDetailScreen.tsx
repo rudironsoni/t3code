@@ -1156,12 +1156,21 @@ function ThreadDetailBody(
   const [findFocused, setFindFocused] = useState(false);
   if (!props.findOpen && findFocused) setFindFocused(false);
   if (find.result === null && landedFindMatch !== null) setLandedFindMatch(null);
-  // Turning the device re-wraps the feed and moves the keyboard, so find lands its match again
-  // until both settle, unless the feed has since been moved off it.
+  // The match the feed was moved off: by a drag, a send, or a scroll to the latest message.
+  const [leftFindMatch, setLeftFindMatch] = useState<typeof foundMatch>(null);
+  // The keyboard lifts a feed at its end, which would carry find's match off the top, so the feed
+  // holds still while it is on one. It also holds until that keyboard is gone: undoing a lift that
+  // never happened would leave the feed short of its end.
+  const [holdsFeedForFind, setHoldsFeedForFind] = useState(false);
+  const findHasFeed = foundMatch !== null && foundMatch !== leftFindMatch;
+  if (findHasFeed !== holdsFeedForFind && (findHasFeed || !isKeyboardVisible)) {
+    setHoldsFeedForFind(findHasFeed);
+  }
+  // Turning the device re-wraps the feed, and it or a tap on the find field moves the keyboard, so
+  // find lands its match again until both settle, unless the feed has since been moved off it.
   const [turningFindMatch, setTurningFindMatch] = useState<typeof foundMatch>(null);
-  const leftFindMatch = useRef<typeof foundMatch>(null);
   const leaveFindMatch = () => {
-    leftFindMatch.current = foundMatch;
+    setLeftFindMatch(foundMatch);
     setTurningFindMatch(null);
   };
   // Following new output moves the feed off the match too. The turn itself can shift it before this
@@ -1177,13 +1186,31 @@ function ThreadDetailBody(
     const bottom = top + (state.sizeAtIndex(index) ?? 0);
     return bottom > -state.scrollLength && top < state.scrollLength * 2;
   };
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- times out the turn once the width stops changing
+  const handleFindFocusChange = (focused: boolean) => {
+    setFindFocused(focused);
+    if (!focused || foundMatch === null) return;
+    const list = listRef.current;
+    const state = list?.getState();
+    const row = state?.data.find((entry) =>
+      threadFeedEntryMatchesSource(entry, foundMatch.entryId),
+    );
+    const anchor = row && list?.anchorVisibleContent({ key: row.id, hold: false });
+    if (!state || !anchor) return;
+    // A match still on screen stays there above the keyboard, even after a drag, which is also how
+    // the keyboard gets hidden. One that scrolling or new output took off screen stays off.
+    const top = -anchor.offset;
+    if (top >= navigationHeaderHeight + findBarHeight && top < state.scrollLength) {
+      setLeftFindMatch(null);
+      setTurningFindMatch(foundMatch);
+    }
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- times out the turn once the width and the find field's focus stop changing
   useEffect(() => {
     if (turningFindMatch === null) return;
     const timer = setTimeout(() => setTurningFindMatch(null), FIND_TURN_SETTLE_MS);
     return () => clearTimeout(timer);
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Another width restarts the wait.
-  }, [turningFindMatch, screenWidth]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Another width or focus restarts the wait.
+  }, [turningFindMatch, screenWidth, findFocused]);
   const findMatch =
     foundMatch !== landedFindMatch || foundMatch === turningFindMatch ? foundMatch : null;
   const jumpEntryId = jumpMessageId ?? findMatch?.entryId ?? null;
@@ -1393,7 +1420,7 @@ function ThreadDetailBody(
     if (
       screenWidth !== null &&
       Math.abs(screenWidth - width) > 1 &&
-      foundMatch !== leftFindMatch.current &&
+      foundMatch !== leftFindMatch &&
       findMatchNearby()
     ) {
       setTurningFindMatch(foundMatch);
@@ -1812,9 +1839,15 @@ function ThreadDetailBody(
   const handleScrollToEnd = () => {
     void Haptics.selectionAsync();
     leaveFindMatch();
-    void scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false }).catch(() => {
-      freeze.set(false);
-    });
+    void scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false })
+      // At its end above the keyboard, the feed is where a lift would have put it. Android undoes
+      // the lift it recorded instead, so there the hold lasts until the keyboard is gone.
+      .then(() => {
+        if (Platform.OS === "ios") setHoldsFeedForFind(false);
+      })
+      .catch(() => {
+        freeze.set(false);
+      });
   };
 
   const showScrollToEndButton = !props.draftMode && contentPresentationKind === "ready" && !isAtEnd;
@@ -1936,6 +1969,7 @@ function ThreadDetailBody(
     jumpToEntryId: jumpEntryLoaded ? jumpEntryId : null,
     onJumpedToEntry: finishJump,
     onUserScroll: leaveFindMatch,
+    holdsStillForKeyboard: holdsFeedForFind,
     findEntryId: find.result?.match?.entryId,
     topOverlayHeight: props.findOpen ? findBarHeight : 0,
     // A native content inset already clears the header and the find bar.
@@ -2506,7 +2540,7 @@ function ThreadDetailBody(
         >
           <ThreadFindBar
             find={find}
-            onFocusChange={setFindFocused}
+            onFocusChange={handleFindFocusChange}
             onClose={() => {
               Keyboard.dismiss();
               props.onCloseFind?.();
