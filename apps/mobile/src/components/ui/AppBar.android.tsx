@@ -281,13 +281,6 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
             {menuView}
             {props.trailing}
             {confirmButton}
-            {closeInspector && !tabWindow ? (
-              <AndroidHeaderIconButton
-                accessibilityLabel={gt`Close inspector`}
-                icon="sidebar.right"
-                onPress={closeInspector}
-              />
-            ) : null}
           </>
         ) : undefined
       }
