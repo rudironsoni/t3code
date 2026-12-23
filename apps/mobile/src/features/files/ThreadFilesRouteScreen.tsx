@@ -126,6 +126,8 @@ function FileHeader(props: {
   readonly subtitle: string;
   readonly activeMode: string;
   readonly fileInspectorSupported: boolean;
+  /** Opened from the thread's panel, whose tabs stay beside the file in place of a navigator. */
+  readonly fromPanel: boolean;
   readonly onBack: () => void;
   readonly onReturnToThread: () => void;
   readonly actions: ReadonlyArray<{
@@ -138,8 +140,9 @@ function FileHeader(props: {
 }) {
   const { toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
   const gt = useGT();
-  const { panes } = useWorkspacePaneState();
+  const { panes, inspectorSheetOpen } = useWorkspacePaneState();
   const modes = props.actions.filter(({ inline }) => inline);
+  const panelShown = props.fileInspectorSupported ? panes.auxiliaryPaneVisible : inspectorSheetOpen;
   return (
     <AppBar
       title={props.title}
@@ -156,14 +159,18 @@ function FileHeader(props: {
           : undefined
       }
       actions={
-        props.fileInspectorSupported
+        props.fileInspectorSupported || props.fromPanel
           ? [
               {
-                accessibilityLabel: panes.auxiliaryPaneVisible
-                  ? gt`Hide file navigator`
-                  : gt`Show file navigator`,
+                accessibilityLabel: props.fromPanel
+                  ? panelShown
+                    ? gt`Close panel`
+                    : gt`Open panel`
+                  : panelShown
+                    ? gt`Hide file navigator`
+                    : gt`Show file navigator`,
                 icon: "sidebar.right",
-                selected: panes.auxiliaryPaneVisible,
+                selected: panelShown,
                 onPress: toggleAuxiliaryPane,
               },
             ]
@@ -399,6 +406,8 @@ type ThreadFilesRouteScreenProps = StaticScreenProps<{
   readonly threadId?: string;
   readonly cwd?: string;
   readonly projectName?: string;
+  /** Opened from the thread's panel, which then stays beside it instead of a file navigator. */
+  readonly fromPanel?: boolean;
 }>;
 
 type ThreadFileRouteScreenProps = StaticScreenProps<{
@@ -408,6 +417,8 @@ type ThreadFileRouteScreenProps = StaticScreenProps<{
   readonly line?: string;
   readonly cwd?: string;
   readonly projectName?: string;
+  /** Opened from the thread's panel, which then stays beside it instead of a file navigator. */
+  readonly fromPanel?: boolean;
 }>;
 
 function useThreadFilesWorkspace(params: {
@@ -974,15 +985,17 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
         }}
       />
     ) : undefined;
-  const inspector = fileInspector.supported ? (
-    <Inspector
-      content={{
-        active: "files",
-        resetKeys: [threadId, cwd],
-        panes: [{ key: "files", render: renderInspector }],
-      }}
-    />
-  ) : null;
+  const fromPanel = params.fromPanel === true;
+  const inspector =
+    fileInspector.supported && !fromPanel ? (
+      <Inspector
+        content={{
+          active: "files",
+          resetKeys: [threadId, cwd],
+          panes: [{ key: "files", render: renderInspector }],
+        }}
+      />
+    ) : null;
   const withInspector = (content: ReactNode) => (
     <>
       {inspector}
@@ -1226,6 +1239,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
         subtitle={headerSubtitle}
         activeMode={resolvedActiveMode}
         fileInspectorSupported={fileInspector.supported}
+        fromPanel={fromPanel}
         onBack={handleBack}
         onReturnToThread={handleReturnToThread}
         actions={fileMenuActions}
