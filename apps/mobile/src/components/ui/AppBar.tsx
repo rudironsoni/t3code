@@ -20,9 +20,8 @@ import { isDuoDevice } from "../../lib/device-type";
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/AdaptiveWorkspaceLayout";
 import { useSidebarToggle } from "../../features/layout/useSidebarToggle";
 import {
+  InspectorBackContext,
   InspectorCloseContext,
-  InspectorTabBackContext,
-  InspectorTabWindowContext,
 } from "../../features/layout/inspector-bar-store";
 import {
   createNativeMailSearchToolbarItem,
@@ -79,9 +78,7 @@ export function AppBar(props: AppBarProps) {
   const { layout } = useAdaptiveWorkspaceLayout();
   const sidebarToggle = useSidebarToggle();
   const closeInspector = use(InspectorCloseContext);
-  // A phone's tab window fills the screen, so it goes back to the chat from the leading edge.
-  const tabWindow =
-    closeInspector !== null && use(InspectorTabWindowContext) && use(InspectorTabBackContext);
+  const inspectorBack = closeInspector !== null ? use(InspectorBackContext) : null;
   const setOptions = useScreenOptionsWriter();
   const ownsInspectorBar = closeInspector !== null && !props.embedded && !props.sheet;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an inspector pane that stops drawing its bar must not leave it in the out-of-tree inspector bar
@@ -110,8 +107,8 @@ export function AppBar(props: AppBarProps) {
   const rootBack =
     ownsInspectorBar && props.onBack
       ? props.onBack
-      : tabWindow
-        ? closeInspector
+      : inspectorBack
+        ? inspectorBack
         : !layout.usesSplitView && props.onBackToList && navigation?.canGoBack() === false
           ? props.onBackToList
           : props.guardBack && props.onBack
