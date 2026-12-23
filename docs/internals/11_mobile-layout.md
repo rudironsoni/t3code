@@ -24,8 +24,12 @@ screen never asks which platform or window width it is on.
    - Where the inspector column does not fit, the inspector is a sheet.
    - A thread's surfaces (terminal, files, diffs, links, previews) open as panel tabs, from the
      header's panel button or its More actions menu. The tab strip replaces the pane's title so
-     the panel keeps one bar. Where the column is supported the panel sits beside the chat;
-     elsewhere the same tabs fill the window over the chat, which keeps them while hidden.
+     the panel keeps one bar. Where the column is supported the panel sits beside the chat.
+     Elsewhere it is a [side panel](../../apps/mobile/src/features/layout/side-panel.tsx) that
+     keeps its panes while hidden: in portrait the page slides aside and a strip of it closes the
+     panel, and what the panel opens closes it; in landscape the panel stays beside the page,
+     which narrows once the panel covers it, so it never reflows mid-slide. A pane's Maximize
+     grows that panel over the window in place instead of opening the surface's own route.
 
    The workspace tabs, dock and toolbars live in `features/layout/workspace`. Stacks nested in a
    sheet or popover, and screens rendered under a route of their own, also come from here.
