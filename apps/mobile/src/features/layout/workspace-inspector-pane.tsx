@@ -104,7 +104,7 @@ export function WorkspaceInspectorPane(props: {
   const { maximizedWidth } = props;
   const inspectorStyle = useAnimatedStyle(
     () => ({
-      opacity: inspectorProgress.value,
+      // Never faded in: a pane that mounts while transparent gets no blur under its bar from UIKit.
       transform: [{ translateX: (1 - inspectorProgress.value) * 24 }],
       width:
         renderedInspectorWidth.value +
