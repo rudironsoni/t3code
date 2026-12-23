@@ -275,7 +275,8 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
           : actions
       }
       trailing={
-        menuView?.length || props.trailing || props.confirm || closeInspector ? (
+        // An empty trailing host takes the bar's width from the tab strip.
+        menuView?.length || props.trailing || props.confirm || (closeInspector && !tabWindow) ? (
           <>
             {menuView}
             {props.trailing}
