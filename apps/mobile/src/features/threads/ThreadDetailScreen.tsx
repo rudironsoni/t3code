@@ -1,4 +1,5 @@
 import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { ChatKeyboardScope, useChatKeyboardHeight } from "./ChatKeyboardScope";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -551,12 +552,14 @@ export function ThreadDetailScreen(props: ThreadDetailScreenProps) {
     Record<string, BackgroundWorkStopRequest | undefined>
   >({});
   return (
-    <ThreadDetailBody
-      key={scopedThreadKey(props.environmentId, props.selectedThread.id)}
-      {...props}
-      statusRequests={statusRequests}
-      setStatusRequests={setStatusRequests}
-    />
+    <ChatKeyboardScope>
+      <ThreadDetailBody
+        key={scopedThreadKey(props.environmentId, props.selectedThread.id)}
+        {...props}
+        statusRequests={statusRequests}
+        setStatusRequests={setStatusRequests}
+      />
+    </ChatKeyboardScope>
   );
 }
 
@@ -623,7 +626,7 @@ function ThreadDetailBody(
     });
   };
   const isKeyboardVisible = useKeyboardState((state) => state.isVisible);
-  const liveKeyboardHeight = useKeyboardState((state) => state.height);
+  const liveKeyboardHeight = useChatKeyboardHeight();
   // Android can lose IME hide callbacks on backgrounding. Quarantine translation on resume unless focused input retained its keyboard.
   const [keyboardStateSuspect, setKeyboardStateSuspect] = useState(false);
   const ownedInputFocusedRef = useRef(false);
