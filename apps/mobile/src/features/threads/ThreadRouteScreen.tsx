@@ -1014,6 +1014,21 @@ function ThreadRouteContent(
       : scopeThreadRef(delegatedFrom.environmentId, delegatedFrom.threadId);
   // The title it had at delegation, until this client sees the parent itself.
   const delegatedFromThread = useQuietThreadShell(delegatedFromRef);
+  // A thread opened from a panel list names the list's tab while it is on screen.
+  const openedThread =
+    previewTarget?.from !== undefined &&
+    (previewTarget.type === "thread" || previewTarget.type === "linkedThread")
+      ? previewTarget
+      : null;
+  const openedThreadShell = useQuietThreadShell(
+    openedThread === null
+      ? null
+      : scopeThreadRef(
+          EnvironmentId.make(openedThread.environmentId),
+          ThreadId.make(openedThread.threadId),
+        ),
+  );
+  const openedThreadTitle = openedThreadShell?.title ?? openedThread?.linked?.title;
   // A linked environment's delegated task names its parent; other linked work its origin.
   const headerOriginLabel =
     delegatedFrom !== null
@@ -2017,6 +2032,7 @@ function ThreadRouteContent(
                       entries={surfaceEntries}
                       previews={panelPreviews}
                       onClose={closePanelTab}
+                      {...(openedThreadTitle ? { activeLabel: openedThreadTitle } : {})}
                     />
                   ),
                 }
