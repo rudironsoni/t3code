@@ -28,6 +28,7 @@ const NativeSidebarTabBar = requireNativeView<
     showsCompose: boolean;
     composeLabel: string;
     compact?: boolean;
+    dense?: boolean;
     onSelectionChange: (event: NativeSyntheticEvent<{ tab: string }>) => void;
     onCompose: () => void;
   }
@@ -62,7 +63,9 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
   // A split view keeps compose in its sidebar, beside the tabs, and never in the detail column.
   const sidebarPicker = useSidebarWorkspaceTabs() === "picker";
   const sidebarCompose = sidebarPicker || (deviceType === "pad" && layout.usesSplitView);
-  const onCompose = compact || sidebarCompose ? compose?.onPress : undefined;
+  // A sideways phone has little height, so its sidebar takes the short bar, compose beside it.
+  const dense = deviceType === "phone" && layout.usesSplitView;
+  const onCompose = compact || sidebarCompose || dense ? compose?.onPress : undefined;
   const width =
     props.placement === "column"
       ? undefined
@@ -97,6 +100,7 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
         showsCompose={onCompose !== undefined}
         composeLabel={compose?.label ?? ""}
         compact={compact}
+        dense={dense}
         onCompose={() => onCompose?.()}
         onSelectionChange={({ nativeEvent }) => {
           const tab = tabs.find((candidate) => candidate === nativeEvent.tab);
