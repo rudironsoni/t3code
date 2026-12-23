@@ -8,7 +8,7 @@ export const THREAD_SURFACE_ICONS: Record<ThreadSurfaceId, AppSymbolName> = {
   agents: "person.2",
   "side-chats": "bubble.left.and.bubble.right",
   background: "bolt.horizontal.circle",
-  links: PullRequestGlyph.pullRequest,
+  links: "link",
   diffs: "file.diff",
   files: "folder",
   browser: "globe",
