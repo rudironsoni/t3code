@@ -44,7 +44,7 @@ import { AccessibilityInfo } from "react-native";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { uuidv4 } from "../../lib/uuid";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { useEnvironmentServerConfig } from "../../state/entities";
+import { useEnvironmentServerConfig, useQuietThreadShellSelector } from "../../state/entities";
 import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
 import { useOpenThread, useReturnToThread } from "../threads/thread-inspector-navigation";
 import { composerPullRequests } from "../../state/pull-requests";
@@ -118,7 +118,7 @@ export function usePullRequestThreads(
   const loadedThreadRefs = useAtomValue(
     environmentThreadShells.environmentThreadRefsAtom(target.environmentId),
   );
-  const threads = visibleLinkedThreads(
+  const linkedThreads = visibleLinkedThreads(
     (relations.data ?? (lastRelations.key === key ? lastRelations.data : null))?.threads ?? [],
     target.environmentId,
     loadedThreadRefs,
@@ -138,13 +138,33 @@ export function usePullRequestThreads(
   const returnToThread = useReturnToThread();
   const { closeInspectorSheet } = useAdaptiveWorkspaceLayout();
   const openExistingThread = options?.fromSheet ? returnToThread : openThreadOnTop;
-  const linkedThreadRef = (thread: LinkedThread) => ({
-    environmentId: target.environmentId,
-    threadId: thread.id,
-  });
-  const openThread = (thread: LinkedThread) => openExistingThread(linkedThreadRef(thread));
   const chat = use(PullRequestPaneContext)?.thread ?? null;
   const origin = chat ?? params.originThread ?? null;
+  const originThreadId = origin === null ? null : ThreadId.make(origin.threadId);
+  const originTitle = useQuietThreadShellSelector(
+    origin === null || originThreadId === null
+      ? null
+      : { environmentId: EnvironmentId.make(origin.environmentId), threadId: originThreadId },
+    (shell) => shell?.title,
+  );
+  const threads: ReadonlyArray<LinkedThread> =
+    originThreadId === null
+      ? linkedThreads
+      : [
+          {
+            id: originThreadId,
+            projectId: target.input.projectId,
+            title:
+              originTitle ??
+              linkedThreads.find((thread) => thread.id === originThreadId)?.title ??
+              gt`Untitled thread`,
+            archivedAt: null,
+          },
+          ...linkedThreads.filter((thread) => thread.id !== originThreadId),
+        ];
+  const threadRef = (threadId: string): PullRequestOriginThread =>
+    threadId === origin?.threadId ? origin : { environmentId: target.environmentId, threadId };
+  const openThread = (thread: LinkedThread) => openExistingThread(threadRef(thread.id));
   const showChat = (thread: PullRequestOriginThread) => {
     // Beside its chat the composer is already on screen, so nothing moves.
     if (thread !== chat) openExistingThread(thread);
@@ -289,8 +309,8 @@ export function usePullRequestThreads(
       }),
     );
   };
-  const ask = (linked?: LinkedThread, task: PullRequestAgentTask = "ask") => {
-    const thread = origin ?? (linked ? linkedThreadRef(linked) : null);
+  const ask = (picked?: LinkedThread, task: PullRequestAgentTask = "ask") => {
+    const thread = picked ? threadRef(picked.id) : null;
     // Offline there are no comments to read; the plain prompt still waits in the composer.
     if (task === "feedback" && pr && readsHost) return fixFindings(thread, pr);
     return fillDraft(thread, (draftKey, pr) => {
@@ -355,13 +375,14 @@ export function usePullRequestThreads(
     });
   };
   return {
-    ...relations,
-    environmentId: target.environmentId,
+    isPending: relations.isPending && linkedThreads.length === 0,
+    /** Where the work can go: the chat the change request was opened from, then the linked threads. */
     threads,
+    threadRef,
     canAsk,
     canWatch: config?.environment.capabilities.threadPullRequestWatch === true,
     busy,
-    /** The thread the change request was opened from; every task goes there without a choice. */
+    /** The thread the change request was opened from. */
     origin,
     ask,
     handOff,
