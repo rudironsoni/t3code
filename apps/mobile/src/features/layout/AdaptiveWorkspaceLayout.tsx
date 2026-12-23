@@ -993,8 +993,16 @@ function AdaptiveWorkspaceLayoutContent(
       primarySidebarSearchQuery,
       sidebarToggleable,
       sidebarByOrientation,
+      inspectorSheetOpen,
     }),
-    [panes, fileInspector, primarySidebarSearchQuery, sidebarToggleable, sidebarByOrientation],
+    [
+      panes,
+      fileInspector,
+      primarySidebarSearchQuery,
+      sidebarToggleable,
+      sidebarByOrientation,
+      inspectorSheetOpen,
+    ],
   );
 
   const inspectorSheet = (

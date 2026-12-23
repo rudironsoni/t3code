@@ -64,6 +64,8 @@ interface WorkspacePaneStateValue {
    * (the unfolded Duo). The native split switches between them as a rotation starts.
    */
   readonly sidebarByOrientation: { readonly landscape: boolean; readonly portrait: boolean } | null;
+  /** Where there is no column, whether the inspector fills the window over the content. */
+  readonly inspectorSheetOpen: boolean;
 }
 
 const compactLayout = deriveLayout({ width: 0, height: 0 });
@@ -98,6 +100,7 @@ export const WorkspacePaneStateContext = createContext<WorkspacePaneStateValue>(
   primarySidebarSearchQuery: "",
   sidebarToggleable: false,
   sidebarByOrientation: null,
+  inspectorSheetOpen: false,
 });
 
 /** The window's layout and the workspace's actions. Toggling a pane doesn't re-render readers. */
