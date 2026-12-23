@@ -190,6 +190,7 @@ export function Inspector(props: {
   const visibleWorkspaceRoute = use(WorkspaceVisibleRouteContext);
   const content: InspectorContent = {
     ...props.content,
+    owner: route?.key,
     resetKeys: [route?.key, ...(props.content.resetKeys ?? [])],
     panes: props.content.panes.map((pane) => ({
       ...pane,
@@ -206,6 +207,7 @@ export function Inspector(props: {
   const deactivateRef = useRef<(() => void) | null>(null);
   // The page opened from this panel that it stays beside, kept while something covers that page.
   const heldByRef = useRef<string | null>(null);
+  const registeredKeyRef = useRef<string | undefined>(undefined);
 
   const syncRegistration = useEffectEvent(() => {
     if (!focusedRef.current) {
@@ -213,10 +215,14 @@ export function Inspector(props: {
       return;
     }
     const heldBy = heldByRef.current;
+    const key = heldBy ?? route?.key;
+    const previousKey = registeredKeyRef.current;
+    registeredKeyRef.current = key;
     deactivateRef.current = registerWorkspaceInspector(
       content,
-      heldBy ?? route?.key,
+      key,
       heldBy === null ? props.revealKey : undefined,
+      previousKey === key ? undefined : previousKey,
     );
   });
   const holdForPageAbove = (): boolean => {
@@ -271,6 +277,7 @@ export function Inspector(props: {
       unsubscribeBlur();
       unsubscribeState();
       heldByRef.current = null;
+      registeredKeyRef.current = undefined;
       focusedRef.current = false;
       deactivateRef.current?.();
       deactivateRef.current = null;
@@ -567,10 +574,15 @@ function AdaptiveWorkspaceLayoutContent(
     content: InspectorContent,
     routeKey: string | undefined,
     revealKey?: string,
+    /** The route it was shown for until now: a panel open beside that one stays open beside this. */
+    previousKey?: string,
   ) => {
     const owner = Symbol("workspace-inspector");
     workspaceInspectorOwner.current = owner;
     setWorkspaceInspector({ content, active: true, routeKey });
+    if (previousKey !== undefined) {
+      setInspectorSheetRoute((current) => (current === previousKey ? (routeKey ?? null) : current));
+    }
     if (
       routeKey !== undefined &&
       revealKey !== undefined &&
@@ -1180,13 +1192,15 @@ function AdaptiveWorkspaceLayoutContent(
     ],
   );
 
-  const inspectorSheet = (
+  const withInspectorSheet = (page: ReactNode) => (
     <WorkspaceInspectorSheet
       open={inspectorSheetOpen}
       onClose={dismissInspectorSheet}
       content={workspaceInspector?.content}
       routeKey={workspaceInspector?.routeKey}
-    />
+    >
+      {page}
+    </WorkspaceInspectorSheet>
   );
   if (nativeWorkspace) {
     return (
@@ -1204,8 +1218,7 @@ function AdaptiveWorkspaceLayoutContent(
                 visible: inspectorColumnTargetWidth > 0,
               }}
             >
-              {props.children}
-              {inspectorSheet}
+              {withInspectorSheet(props.children)}
             </NativeWorkspaceInspectorContext>
           </WorkspacePaneStateContext>
         </AdaptiveWorkspaceContext>
@@ -1366,103 +1379,107 @@ function AdaptiveWorkspaceLayoutContent(
       </Animated.View>
     </Animated.View>
   );
-  const renderColumns = (children: ReactNode, sidebar?: ReactNode) => (
-    <SafeAreaInsetsContext value={columnInsets}>
-      <View
-        testID="adaptive-workspace-layout"
-        className={Platform.OS === "android" ? "flex-1 flex-row bg-header" : "flex-1 flex-row"}
-        style={[
-          !iosPhone && { marginLeft: leftInset, marginRight: rightInset },
-          // The strip slides the sidebar out to the left; clip it here, not in the cutout's margin.
-          stripSidebar && { overflow: "hidden" },
-          wrapAndroidColumns && {
-            flexDirection: "row-reverse",
-            flexWrap: "wrap",
-            overflow: "hidden",
-          },
-        ]}
-      >
-        <AndroidHingeObserver onChange={handleHingeChange} />
-        {iosPhone ? (
-          // The side panel takes the right edge's inset itself, so the chat beside it ends at the divider.
-          <SafeAreaView
-            edges={
-              inspectorActive &&
-              workspaceInspector?.content !== undefined &&
-              panes.auxiliaryPaneVisible &&
-              panes.auxiliaryPaneWidth !== null
-                ? ["left"]
-                : ["left", "right"]
-            }
-            style={{ flex: 1, flexDirection: "row-reverse", flexWrap: "wrap", overflow: "hidden" }}
-          >
-            {renderDetail(children)}
-            {renderSidebar(sidebar)}
-          </SafeAreaView>
-        ) : wrapAndroidColumns ? (
-          <>
-            {renderDetail(children)}
-            {renderSidebar(sidebar)}
-          </>
-        ) : (
-          <>
-            {shouldRenderNavigationRail ? (
-              <Animated.View className="shrink self-stretch" style={railAnimatedStyle} />
-            ) : null}
-            {renderSidebar(sidebar)}
-            {renderDetail(children)}
-          </>
-        )}
-        {sidebarFloats ? (
-          <Animated.View
-            className="absolute inset-0 bg-black"
-            pointerEvents={floatingSidebarOpen ? "auto" : "none"}
-            style={[{ zIndex: 1 }, scrimAnimatedStyle]}
-          >
-            <Pressable
-              accessibilityLabel={gt`Hide sidebar`}
-              className="flex-1"
-              onPress={() => setPrimarySidebarVisible(false)}
+  const renderColumns = (children: ReactNode, sidebar?: ReactNode) =>
+    withInspectorSheet(
+      <SafeAreaInsetsContext value={columnInsets}>
+        <View
+          testID="adaptive-workspace-layout"
+          className={Platform.OS === "android" ? "flex-1 flex-row bg-header" : "flex-1 flex-row"}
+          style={[
+            !iosPhone && { marginLeft: leftInset, marginRight: rightInset },
+            // The strip slides the sidebar out to the left; clip it here, not in the cutout's margin.
+            stripSidebar && { overflow: "hidden" },
+            wrapAndroidColumns && {
+              flexDirection: "row-reverse",
+              flexWrap: "wrap",
+              overflow: "hidden",
+            },
+          ]}
+        >
+          <AndroidHingeObserver onChange={handleHingeChange} />
+          {iosPhone ? (
+            // The side panel takes the right edge's inset itself, so the chat beside it ends at the divider.
+            <SafeAreaView
+              edges={
+                inspectorActive &&
+                workspaceInspector?.content !== undefined &&
+                panes.auxiliaryPaneVisible &&
+                panes.auxiliaryPaneWidth !== null
+                  ? ["left"]
+                  : ["left", "right"]
+              }
+              style={{
+                flex: 1,
+                flexDirection: "row-reverse",
+                flexWrap: "wrap",
+                overflow: "hidden",
+              }}
+            >
+              {renderDetail(children)}
+              {renderSidebar(sidebar)}
+            </SafeAreaView>
+          ) : wrapAndroidColumns ? (
+            <>
+              {renderDetail(children)}
+              {renderSidebar(sidebar)}
+            </>
+          ) : (
+            <>
+              {shouldRenderNavigationRail ? (
+                <Animated.View className="shrink self-stretch" style={railAnimatedStyle} />
+              ) : null}
+              {renderSidebar(sidebar)}
+              {renderDetail(children)}
+            </>
+          )}
+          {sidebarFloats ? (
+            <Animated.View
+              className="absolute inset-0 bg-black"
+              pointerEvents={floatingSidebarOpen ? "auto" : "none"}
+              style={[{ zIndex: 1 }, scrimAnimatedStyle]}
+            >
+              <Pressable
+                accessibilityLabel={gt`Hide sidebar`}
+                className="flex-1"
+                onPress={() => setPrimarySidebarVisible(false)}
+              />
+            </Animated.View>
+          ) : null}
+          <PaneContext value="inspector">
+            <WorkspaceInspectorPane
+              renderedInspectorWidth={renderedInspectorWidth}
+              edgeInset={iosPhone ? rightInset : 0}
+              floating={wrapAndroidColumns}
+              active={workspaceInspector?.active ?? false}
+              panes={panes}
+              content={workspaceInspector?.content}
+              setAuxiliaryPaneWidth={setInspectorWidth}
+              onClose={dismissInspectorSheet}
+              onClosed={handleWorkspaceInspectorClosed}
             />
-          </Animated.View>
-        ) : null}
-        <PaneContext value="inspector">
-          <WorkspaceInspectorPane
-            renderedInspectorWidth={renderedInspectorWidth}
-            edgeInset={iosPhone ? rightInset : 0}
-            floating={wrapAndroidColumns}
-            active={workspaceInspector?.active ?? false}
-            panes={panes}
-            content={workspaceInspector?.content}
-            setAuxiliaryPaneWidth={setInspectorWidth}
-            onClose={dismissInspectorSheet}
-            onClosed={handleWorkspaceInspectorClosed}
-          />
-        </PaneContext>
-        {/* The sheet spans the window. */}
-        <SafeAreaInsetsContext value={safeAreaInsets}>{inspectorSheet}</SafeAreaInsetsContext>
-        {shouldRenderNavigationRail && navigationRailWidth > 0 ? (
-          // Its trailing inset clips the old rail as soon as Android fits the workspace to a cover display.
-          <View
-            className="absolute inset-y-0 left-0 overflow-hidden"
-            style={[
-              railOverlay
-                ? { right: 0 }
-                : { right: viewportWidth - navigationRailWidth, maxWidth: navigationRailWidth },
-              sidebarFloats ? { zIndex: 3, elevation: 8 } : null,
-            ]}
-          >
-            <AndroidWorkspaceNavigation
-              onNewThread={handleStartNewTask}
-              rail
-              onSelect={revealPrimarySidebar}
-              onOverlayChange={setRailOverlay}
-            />
-          </View>
-        ) : null}
-      </View>
-    </SafeAreaInsetsContext>
-  );
+          </PaneContext>
+          {shouldRenderNavigationRail && navigationRailWidth > 0 ? (
+            // Its trailing inset clips the old rail as soon as Android fits the workspace to a cover display.
+            <View
+              className="absolute inset-y-0 left-0 overflow-hidden"
+              style={[
+                railOverlay
+                  ? { right: 0 }
+                  : { right: viewportWidth - navigationRailWidth, maxWidth: navigationRailWidth },
+                sidebarFloats ? { zIndex: 3, elevation: 8 } : null,
+              ]}
+            >
+              <AndroidWorkspaceNavigation
+                onNewThread={handleStartNewTask}
+                rail
+                onSelect={revealPrimarySidebar}
+                onOverlayChange={setRailOverlay}
+              />
+            </View>
+          ) : null}
+        </View>
+      </SafeAreaInsetsContext>,
+    );
 
   return (
     <HomeListOptionsProvider

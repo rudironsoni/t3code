@@ -3,6 +3,7 @@ import { useGT } from "gt-react-native";
 import { createContext, use } from "react";
 
 import type { AppBarAction } from "../../components/ui/AppBar";
+import { InspectorMaximizeContext, useInspectorMaximizeIcon } from "../layout/inspector-bar-store";
 import type { PullRequestFileParams, PullRequestOriginThread } from "./usePullRequestDiff";
 
 /** Set for change request screens shown in a thread's side panel, beside its chat. */
@@ -24,12 +25,14 @@ export function usePullRequestPaneActions(): ReadonlyArray<AppBarAction> {
   const gt = useGT();
   const pane = use(PullRequestPaneContext);
   const route = useRoute();
+  const panel = use(InspectorMaximizeContext);
+  const maximize = useInspectorMaximizeIcon();
   return pane
     ? [
         {
-          accessibilityLabel: gt`Maximize`,
-          icon: "arrow.up.left.and.arrow.down.right",
-          onPress: () => pane.onMaximize(route),
+          accessibilityLabel: maximize.maximized ? gt`Restore panel` : gt`Maximize`,
+          icon: maximize.icon,
+          onPress: () => (panel ? panel.toggle() : pane.onMaximize(route)),
         },
       ]
     : [];

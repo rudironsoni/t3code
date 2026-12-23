@@ -20,9 +20,10 @@ export interface AdaptiveWorkspaceActions {
     content: InspectorContent,
     routeKey: string | undefined,
     revealKey?: string,
+    previousKey?: string,
   ) => () => void;
   readonly setPrimarySidebarSearchQuery: (query: string) => void;
-  /** Opens the inspector: its column where the window has one, otherwise a sheet. */
+  /** Opens the inspector: its column where the window has one, otherwise a side panel or sheet. */
   readonly showInspector: () => void;
   /** Uncovers the page under an inspector shown as a sheet; an inspector column stays. */
   readonly closeInspectorSheet: () => void;
