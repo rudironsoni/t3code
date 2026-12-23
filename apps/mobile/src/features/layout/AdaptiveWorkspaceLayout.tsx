@@ -204,10 +204,11 @@ export function Inspector(props: {
       return;
     }
     const heldBy = heldByRef.current;
-    deactivateRef.current =
-      heldBy === null
-        ? registerWorkspaceInspector(content, route?.key, props.revealKey)
-        : registerWorkspaceInspector(content, heldBy);
+    deactivateRef.current = registerWorkspaceInspector(
+      content,
+      heldBy ?? route?.key,
+      heldBy === null ? props.revealKey : undefined,
+    );
   });
   const holdForPageAbove = (): boolean => {
     const above =
