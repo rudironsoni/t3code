@@ -466,6 +466,8 @@ const threadVisitTracker = createThreadVisitTracker({
 
 // Past the composer's 180 ms height animation.
 const COMPOSER_HEIGHT_SETTLE_MS = 220;
+// Covers the rotation, the keyboard coming back after it, and the rows re-measuring.
+const FIND_TURN_SETTLE_MS = 1_000;
 // Android's default long-press timeout, when a TextView starts its selection.
 const ANDROID_LONG_PRESS_MS = 400;
 const NO_RUN_STOP_ATOM = Atom.make<RunStopPresentation | null>(null).pipe(
@@ -1140,13 +1142,43 @@ function ThreadDetailBody(
     skills: selectedProviderSkills,
   });
   const foundMatch = find.result?.match ?? null;
+  const [screenWidth, setScreenWidth] = useState<number | null>(null);
   // The match, not its result: a reconnect refetches the result and must not scroll back to it.
   const [landedFindMatch, setLandedFindMatch] = useState<typeof foundMatch>(null);
   const [findBarHeight, setFindBarHeight] = useState(0);
   const [findFocused, setFindFocused] = useState(false);
   if (!props.findOpen && findFocused) setFindFocused(false);
   if (find.result === null && landedFindMatch !== null) setLandedFindMatch(null);
-  const findMatch = foundMatch !== landedFindMatch ? foundMatch : null;
+  // Turning the device re-wraps the feed and moves the keyboard, so find lands its match again
+  // until both settle, unless the feed has since been moved off it.
+  const [turningFindMatch, setTurningFindMatch] = useState<typeof foundMatch>(null);
+  const leftFindMatch = useRef<typeof foundMatch>(null);
+  const leaveFindMatch = () => {
+    leftFindMatch.current = foundMatch;
+    setTurningFindMatch(null);
+  };
+  // Following new output moves the feed off the match too. The turn itself can shift it before this
+  // reads it, by less than a screen.
+  const findMatchNearby = () => {
+    const state = listRef.current?.getState();
+    if (!state || foundMatch === null) return false;
+    const index = state.data.findIndex((row) =>
+      threadFeedEntryMatchesSource(row, foundMatch.entryId),
+    );
+    if (index === -1) return false;
+    const top = state.positionAtIndex(index) - state.scroll;
+    const bottom = top + (state.sizeAtIndex(index) ?? 0);
+    return bottom > -state.scrollLength && top < state.scrollLength * 2;
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- times out the turn once the width stops changing
+  useEffect(() => {
+    if (turningFindMatch === null) return;
+    const timer = setTimeout(() => setTurningFindMatch(null), FIND_TURN_SETTLE_MS);
+    return () => clearTimeout(timer);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Another width restarts the wait.
+  }, [turningFindMatch, screenWidth]);
+  const findMatch =
+    foundMatch !== landedFindMatch || foundMatch === turningFindMatch ? foundMatch : null;
   const jumpEntryId = jumpMessageId ?? findMatch?.entryId ?? null;
   const selectJumpEntryInRows = useMemo(
     () => (rows: ReadonlyArray<ThreadStructureVisibleTurnItem>) =>
@@ -1171,8 +1203,10 @@ function ThreadDetailBody(
       ? selectedThreadFeed.some((entry) => threadFeedEntryMatchesSource(entry, jumpEntryId))
       : props.pendingCreationMessage?.messageId === jumpEntryId || jumpEntryInRows);
   const finishJump = () => {
-    if (jumpMessageId !== null) finishThreadMessageJump(selectedThreadKey);
-    else setLandedFindMatch(foundMatch);
+    if (jumpMessageId !== null) {
+      finishThreadMessageJump(selectedThreadKey);
+      leaveFindMatch();
+    } else setLandedFindMatch(foundMatch);
   };
   const historyForJump = props.historyControls;
   // History down to the message in one request; another page if it is not
@@ -1346,10 +1380,17 @@ function ThreadDetailBody(
   // Android lays the screen out below its opaque header and reports a zero
   // header height, so the window height overstates the room by the header.
   const [screenHeight, setScreenHeight] = useState<number | null>(null);
-  const [screenWidth, setScreenWidth] = useState<number | null>(null);
   const handleScreenLayout = (event: LayoutChangeEvent) => {
     setScreenHeight(event.nativeEvent.layout.height);
     const width = Math.round(event.nativeEvent.layout.width);
+    if (
+      screenWidth !== null &&
+      Math.abs(screenWidth - width) > 1 &&
+      foundMatch !== leftFindMatch.current &&
+      findMatchNearby()
+    ) {
+      setTurningFindMatch(foundMatch);
+    }
     setScreenWidth((current) =>
       current !== null && Math.abs(current - width) <= 1 ? current : width,
     );
@@ -1652,6 +1693,7 @@ function ThreadDetailBody(
         : undefined;
     let dismissingKeyboard = false;
     const messageId = await props.onSendMessage(followUp, declineBeforeDispatch, () => {
+      leaveFindMatch();
       if (
         scope.aborted ||
         Platform.OS !== "ios" ||
@@ -1762,6 +1804,7 @@ function ThreadDetailBody(
 
   const handleScrollToEnd = () => {
     void Haptics.selectionAsync();
+    leaveFindMatch();
     void scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false }).catch(() => {
       freeze.set(false);
     });
@@ -1885,6 +1928,7 @@ function ThreadDetailBody(
     openAtLastUserMessage,
     jumpToEntryId: jumpEntryLoaded ? jumpEntryId : null,
     onJumpedToEntry: finishJump,
+    onUserScroll: leaveFindMatch,
     findEntryId: find.result?.match?.entryId,
     topOverlayHeight: props.findOpen ? findBarHeight : 0,
     // A native content inset already clears the header and the find bar.
