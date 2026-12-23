@@ -61,10 +61,14 @@ export function BrowserTabMenu(props: {
   readonly ink: string;
   readonly scheme: "light" | "dark";
   readonly onOpenOnDevice: (url: string) => void;
+  /** In the side panel: opens the browser full screen. */
+  readonly onExpand?: () => void;
   readonly onPaste?: () => void;
   readonly onReleaseControl?: () => void;
+  readonly onInspect?: () => void;
+  readonly onCapture?: () => void;
 }) {
-  const { environmentId, tab, streaming, onPaste, onReleaseControl } = props;
+  const { environmentId, tab, streaming, onExpand, onPaste, onReleaseControl } = props;
   const m = useMessages();
   const tunnelOff = useEnvironmentPreviewTunnelOff(environmentId);
   const canClose = useAtomValue(previewEnvironment.close.permissionAtom(environmentId));
@@ -96,9 +100,18 @@ export function BrowserTabMenu(props: {
     disabled: !canClose,
   });
   // The device preview has its own webview and tunnel, so it doesn't wait for the stream.
-  const openOnDevice = deviceUrl
-    ? [item("", "open-on-device", m(msg("Open on this device")), { systemImage: "iphone" })]
-    : [];
+  const openOnDevice = [
+    ...(onExpand
+      ? [
+          item("", "expand", m(msg("Expand")), {
+            systemImage: "arrow.up.left.and.arrow.down.right",
+          }),
+        ]
+      : []),
+    ...(deviceUrl
+      ? [item("", "open-on-device", m(msg("Open on this device")), { systemImage: "iphone" })]
+      : []),
+  ];
   const appearanceGroup = m(msg("Appearance"));
   const zoomGroup = m(msg`Zoom (${{ percent: Math.round(zoomFactor * 100) }}%)`);
   const viewportGroup = m(msg("Viewport"));
@@ -106,6 +119,12 @@ export function BrowserTabMenu(props: {
   const items: MenuItem[] = streaming
     ? [
         ...openOnDevice,
+        ...(props.onInspect
+          ? [item("", "inspect", m(msg("Inspect element")), { systemImage: "cursorarrow.click" })]
+          : []),
+        ...(props.onCapture
+          ? [item("", "capture", m(msg("Attach screenshot")), { systemImage: "camera" })]
+          : []),
         ...(onPaste
           ? [
               item("", "paste", m(msg({ context: "verb" })`Paste`), {
@@ -155,8 +174,11 @@ export function BrowserTabMenu(props: {
       });
       return;
     }
+    if (id === "expand") return onExpand?.();
     if (id === "open-on-device" && deviceUrl) return props.onOpenOnDevice(deviceUrl);
     if (id === "paste") return onPaste?.();
+    if (id === "inspect") return props.onInspect?.();
+    if (id === "capture") return props.onCapture?.();
     if (id === "release-control") return onReleaseControl?.();
     if (id === "hard-reload") return void adjust({ hardReload: true });
     if (id === "zoom:in") return void adjust({ zoomFactor: zoomTo(1) });

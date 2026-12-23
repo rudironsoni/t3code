@@ -7,6 +7,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.ImageButton
 import android.widget.ImageView
 import androidx.core.view.ViewCompat
@@ -15,6 +16,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.margelo.nitro.renderer.AndroidHost
 import com.margelo.nitro.renderer.EndAnchoredList
 import com.margelo.nitro.renderer.HybridListView
+import com.margelo.nitro.renderer.HybridViewSpec
 import com.margelo.nitro.renderer.NativeView
 import com.margelo.nitro.renderer.NitroViewGroup
 import com.margelo.nitro.renderer.ViewOperations
@@ -37,6 +39,12 @@ private constructor(
     get() = host.contentRise.toDouble()
     set(value) {
       host.contentRise = value.toFloat()
+    }
+
+  override var yieldsTo: HybridViewSpec? = null
+    set(value) {
+      field = value
+      host.yieldsTo = (value as? NativeView)?.nativeState?.view
     }
 
   init {
@@ -80,6 +88,67 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
       field = value
       applyInsetsToChildren()
     }
+
+  // The field that, while it has the keyboard, makes the last child and the scroll-to-end button step
+  // aside so the list fills the space above the keyboard.
+  var yieldsTo: View? = null
+    set(value) {
+      if (field === value) return
+      field = value
+      if (value != null) addFocusListener() else removeFocusListener()
+      applyInsetsToChildren()
+    }
+
+  private var focusListener: ViewTreeObserver.OnGlobalFocusChangeListener? = null
+  private var yielding = false
+  private var steppedAsideChild: View? = null
+
+  private fun addFocusListener() {
+    if (focusListener != null || !isAttachedToWindow) return
+    val listener = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ -> applyInsetsToChildren() }
+    focusListener = listener
+    viewTreeObserver.addOnGlobalFocusChangeListener(listener)
+  }
+
+  private fun removeFocusListener() {
+    val listener = focusListener ?: return
+    focusListener = null
+    if (viewTreeObserver.isAlive) viewTreeObserver.removeOnGlobalFocusChangeListener(listener)
+  }
+
+  private fun lastContentChild(): View? {
+    for (i in childCount - 1 downTo 0) {
+      val child = getChildAt(i)
+      if (child !== scrollToEndButton && child !is HybridListView.ListViewShell) return child
+    }
+    return null
+  }
+
+  // The child holding the field, such as the find bar at the top, stays put: it neither rides the
+  // keyboard nor covers the end of the list.
+  private fun holdsField(child: View): Boolean {
+    var current: View? = yieldsTo
+    while (current != null && current !== this) {
+      if (current === child) return true
+      current = current.parent as? View
+    }
+    return false
+  }
+
+  private fun updateYielding() {
+    // Back hides the keyboard but leaves the field focused, so focus alone is not enough.
+    val yields = yieldsTo?.hasFocus() == true && imeWindowPx > navWindowPx
+    val stepAside = if (yields) lastContentChild() else null
+    if (stepAside !== steppedAsideChild) {
+      steppedAsideChild?.visibility = View.VISIBLE
+      stepAside?.visibility = View.INVISIBLE
+      steppedAsideChild = stepAside
+    }
+    if (yields != yielding) {
+      yielding = yields
+      if (yields) setScrollToEndVisible(false)
+    }
+  }
 
   init {
     addView(scrollToEndButton)
@@ -155,7 +224,7 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
   }
 
   private fun isRiding(child: View): Boolean {
-    if (child === scrollToEndButton || child is HybridListView.ListViewShell) return false
+    if (child === scrollToEndButton || child is HybridListView.ListViewShell || holdsField(child)) return false
     val childHeight = child.height.takeIf { it > 0 } ?: child.measuredHeight
     return height > 0 && childHeight > 0 && childHeight < height - (48 * density).roundToInt()
   }
@@ -202,7 +271,7 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
       if (found != null) {
         found.anchorsToEnd = anchorsToEnd
         found.setOnScrollDistanceFromEndChanged { distPx ->
-          setScrollToEndVisible(anchorsToEnd && distPx > scrollToEndThresholdPx)
+          setScrollToEndVisible(anchorsToEnd && !yielding && distPx > scrollToEndThresholdPx)
         }
       }
     }
@@ -212,12 +281,15 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
     var maxOverlay = 0
     for (i in 0 until childCount) {
       val child = getChildAt(i)
-      if (child === scrollToEndButton || child.visibility == View.GONE) continue
+      if (child === scrollToEndButton || child === steppedAsideChild || child.visibility == View.GONE) continue
       // The first child is typically the scrolling List; subsequent absolute children are overlays (composer).
-      if (child is HybridListView.ListViewShell) continue
+      if (child is HybridListView.ListViewShell || holdsField(child)) continue
+      // One floating at the top, like the browser player, covers no list end.
+      if (child.top < height - child.bottom) continue
       val childHeight = child.height.takeIf { it > 0 } ?: child.measuredHeight
       if (childHeight > 0 && height > 0 && childHeight < height - (48 * density).roundToInt()) {
-        maxOverlay = max(maxOverlay, childHeight)
+        // Up to its top edge: it rests above the navigation bar or the dock, not on the screen's edge.
+        maxOverlay = max(maxOverlay, height - child.top)
       }
     }
     return maxOverlay
@@ -225,6 +297,7 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
 
   private fun applyInsetsToChildren() {
     syncBoundList()
+    updateYielding()
     val overlayHeight = computeComposerOverlayHeightPx()
     imeBottomPx = keyboardLiftPx()
     val translation = -imeBottomPx.toFloat()
@@ -235,6 +308,9 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
       if (isRiding(child)) {
         child.translationY = translation
         coveredPx = max(coveredPx, height - child.top + imeBottomPx)
+      } else if (holdsField(child)) {
+        // It may have ridden the keyboard in the pass before its field was known.
+        child.translationY = 0f
       }
     }
     // Content placed part-way down keeps that place in the space the composer and keyboard leave.
@@ -257,7 +333,12 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
 
   private fun positionScrollToEndButton(overlayHeight: Int) {
     if (width <= 0 || height <= 0) return
-    val left = width - scrollToEndSizePx - scrollToEndMarginPx
+    // At the list's own right edge: beside a side panel the list ends where the panel starts.
+    val listRight =
+      (0 until childCount).firstNotNullOfOrNull { index ->
+        getChildAt(index).takeIf { it is HybridListView.ListViewShell }
+      }?.right ?: width
+    val left = listRight - scrollToEndSizePx - scrollToEndMarginPx
     val bottomClearance = overlayHeight + imeBottomPx + (12 * density).roundToInt()
     val top = (height - bottomClearance - scrollToEndSizePx).coerceAtLeast(0)
     scrollToEndButton.measure(
@@ -272,8 +353,14 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
+    if (yieldsTo != null) addFocusListener()
     ViewCompat.requestApplyInsets(this)
     post { applyInsetsToChildren() }
+  }
+
+  override fun onDetachedFromWindow() {
+    removeFocusListener()
+    super.onDetachedFromWindow()
   }
 
   override fun onViewAdded(child: View?) {

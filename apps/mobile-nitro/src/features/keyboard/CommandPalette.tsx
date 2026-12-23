@@ -88,6 +88,7 @@ import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme } from "../../ui/theme.ts";
+import { useTextScale } from "../../ui/typography.ts";
 import { useCanMoveThreadWorkspace } from "../thread/useThreadWorkspace.ts";
 import { startTriage } from "../triage/useStartTriage.ts";
 import {
@@ -171,6 +172,8 @@ const PaletteHandlersContext = createContext<React.RefObject<PaletteHandlers> | 
 
 function PaletteRowView(props: PaletteListRow["item"]) {
   const theme = useTheme();
+  // As wide as a project icon, which scales with the text, and its 20 pt of room.
+  const iconColumnWidth = 20 * useTextScale() + 20;
   const handlers = useContext(PaletteHandlersContext);
   const { item, index, selected, detail } = props;
   const fg = theme.foreground;
@@ -200,7 +203,7 @@ function PaletteRowView(props: PaletteListRow["item"]) {
       >
         <View layout={{ flex: 1 }}>
           <View layout={{ flexDirection: "row", alignItems: "center" }}>
-            <View layout={{ width: 40, paddingRight: 12, alignItems: "center" }}>
+            <View layout={{ width: iconColumnWidth, paddingRight: 12, alignItems: "center" }}>
               {item.project ? (
                 <ProjectFavicon
                   environmentId={item.project.environmentId}
@@ -226,7 +229,7 @@ function PaletteRowView(props: PaletteListRow["item"]) {
             </Text>
           </View>
           {detail ? (
-            <View layout={{ paddingLeft: 40 }}>
+            <View layout={{ paddingLeft: iconColumnWidth }}>
               <Text
                 fontSize={14}
                 color={muted}

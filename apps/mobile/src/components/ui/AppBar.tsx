@@ -19,7 +19,10 @@ import { useDeviceType } from "../../native/native-layout-metrics";
 import { isDuoDevice } from "../../lib/device-type";
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/AdaptiveWorkspaceLayout";
 import { useSidebarToggle } from "../../features/layout/useSidebarToggle";
-import { InspectorCloseContext } from "../../features/layout/inspector-bar-store";
+import {
+  InspectorCloseContext,
+  InspectorTabWindowContext,
+} from "../../features/layout/inspector-bar-store";
 import {
   createNativeMailSearchToolbarItem,
   NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED,
@@ -75,6 +78,8 @@ export function AppBar(props: AppBarProps) {
   const { layout } = useAdaptiveWorkspaceLayout();
   const sidebarToggle = useSidebarToggle();
   const closeInspector = use(InspectorCloseContext);
+  // A phone's tab window fills the screen, so it goes back to the chat from the leading edge.
+  const tabWindow = closeInspector !== null && use(InspectorTabWindowContext);
   const setOptions = useScreenOptionsWriter();
   const ownsInspectorBar = closeInspector !== null && !props.embedded && !props.sheet;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an inspector pane that stops drawing its bar must not leave it in the out-of-tree inspector bar
@@ -103,11 +108,13 @@ export function AppBar(props: AppBarProps) {
   const rootBack =
     ownsInspectorBar && props.onBack
       ? props.onBack
-      : !layout.usesSplitView && props.onBackToList && navigation?.canGoBack() === false
-        ? props.onBackToList
-        : props.guardBack && props.onBack
-          ? props.onBack
-          : null;
+      : tabWindow
+        ? closeInspector
+        : !layout.usesSplitView && props.onBackToList && navigation?.canGoBack() === false
+          ? props.onBackToList
+          : props.guardBack && props.onBack
+            ? props.onBack
+            : null;
   const { themeVariables } = useAppearancePreferences();
   const { colors } = useControlTheme();
   const usesNativeMailSearchToolbar = useNativeMailSearchToolbar();
@@ -134,6 +141,7 @@ export function AppBar(props: AppBarProps) {
   // The Duo's vertical bar never overflows: items that don't fit slide under the workspace tabs,
   // and a Live Activity pushes them down further. More than one tool shares one menu there.
   const groupTrailing =
+    props.groupTrailing !== false &&
     usesNativeWorkspaceColumns &&
     isDuoDevice(deviceType) &&
     props.onClose === undefined &&
@@ -290,6 +298,15 @@ export function AppBar(props: AppBarProps) {
       props.confirm ||
       closeInspector ? (
         <Toolbar placement="right">
+          {/* UIKit draws the first trailing item at the far end, mirroring the sidebar toggle. */}
+          {closeInspector && !tabWindow ? (
+            <ScreenHeaderButton
+              accessibilityLabel={gt`Close inspector`}
+              icon="sidebar.right"
+              onPress={closeInspector}
+              separateBackground
+            />
+          ) : null}
           {actions.map(({ loading, ...action }) =>
             loading ? (
               <Toolbar.Custom key={action.accessibilityLabel}>
@@ -331,14 +348,6 @@ export function AppBar(props: AppBarProps) {
               accessibilityLabel={props.confirm.label}
               disabled={props.confirm.disabled}
               onPress={props.confirm.onPress}
-            />
-          ) : null}
-          {closeInspector ? (
-            <ScreenHeaderButton
-              accessibilityLabel={gt`Close inspector`}
-              icon="xmark"
-              onPress={closeInspector}
-              separateBackground
             />
           ) : null}
         </Toolbar>

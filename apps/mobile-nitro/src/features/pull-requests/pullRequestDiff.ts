@@ -1,7 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { PullRequestDetail } from "@t3tools/contracts";
-import { isTestChangedFile } from "@t3tools/shared/changedFileKind";
 import { AsyncResult } from "effect/reactivity";
 import { useCallback, useMemo, useState } from "react";
 
@@ -24,6 +23,8 @@ import {
 import type { ReviewParsedDiff } from "../review/reviewModel.ts";
 
 export type PullRequestParams = DetailRoutes["PullRequest"];
+/** With a commit, that commit's changes instead of the pull request's. */
+export type PullRequestDiffParams = PullRequestParams & { readonly commit?: string };
 
 export function pullRequestTarget(params: PullRequestParams) {
   return {
@@ -42,12 +43,18 @@ const NO_LOADS = new Map();
 
 /**
  * The pull request's diff, page by page as `loadMore` asks, parsed into review files. Like
- * apps/mobile's usePullRequestDiff without commit diffs or loading withheld files one by one.
+ * apps/mobile's usePullRequestDiff without loading withheld files one by one.
  */
-export function usePullRequestDiff(params: PullRequestParams) {
+export function usePullRequestDiff(params: PullRequestDiffParams) {
   const m = useMessages();
   const locale = useLocale();
-  const target = useMemo(() => pullRequestTarget(params), [params]);
+  const target = useMemo(() => {
+    const pullRequest = pullRequestTarget(params);
+    return {
+      ...pullRequest,
+      input: { ...pullRequest.input, ...(params.commit ? { commit: params.commit } : {}) },
+    };
+  }, [params]);
   const key = JSON.stringify(target);
   const [state, setState] = useState<{
     readonly key: string;
@@ -77,12 +84,14 @@ export function usePullRequestDiff(params: PullRequestParams) {
     if (nextCursor === null || nextCursor === cursor || pending || error !== null) return;
     setState({ key, cursor: nextCursor, pages });
   }, [cursor, error, key, nextCursor, pages, pending]);
+  /** Reads only the page that failed again. Apart from `loadMore`, which screens call on their own. */
+  const retry = useCallback(() => appAtomRegistry.refresh(pageAtom), [pageAtom]);
   const refresh = useCallback(() => {
     setState({ key, cursor: null, pages: NO_PAGES });
     appAtomRegistry.refresh(pullRequests.diff(target));
     // The viewed marks shown beside these files may predate the change being reloaded.
-    appAtomRegistry.refresh(pullRequests.filesViewed(target));
-  }, [key, target]);
+    appAtomRegistry.refresh(pullRequests.filesViewed(pullRequestTarget(params)));
+  }, [key, params, target]);
   return useMemo(
     () => ({
       parsed,
@@ -92,9 +101,10 @@ export function usePullRequestDiff(params: PullRequestParams) {
       error,
       nextCursor,
       loadMore,
+      retry,
       refresh,
     }),
-    [error, loadMore, nextCursor, pages, parsed, pending, refresh],
+    [error, loadMore, nextCursor, pages, parsed, pending, refresh, retry],
   );
 }
 
@@ -161,15 +171,21 @@ export function usePullRequestFilesViewed(params: PullRequestParams, pr: PullReq
     },
     [allowed, isViewed, key, server, supported, target],
   );
+  /** Whether this screen marked or unmarked the file, whatever the host says since. */
+  const toggledHere = useCallback((path: string) => presses?.has(path) === true, [presses]);
   return useMemo(
-    () => ({ supported: supported && allowed, isViewed, toggle, error }),
-    [allowed, error, isViewed, supported, toggle],
+    () => ({ supported: supported && allowed, isViewed, toggledHere, toggle, error }),
+    [allowed, error, isViewed, supported, toggle, toggledHere],
   );
 }
 
-export function withoutTestFiles(parsed: ReviewParsedDiff, hide: boolean): ReviewParsedDiff {
-  if (!hide || parsed.kind !== "files") return parsed;
-  const files = parsed.files.filter((file) => !isTestChangedFile(file.path));
+/** The same object when `keep` leaves nothing out. */
+export function keepFiles(
+  parsed: ReviewParsedDiff,
+  keep: (path: string) => boolean,
+): ReviewParsedDiff {
+  if (parsed.kind !== "files") return parsed;
+  const files = parsed.files.filter((file) => keep(file.path));
   if (files.length === parsed.files.length) return parsed;
   return {
     ...parsed,

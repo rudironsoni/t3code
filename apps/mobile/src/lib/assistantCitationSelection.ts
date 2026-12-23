@@ -1,6 +1,9 @@
 import { type M, mSource } from "gt-react-native";
-import { markdownMathRanges } from "@t3tools/shared/markdownMath";
-import { createAssistantTextSelector } from "@t3tools/shared/assistantCitations";
+import { markdownProseText } from "@t3tools/shared/markdownProseText";
+import {
+  assistantMessageOpening,
+  createAssistantTextSelector,
+} from "@t3tools/shared/assistantCitations";
 import {
   splitCodexArtifactTemplateMarkdown,
   renderCodexInlineDirectivesAsMarkdown,
@@ -10,57 +13,7 @@ import {
   markdownReferenceDefinitions,
   parseMarkdownDocument,
   withReferenceDefinitions,
-  type MarkdownNode,
 } from "./markdownDocument";
-
-function renderedText(node: MarkdownNode, restoreMath: (value: string) => string): string {
-  if (
-    node.type === "definition" ||
-    node.type === "image" ||
-    node.type === "imageReference" ||
-    node.type === "html" ||
-    (node.type === "code" && node.lang === "mermaid")
-  )
-    return "";
-  if ("value" in node) return restoreMath(node.value);
-  if ("children" in node) {
-    const inline =
-      node.type === "paragraph" ||
-      node.type === "heading" ||
-      node.type === "link" ||
-      node.type === "linkReference" ||
-      node.type === "emphasis" ||
-      node.type === "strong" ||
-      node.type === "delete" ||
-      node.type === "tableCell";
-    return node.children
-      .map((child) => renderedText(child, restoreMath))
-      .filter((text) => text.length > 0)
-      .join(inline ? "" : "\n");
-  }
-  return node.type === "break" ? "\n" : "";
-}
-
-function citationText(markdown: string): string {
-  const formulas = markdownMathRanges(markdown);
-  let marker = "\ue000t3math";
-  while (markdown.includes(marker)) marker += "_";
-  const tokens = formulas.map((_, index) => `${marker}${index}\ue001`);
-  let cursor = 0;
-  let prose = "";
-  for (const [index, formula] of formulas.entries()) {
-    prose += markdown.slice(cursor, formula.start) + tokens[index];
-    cursor = formula.end;
-  }
-  prose += markdown.slice(cursor);
-  return renderedText(parseMarkdownDocument(prose), (value) =>
-    value.replace(new RegExp(`${marker}(\\d+)\ue001`, "g"), (_, index: string) => {
-      const formula = formulas[Number(index)]!;
-      const tex = formula.tex.trim();
-      return formula.display ? `\\[\n${tex}\n\\]` : `\\(${tex}\\)`;
-    }),
-  );
-}
 
 function citationSegments(
   markdown: string,
@@ -76,16 +29,25 @@ function citationSegments(
         ? [
             {
               path: `${path}${index}:${segmentIndex}`,
-              text: citationText(
+              text: markdownProseText(
                 renderCodexInlineDirectivesAsMarkdown(
                   withReferenceDefinitions(segment.markdown, definitions),
                 ),
+                parseMarkdownDocument,
               ),
             },
           ]
         : [],
     );
   });
+}
+
+export function captureMobileAssistantMessageOpening(markdown: string, m: M = mSource) {
+  const text = citationSegments(markdown, undefined, undefined, m)
+    .map((segment) => segment.text)
+    .filter((text) => text.trim())
+    .join("\n");
+  return assistantMessageOpening(text.trim() ? text : markdown);
 }
 
 function occurrences(text: string, quote: string): number[] {

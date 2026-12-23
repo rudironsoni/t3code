@@ -46,6 +46,7 @@ import { Icon } from "../../ui/Icon.tsx";
 import { MenuOverlay, type MenuItem } from "../../ui/MenuButton.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
+import { useTextScale } from "../../ui/typography.ts";
 import { threadCardLines } from "../home/ThreadListRow.tsx";
 import { SettingsPage } from "./controls.tsx";
 
@@ -185,6 +186,7 @@ function tokenShortLabel(token: SidebarRowToken, m: MessageResolver): string {
 }
 
 export function ThreadRowsScreen() {
+  const textScale = useTextScale();
   const m = useMessages();
   const theme = useTheme();
   const preferences = useAtomValue(preferencesAtom);
@@ -436,6 +438,7 @@ export function ThreadRowsScreen() {
                       previewNow,
                     ),
                     context: {
+                      textScale,
                       project: sample.project,
                       projectIconFallbacks: undefined,
                       environmentLabel: showsEnvironments

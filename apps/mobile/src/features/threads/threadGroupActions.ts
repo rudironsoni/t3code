@@ -8,6 +8,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-groups";
 import {
   resolveThreadGroupHeadingAction,
+  threadGroupMoveLead,
   type ThreadGroupHeadingAction,
   type ThreadListGroupHeading,
 } from "@t3tools/client-runtime/state/thread-list";
@@ -155,6 +156,22 @@ export function ungroupThreadGroup(group: ThreadGroup, m: M) {
       void setThreadGroups(targets.map((thread) => ({ thread, group: null })));
     },
   });
+}
+
+export type MoveThreadGroup = (
+  lead: Thread,
+  direction: "up" | "down",
+  options: { readonly groupId: string },
+) => Promise<boolean>;
+
+/** A group heading's Move up and Move down move the whole group within Pinned or Active. */
+export function moveThreadGroup(
+  heading: ThreadListGroupHeading,
+  direction: "up" | "down",
+  moveThread: MoveThreadGroup,
+) {
+  const lead = threadGroupMoveLead(heading, liveThreads());
+  if (lead) void moveThread(lead, direction, { groupId: heading.group.id });
 }
 
 export type ThreadGroupHeadingChoice =

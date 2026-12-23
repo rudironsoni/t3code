@@ -4,16 +4,36 @@ import { createContext, use } from "react";
 import { resolveMobileSideThreadPresentation } from "@t3tools/client-runtime/side-thread";
 
 import { useWorkspacePaneState } from "../layout/AdaptiveWorkspaceLayout";
+import { InspectorTabWindowContext } from "../layout/inspector-bar-store";
+import type { PullRequestParams } from "../pull-requests/usePullRequestDiff";
 
-export type ThreadInspectorMode = "route" | "git" | "files" | "agents" | "preview";
+export type ThreadInspectorMode =
+  | "route"
+  | "git"
+  | "files"
+  | "agents"
+  | "side-chats"
+  | "background"
+  | "links"
+  | "preview";
+
+/** A panel list a preview can be opened from, and so goes back to. */
+export type ThreadPanelListMode = "agents" | "side-chats" | "background" | "links";
 
 export type ThreadInspectorTarget = {
   /** "linkedThread" is a thread on a linked environment, read through `linked.viaEnvironmentId`. */
-  readonly type: "thread" | "linkedThread" | "device" | "localPreview";
+  readonly type:
+    | "thread"
+    | "linkedThread"
+    | "device"
+    | "localPreview"
+    | "terminal"
+    | "browser"
+    | "pullRequest";
   readonly environmentId: string;
   readonly threadId: string;
-  /** Opened from the Agents inspector pane, so the preview header offers a Back button to Agents. */
-  readonly fromAgents?: boolean;
+  /** The panel list it was opened from: its Back, swipe and Android Back return there. */
+  readonly from?: ThreadPanelListMode;
   readonly linked?: {
     readonly viaEnvironmentId: string;
     readonly label: string;
@@ -22,6 +42,14 @@ export type ThreadInspectorTarget = {
   readonly deviceKey?: string;
   /** The environment's localhost page a "localPreview" shows. */
   readonly url?: string;
+  /** The session a "terminal" shows; without one it shows the thread's running terminal. */
+  readonly terminalId?: string;
+  /** The tab a "browser" shows first. */
+  readonly tabId?: string;
+  /** The change request a "pullRequest" shows; the target's thread is the chat beside it. */
+  readonly pullRequest?: PullRequestParams;
+  /** Names this target when it is shown as a tab. */
+  readonly tab?: { readonly label: string; readonly icon: "pullRequest" };
 };
 
 export const ThreadInspectorNavigationContext = createContext<
@@ -32,12 +60,16 @@ export function useOpenThreadInspector() {
   const navigation = useNavigation();
   const { fileInspector } = useWorkspacePaneState();
   const openInInspector = use(ThreadInspectorNavigationContext);
+  const inTabWindow = use(InspectorTabWindowContext);
   return (
     source: { readonly environmentId: string; readonly threadId: string },
     target: ThreadInspectorTarget,
   ) => {
+    // A thread's own panel window always has room for its previews, and threads opened from one of
+    // its lists stay in it so Back returns to the list; elsewhere threads need the column.
+    const panelTarget = target.type !== "thread" && target.type !== "linkedThread";
     const presentation = resolveMobileSideThreadPresentation({
-      inspectorAvailable: fileInspector.supported,
+      inspectorAvailable: fileInspector.supported || panelTarget || inTabWindow,
     });
     if (presentation === "full-screen") return false;
     if (openInInspector) openInInspector(target);

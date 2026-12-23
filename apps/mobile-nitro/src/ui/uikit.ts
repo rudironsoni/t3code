@@ -2,6 +2,7 @@ import { type ImageViewerItem, T3UIKit } from "app-t3uikit";
 import * as Base64 from "effect/encoding/Base64";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
+import type { View } from "nitro-ui-renderer/hybrids";
 
 import { m } from "../i18n/messages.ts";
 import { copyText as copyPlatformText, t3Platform } from "../platform/native.ts";
@@ -11,6 +12,13 @@ let native: T3UIKit | undefined;
 export function dismissKeyboard(): void {
   native ??= new T3UIKit();
   native.dismiss();
+}
+
+/** Keeps a TextInput's typing literal: no autocorrection, capitalization or smart punctuation. */
+export function makePlainTextInput(input: View | null): void {
+  if (input === null) return;
+  native ??= new T3UIKit();
+  native.makePlainTextInput(input);
 }
 
 /** See T3UIKit.bottomBarLine. */
@@ -80,7 +88,7 @@ export function presentImageViewer(
       saved: m(msg("Saved to Photos")),
       saveFailed: m(msg("Could not save image")),
       saveFailedDetail: m(msg("Try again.")),
-      photosDenied: m(msg("Allow T3 Code to add photos in Settings.")),
+      photosDenied: m(msg("Allow R3 Code to add photos in Settings.")),
       ok: m(msg("OK")),
       counter: m(msg`${{ position }} of ${{ total }}`),
     },
@@ -386,7 +394,7 @@ export function mediaLibraryKind(mimeType: string): "image" | "video" | null {
   return null;
 }
 
-/** Saves an image or video URL to Photos on iOS, or Pictures/Movies/T3 Code on Android. */
+/** Saves an image or video URL to Photos on iOS, or Pictures/Movies/R3 Code on Android. */
 export function saveToMediaLibrary(
   url: string,
   mimeType: string,

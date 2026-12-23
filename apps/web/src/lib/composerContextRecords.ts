@@ -7,8 +7,6 @@ import {
   COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS,
   COMPOSER_CONTEXT_PREVIEW_ELEMENTS_MAX,
   COMPOSER_CONTEXT_PREVIEW_STYLE_CHANGES_MAX,
-  COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
-  COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   COMPOSER_CONTEXT_SHORT_STRING_MAX_CHARS,
   COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
 } from "@t3tools/contracts";
@@ -41,12 +39,6 @@ import {
   sanitizeComposerContextLabel,
   toKindScopedComposerContextId,
 } from "@t3tools/shared/composerContextReferences";
-import {
-  clampReviewCommentFenceLanguage,
-  clampReviewCommentSectionId,
-  clampReviewCommentShortString,
-  clampReviewCommentText,
-} from "@t3tools/shared/reviewCommentFormat";
 
 import {
   type ComposerContextReference,
@@ -66,13 +58,26 @@ import {
   normalizeTerminalContextText,
   type TerminalContextDraft,
 } from "./terminalContext";
-import type { ReviewCommentContext } from "~/reviewCommentContext";
+import {
+  isPullRequestSummaryContext,
+  reviewCommentContextId,
+  reviewCommentContextLabel,
+  reviewCommentContextRecord,
+  type ReviewCommentContext,
+  type ReviewCommentPresentation,
+} from "@t3tools/client-runtime/review-comment-context";
 import type { MessageResolver } from "~/i18n/messages";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { changeRequestTermKind } from "~/components/pullRequest/changeRequestTerm";
 
+export {
+  isPullRequestSummaryContext,
+  reviewCommentContextId,
+  reviewCommentContextLabel,
+  reviewCommentContextRecord,
+};
+
 const PREVIEW_LABEL_MAX_CHARS = 48;
-const RESPONSE_LABEL_MAX_CHARS = 64;
 
 // Truncate selections to wire bounds before persistence to avoid send-time encoding failures.
 const TRUNCATION_MARKER = "\n… truncated …";
@@ -84,53 +89,6 @@ function clampContextText(value: string, max: number): string {
   const last = value.charCodeAt(end - 1);
   if (last >= 0xd800 && last <= 0xdbff) end -= 1;
   return `${value.slice(0, end)}${TRUNCATION_MARKER}`;
-}
-
-type ReviewCommentPresentation = ReviewCommentContext | ReviewCommentContextRecord;
-
-function basename(filePath: string): string {
-  return filePath.split(/[\\/]/).at(-1) ?? filePath;
-}
-
-function diffRangeLabel(
-  start: string,
-  end: string | undefined,
-  before: boolean,
-  resolve: MessageResolver | undefined,
-): string {
-  if (resolve === undefined) {
-    return `L${start}${end ? ` to L${end}` : ""}${before ? " (before)" : ""}`;
-  }
-  if (end === undefined) {
-    return before
-      ? resolve(msg({ context: "line in the old version of a diff" })`L${{ start }} (before)`)
-      : `L${start}`;
-  }
-  return before
-    ? resolve(
-        msg({
-          context: "line range in the old version of a diff",
-        })`L${{ start }} to L${{ end }} (before)`,
-      )
-    : resolve(msg({ context: "line range in a diff" })`L${{ start }} to L${{ end }}`);
-}
-
-/** Without `resolve` the label stays English, for records sent to the agent. */
-export function reviewCommentContextLabel(
-  comment: ReviewCommentPresentation,
-  resolve?: MessageResolver,
-): string {
-  const pullRequestNumber = pullRequestContextNumber(comment);
-  if (isPullRequestSummaryContext(comment) && pullRequestNumber !== null) {
-    return `#${pullRequestNumber}`;
-  }
-  const diffRange = /^([+-]?)(\d+)(?: to \1(\d+))?$/u.exec(comment.rangeLabel);
-  const rangeLabel = diffRange
-    ? diffRangeLabel(diffRange[2]!, diffRange[3], diffRange[1] === "-", resolve)
-    : comment.rangeLabel;
-  const sectionPullRequest = /^pull-request:(\d+)$/u.exec(comment.sectionId)?.[1];
-  const prefix = sectionPullRequest === undefined ? "" : `#${sectionPullRequest} `;
-  return `${prefix}${basename(comment.filePath)} ${rangeLabel}`;
 }
 
 const REVIEW_SECTION_TITLES: ReadonlyMap<string, string> = new Map([
@@ -224,21 +182,6 @@ export function previewAnnotationTargetText(
     );
   }
   return parts.length === 0 ? record.targetSummary : parts.join(", ");
-}
-
-export function isPullRequestSummaryContext(comment: ReviewCommentPresentation): boolean {
-  if (comment.pullRequest !== undefined) return true;
-  return (
-    comment.sectionId.startsWith("pull-request:") &&
-    comment.diff.trim().length === 0 &&
-    /^PR #\d+$/u.test(comment.filePath)
-  );
-}
-
-function pullRequestContextNumber(comment: ReviewCommentPresentation): number | null {
-  if (comment.pullRequest !== undefined) return comment.pullRequest.number;
-  const legacyNumber = /^PR #(\d+)$/u.exec(comment.filePath)?.[1];
-  return legacyNumber === undefined ? null : Number(legacyNumber);
 }
 
 export type PullRequestContextDisplayState = "open" | "draft" | "merged" | "closed";
@@ -352,10 +295,6 @@ export function terminalContextReference(context: TerminalContextDraft): Compose
   };
 }
 
-export function reviewCommentContextId(commentId: string): ComposerContextId {
-  return toKindScopedComposerContextId("review-comment", commentId);
-}
-
 export function previewAnnotationContextId(annotationId: string): ComposerContextId {
   return toKindScopedComposerContextId("preview-annotation", annotationId);
 }
@@ -394,40 +333,7 @@ export function responseContextReference(record: ResponseContextRecord): Compose
   return { kind: "response", contextId: record.contextId, label: record.label };
 }
 
-function responseContextLabel(text: string): string {
-  const last = text.charCodeAt(RESPONSE_LABEL_MAX_CHARS - 1);
-  const end =
-    last >= 0xd800 && last <= 0xdbff ? RESPONSE_LABEL_MAX_CHARS - 1 : RESPONSE_LABEL_MAX_CHARS;
-  return sanitizeComposerContextLabel(text.slice(0, end), "response");
-}
-
-/** One record per response, so replying to it again reuses the same reference. */
-export function responseContextRecord(
-  input: Pick<ResponseContextRecord, "citation" | "itemId"> & {
-    readonly subagents: ReadonlyArray<{
-      readonly threadId: ThreadId;
-      readonly title: string;
-      readonly environmentId?: EnvironmentId;
-    }>;
-  },
-): ResponseContextRecord {
-  return {
-    version: 1,
-    kind: "response",
-    contextId: toKindScopedComposerContextId("response", input.citation.messageId),
-    label: responseContextLabel(input.citation.text),
-    citation: input.citation,
-    itemId: input.itemId,
-    ...(input.subagents.length > 0
-      ? {
-          subagents: input.subagents.slice(0, 20).map(({ title, ...subagent }) => ({
-            ...subagent,
-            title: sanitizeComposerContextLabel(title, "response"),
-          })),
-        }
-      : {}),
-  };
-}
+export { responseContextRecord } from "@t3tools/shared/composerContextReferences";
 
 /** One record per machine: mentioning the same machine twice reuses the chip. */
 export function environmentContextReference(
@@ -450,29 +356,6 @@ export function terminalContextRecord(context: TerminalContextDraft): TerminalCo
       normalizeTerminalContextText(context.text),
       COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
     ),
-  };
-}
-
-export function reviewCommentContextRecord(
-  comment: ReviewCommentContext,
-): ReviewCommentContextRecord {
-  return {
-    version: 1,
-    contextId: reviewCommentContextId(comment.id),
-    kind: "review-comment",
-    label: sanitizeComposerContextLabel(reviewCommentContextLabel(comment), "review-comment"),
-    sectionId: clampReviewCommentSectionId(comment.sectionId),
-    sectionTitle: clampReviewCommentShortString(comment.sectionTitle),
-    filePath: clampReviewCommentShortString(comment.filePath),
-    startIndex: comment.startIndex,
-    endIndex: comment.endIndex,
-    rangeLabel: clampReviewCommentShortString(comment.rangeLabel),
-    text: clampReviewCommentText(comment.text, COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS),
-    diff: clampReviewCommentText(comment.diff, COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS),
-    ...(comment.fenceLanguage !== undefined
-      ? { fenceLanguage: clampReviewCommentFenceLanguage(comment.fenceLanguage) }
-      : {}),
-    ...(comment.pullRequest !== undefined ? { pullRequest: comment.pullRequest } : {}),
   };
 }
 

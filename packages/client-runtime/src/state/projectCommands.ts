@@ -190,6 +190,12 @@ export function createProjectEnvironmentAtoms<R, E>(
       staleTimeMs: 15_000,
     }),
     readFile,
+    // Fails at once without a connection, where `readFile` waits for the next one.
+    readFileNow: createEnvironmentCommand(runtime, {
+      label: "environment-data:projects:read-file-now",
+      execute: (input: EnvironmentRpcInput<typeof WS_METHODS.projectsReadFile>) =>
+        request(WS_METHODS.projectsReadFile, input),
+    }),
     optimisticFile: (target: OptimisticProjectFileTarget) =>
       optimisticFileFamily(optimisticProjectFileKey(target)),
     create: createEnvironmentCommand(runtime, {

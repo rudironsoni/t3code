@@ -68,6 +68,10 @@ describe("decodePreferences", () => {
         controls: { "": { state: "all", involvement: "authored", filters: {}, sort: "oldest" } },
       },
       pullRequestMergeMethod: "rebase",
+      pullRequestHideTestFiles: true,
+      pullRequestHideViewedFiles: true,
+      pullRequestHideWhitespace: false,
+      pullRequestDiffLayout: "split",
       pullRequestSavedViews: [
         {
           id: "view-1",
@@ -103,6 +107,7 @@ describe("decodePreferences", () => {
       ],
       workingShelfEnabled: false,
       boringSidebarEnabled: true,
+      boringSidebarMultilineRows: true,
       labsWarningAccepted: true,
       useLastProjectForNewThreads: false,
       lastThreadProject: { environmentId: "env-1", projectId: "proj-1" },

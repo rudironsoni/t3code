@@ -128,9 +128,9 @@ internal class CodeLayoutCache {
     val lineHeight = ceil(paint.fontMetrics.run { descent - ascent }).toInt()
     val next = HashMap<String, Entry>()
     val layouts = HashMap<String, CodeLines>()
-    for (row in rows) {
+    rows.forEachCodeRow { row ->
       if (isCancelled()) return CodeWrapLayout.NONE
-      if (row.kind != "line" || row.isPlainAscii) continue
+      if (row.kind != "line" || row.isPlainAscii) return@forEachCodeRow
       val rowTokens = tokens[row.id]
       val cached = entries[row.id]
       val entry = if (cached?.row == row && cached.tokens == rowTokens) {

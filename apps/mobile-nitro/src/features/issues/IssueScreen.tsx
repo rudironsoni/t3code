@@ -745,8 +745,10 @@ function IssueDetailsInspectorPane(props: {
   );
 }
 
-export function IssueScreen() {
-  const route = useRoute().params as DetailRoutes["Issue"];
+/** `params` draws it in another screen's inspector column, in place of its own route's. */
+export function IssueScreen(props?: { readonly params?: DetailRoutes["Issue"] }) {
+  const routeParams = useRoute().params as DetailRoutes["Issue"];
+  const route = props?.params ?? routeParams;
   const params = useMemo(() => issueIdentity(route), [route]);
   return <IssueRoute params={params} />;
 }
@@ -1054,6 +1056,8 @@ function IssueRoute(props: { readonly params: IssueParams }) {
                     ? m(msg("Leave a comment"))
                     : (access?.blocked ?? m(msg("You cannot comment here.")))
                 }
+                ownerKey={JSON.stringify(["issue-comment", params])}
+                label={m(msg({ context: "noun, field label" })`Comment`)}
                 bottomInset={bottomInset}
                 onSend={sendComment}
               />

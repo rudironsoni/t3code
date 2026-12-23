@@ -3,7 +3,9 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import * as Dialog from "../../components/ui/Dialog";
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { previewLoadFailure } from "@t3tools/client-runtime/state/previewTabs";
 import { normalizePreviewUrl, previewPdfAssetUrl } from "@t3tools/shared/preview";
+import type { PreviewStreamControl } from "@t3tools/client-runtime/preview/server-browser-stream";
 import * as Option from "effect/Option";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
@@ -20,7 +22,9 @@ import { useThreadServerBrowserTabs } from "../../state/preview";
 import { usePreparedConnection } from "../../state/session";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { BrowserChrome } from "./BrowserBar";
+import { BrowserLoadFailed } from "./BrowserLoadFailed";
 import { BrowserTabMenu } from "./BrowserTabMenu";
+import { attachElementToDraft, attachScreenshotToDraft } from "./browserDraftAttachments";
 import { browserTabTitle, browserTabUrl, latestBrowserTab } from "./browserTabs";
 import {
   PreviewStreamWebView,
@@ -71,16 +75,19 @@ function BrowserUnavailableScreen({ onClose }: { readonly onClose: () => void })
   );
 }
 
-function BrowserPreviewScreen({
+/** The thread's server browser: full screen, or with `onMaximize`, in the thread's side panel. */
+export function BrowserPreviewScreen({
   environmentId,
   threadId,
   initialTabId,
   onClose,
+  onMaximize,
 }: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly initialTabId: string | null;
   readonly onClose: () => void;
+  readonly onMaximize?: (tabId: string | null) => void;
 }) {
   const gt = useGT();
   const resolveMessage = useMessages();
@@ -93,11 +100,13 @@ function BrowserPreviewScreen({
   const [pictureInPicture, setPictureInPicture] = useState(NO_PICTURE_IN_PICTURE);
   const [streaming, setStreaming] = useState(false);
   const [canControl, setCanControl] = useState(false);
+  const [streamControl, setStreamControl] = useState<PreviewStreamControl | null>(null);
   const streamRef = useRef<PreviewStreamRef>(null);
   const { tabs, loaded } = useThreadServerBrowserTabs({ environmentId, threadId, enabled: true });
   const tab = tabs.find((entry) => entry.tabId === selectedTabId) ?? latestBrowserTab(tabs);
   const pdfUri =
     tab?.navStatus._tag === "Success" ? previewPdfAssetUrl(tab.navStatus.url, httpBaseUrl) : null;
+  const loadFailure = tab ? previewLoadFailure(tab.navStatus, resolveMessage) : null;
   const tabId = tab?.tabId ?? null;
   if (tabId !== null && tabId !== selectedTabId) {
     setPictureInPicture(NO_PICTURE_IN_PICTURE);
@@ -118,6 +127,12 @@ function BrowserPreviewScreen({
   const live = (focused && foreground) || pictureInPicture.active;
 
   const ready = streaming && canControl;
+  const canCapture =
+    ready &&
+    pdfUri === null &&
+    !pictureInPicture.active &&
+    !streamControl?.dialog &&
+    tab?.navStatus._tag !== "LoadFailed";
   const command: PreviewStreamRef["command"] = (input) => streamRef.current?.command(input);
   const showPictureInPicture =
     // Android WebView cannot play video in picture in picture.
@@ -126,15 +141,17 @@ function BrowserPreviewScreen({
     (pictureInPicture.active || pdfUri === null);
 
   return (
-    // The route spans the Duo's rail, so the screen insets its own sides.
+    // The route spans the Duo's rail, so the screen insets its own sides; the pane is inset already.
     <SafeAreaView
-      edges={["left", "right"]}
+      edges={onMaximize ? [] : ["left", "right"]}
       style={{ flex: 1, backgroundColor: themeVariables["--color-sheet-solid"] }}
     >
       <BrowserChrome
         key={tab ? `address:${tab.tabId}` : "address"}
         scrollsUnderBar={false}
+        inPane={onMaximize !== undefined}
         bar={{
+          onMaximize: onMaximize ? () => onMaximize(tabId) : undefined,
           url: tab ? browserTabUrl(tab) : "",
           editable: ready,
           canGoBack: ready && (tab?.canGoBack ?? false),
@@ -190,6 +207,12 @@ function BrowserPreviewScreen({
                   streaming={streaming}
                   onPaste={ready ? () => streamRef.current?.paste() : undefined}
                   onReleaseControl={ready ? () => command({ type: "releaseControl" }) : undefined}
+                  onInspect={
+                    canCapture && streamControl?.supportsInspection
+                      ? () => streamRef.current?.inspect()
+                      : undefined
+                  }
+                  onCapture={canCapture ? () => streamRef.current?.capture() : undefined}
                 />
               ) : null}
             </>
@@ -199,20 +222,42 @@ function BrowserPreviewScreen({
         {({ onScrollDirection }) =>
           tab ? (
             live ? (
-              <PreviewStreamWebView
-                key={`stream:${tab.tabId}`}
-                environmentId={environmentId}
-                threadId={threadId}
-                tabId={tab.tabId}
-                pdfUri={pdfUri}
-                ref={streamRef}
-                interactive
-                background={themeVariables["--color-sheet-solid"]}
-                onPictureInPicture={onPictureInPicture}
-                onStreamingChange={setStreaming}
-                onScrollDirection={onScrollDirection}
-                onControl={(control) => setCanControl(control?.controller === "you")}
-              />
+              <View className="flex-1">
+                <PreviewStreamWebView
+                  key={`stream:${tab.tabId}`}
+                  environmentId={environmentId}
+                  threadId={threadId}
+                  tabId={tab.tabId}
+                  pdfUri={pdfUri}
+                  ref={streamRef}
+                  interactive
+                  background={themeVariables["--color-sheet-solid"]}
+                  onPictureInPicture={onPictureInPicture}
+                  onStreamingChange={setStreaming}
+                  onScrollDirection={onScrollDirection}
+                  onControl={(control) => {
+                    setCanControl(control?.controller === "you");
+                    setStreamControl(control);
+                  }}
+                  onAttachElement={(element) => {
+                    if (attachElementToDraft({ environmentId, threadId }, element, resolveMessage))
+                      onClose();
+                  }}
+                  onCapture={(dataUrl) => {
+                    if (
+                      attachScreenshotToDraft({ environmentId, threadId }, dataUrl, resolveMessage)
+                    )
+                      onClose();
+                  }}
+                />
+                {/* The stream stays mounted beneath, so Reload goes through it. */}
+                {loadFailure ? (
+                  <BrowserLoadFailed
+                    failure={loadFailure}
+                    onReload={() => command({ type: "reload" })}
+                  />
+                ) : null}
+              </View>
             ) : (
               <View className="flex-1" />
             )

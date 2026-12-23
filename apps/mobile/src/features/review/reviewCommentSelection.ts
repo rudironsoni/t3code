@@ -169,6 +169,11 @@ export function clearReviewCommentTarget() {
   setSelection(EMPTY_SELECTION);
 }
 
+/** A tapped line is marked only while its comment is written; a range waits for its other end. */
+export function clearTappedReviewLine() {
+  if (selection.pending === null) clearReviewCommentTarget();
+}
+
 /** A selection made in another sheet, thread or section, or over another diff, reads as empty. */
 export function selectReviewCommentSelection(
   current: ReviewCommentSelection,

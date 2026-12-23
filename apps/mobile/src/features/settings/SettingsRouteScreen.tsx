@@ -281,6 +281,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
         )
           ? [serverPage("SettingsTools", "wrench.and.screwdriver", gt`Tools`)]
           : []),
+        page("SettingsWorkflows", "point.3.connected.trianglepath.dotted", gt`Workflows`),
       ],
     },
     {

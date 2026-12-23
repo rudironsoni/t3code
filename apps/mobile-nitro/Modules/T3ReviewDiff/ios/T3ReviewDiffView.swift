@@ -22,6 +22,8 @@ private struct ReviewDiffNativeRow: Decodable, Sendable {
   let newLineNumber: Int?
   let wordDiffRanges: [ReviewDiffNativeWordDiffRange]?
   let commentText: String?
+  /** Replaces the "Comment on" title of a card that opens instead of folding. */
+  let commentTitle: String?
   let commentRangeLabel: String?
   let commentSectionTitle: String?
   /** A notice drawn in the warning colors. */
@@ -30,6 +32,14 @@ private struct ReviewDiffNativeRow: Decodable, Sendable {
   let actionable: Bool?
   /** Where a cut line's note starts in `content`, in UTF-16 units. */
   let noteStart: Int?
+}
+
+private struct ReviewDiffSearchMatches: Decodable, Sendable {
+  let rangesByRowId: [String: [ReviewDiffNativeWordDiffRange]]
+  let currentRowId: String
+  let currentStart: Int
+
+  static let none = ReviewDiffSearchMatches(rangesByRowId: [:], currentRowId: "", currentStart: -1)
 }
 
 private struct ReviewDiffNativeWordDiffRange: Decodable, Sendable {
@@ -65,6 +75,7 @@ private struct ReviewDiffNativeThemePayload: Decodable {
   let deleteText: String?
   let warningText: String?
   let warningBackground: String?
+  let selection: String?
 }
 
 private struct ReviewDiffNativeTheme {
@@ -83,6 +94,7 @@ private struct ReviewDiffNativeTheme {
   let deleteText: UIColor
   let warningText: UIColor
   let warningBackground: UIColor
+  let selection: UIColor
 
   static func resolve(_ scheme: String) -> ReviewDiffNativeTheme {
     resolve(scheme, payload: nil)
@@ -113,7 +125,8 @@ private struct ReviewDiffNativeTheme {
       deleteText: UIColor(reviewDiffHex: payload.deleteText) ?? fallback.deleteText,
       warningText: UIColor(reviewDiffHex: payload.warningText) ?? fallback.warningText,
       warningBackground: UIColor(reviewDiffHex: payload.warningBackground)
-        ?? fallback.warningBackground
+        ?? fallback.warningBackground,
+      selection: UIColor(reviewDiffHex: payload.selection) ?? fallback.selection
     )
   }
 
@@ -134,7 +147,8 @@ private struct ReviewDiffNativeTheme {
         addText: UIColor(red: 0.10, green: 0.84, blue: 0.56, alpha: 1),
         deleteText: UIColor(red: 1.00, green: 0.38, blue: 0.52, alpha: 1),
         warningText: UIColor(red: 0.98, green: 0.80, blue: 0.40, alpha: 1),
-        warningBackground: UIColor(red: 0.20, green: 0.15, blue: 0.05, alpha: 1)
+        warningBackground: UIColor(red: 0.20, green: 0.15, blue: 0.05, alpha: 1),
+        selection: UIColor(red: 0.41, green: 0.69, blue: 1.00, alpha: 1)
       )
     }
 
@@ -153,7 +167,8 @@ private struct ReviewDiffNativeTheme {
       addText: UIColor(red: 0.00, green: 0.56, blue: 0.34, alpha: 1),
       deleteText: UIColor(red: 0.90, green: 0.10, blue: 0.24, alpha: 1),
       warningText: UIColor(red: 0.55, green: 0.36, blue: 0.00, alpha: 1),
-      warningBackground: UIColor(red: 1.00, green: 0.96, blue: 0.84, alpha: 1)
+      warningBackground: UIColor(red: 1.00, green: 0.96, blue: 0.84, alpha: 1),
+      selection: UIColor(red: 0.00, green: 0.62, blue: 1.00, alpha: 1)
     )
   }
 }
@@ -636,10 +651,12 @@ final class T3ReviewDiffView: UIView, UIScrollViewDelegate {
     let inset = max(0, inset)
     let delta = inset - scrollView.contentInset.top
     guard delta != 0 else { return }
+    // UIKit moves the offset itself when a smaller inset puts it out of range.
+    let offset = scrollView.contentOffset.y
     scrollView.contentInset.top = inset
     contentView.topContentInset = inset
     scrollView.verticalScrollIndicatorInsets.top = inset
-    scrollView.contentOffset.y -= delta
+    scrollView.contentOffset.y = offset - delta
     updateViewportFrame()
   }
 
@@ -703,6 +720,12 @@ final class T3ReviewDiffView: UIView, UIScrollViewDelegate {
 
   func setViewedFileIdsJson(_ viewedFileIdsJson: String) {
     contentView.viewedFileIds = decodeFileIdSet(viewedFileIdsJson)
+  }
+
+  func setSearchMatchesJson(_ searchMatchesJson: String) {
+    contentView.searchMatches = (try? JSONDecoder().decode(
+      ReviewDiffSearchMatches.self, from: Data(searchMatchesJson.utf8)
+    )) ?? .none
   }
 
   func setSelectedRowIdsJson(_ selectedRowIdsJson: String) {
@@ -1026,8 +1049,13 @@ final class T3ReviewDiffView: UIView, UIScrollViewDelegate {
     }
 
     let visibleHeight = bounds.height - scrollView.contentInset.top - scrollView.contentInset.bottom
-    let targetScreenY = max(0, (visibleHeight - rowFrame.height) * 0.3)
+    // The row's file header stays drawn over the top of the rows.
+    let headerHeight =
+      contentView.rows[initialRowIndex].kind == "file" ? 0 : contentView.style.fileHeaderHeight
+    let room = max(0, visibleHeight - rowFrame.height)
+    let targetScreenY = min(max(headerHeight, room * 0.3), room)
     hasAppliedInitialRowIndex = true
+    contentView.revealCurrentSearchMatch(inRowAt: initialRowIndex)
     setVerticalContentOffset(rowFrame.minY - targetScreenY, animated: false)
   }
 }
@@ -1097,8 +1125,53 @@ private struct ReviewDiffGeometryConfiguration: Equatable {
     if row.kind == "file" { return style.fileHeaderHeight }
     if collapsedFileIds.contains(row.resolvedFileId) { return 0 }
     if row.kind == "notice" { return max(style.rowHeight * 2, 44) }
-    if row.kind == "comment" { return collapsedCommentIds.contains(row.id) ? 44 : 124 }
+    if row.kind == "comment" {
+      return collapsedCommentIds.contains(row.id)
+        ? 44 : ReviewDiffCommentCard.height(of: row, style: style, viewportWidth: viewportWidth)
+    }
     return style.rowHeight
+  }
+}
+
+/// A comment card is as tall as its wrapped text, up to a line limit.
+private enum ReviewDiffCommentCard {
+  static let inset = CGSize(width: 8, height: 5)
+  static let textInset = CGFloat(12)
+  static let textTop = CGFloat(32)
+  static let textBottom = CGFloat(10)
+  static let maximumLineCount = 6
+  static let lineSpacing = CGFloat(2)
+  static let drawingOptions: NSStringDrawingOptions = [
+    .usesLineFragmentOrigin, .truncatesLastVisibleLine,
+  ]
+
+  static func text(of row: ReviewDiffNativeRow, style: ReviewDiffNativeStyle, color: UIColor = .label) -> NSAttributedString {
+    let paragraphStyle = NSMutableParagraphStyle()
+    paragraphStyle.lineSpacing = lineSpacing
+    let body = row.commentText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    return NSAttributedString(
+      string: body.isEmpty ? "Comment" : body,
+      attributes: [.font: font(style), .foregroundColor: color, .paragraphStyle: paragraphStyle]
+    )
+  }
+
+  static func height(of row: ReviewDiffNativeRow, style: ReviewDiffNativeStyle, viewportWidth: CGFloat) -> CGFloat {
+    let lineHeight = font(style).lineHeight + lineSpacing
+    let size = text(of: row, style: style).boundingRect(
+      with: CGSize(
+        width: max(24, viewportWidth - (inset.width + textInset) * 2),
+        height: ceil(lineHeight * CGFloat(maximumLineCount))
+      ),
+      options: drawingOptions, context: nil
+    )
+    return ceil(max(size.height, lineHeight)) + textTop + textBottom + inset.height * 2
+  }
+
+  private static func font(_ style: ReviewDiffNativeStyle) -> UIFont {
+    reviewDiffFont(
+      family: style.uiFontFamily, size: style.fileHeaderSubtextFontSize,
+      weight: style.fileHeaderSubtextFontWeight, monospaced: false
+    )
   }
 }
 
@@ -1177,6 +1250,11 @@ private final class ReviewDiffContentView: UIView, UIGestureRecognizerDelegate {
       setNeedsDisplayForVisibleBounds()
     }
   }
+  var searchMatches = ReviewDiffSearchMatches.none {
+    didSet {
+      setNeedsDisplayForVisibleBounds()
+    }
+  }
   var selectedRowIds: Set<String> = [] {
     didSet {
       setNeedsDisplayForVisibleBounds()
@@ -1199,7 +1277,7 @@ private final class ReviewDiffContentView: UIView, UIGestureRecognizerDelegate {
   }
   var viewportWidth: CGFloat = 0 {
     didSet {
-      if style.wordWrap, viewportWidth != oldValue {
+      if viewportWidth != oldValue, style.wordWrap || rows.contains(where: { $0.kind == "comment" }) {
         rebuildRowLayout()
       }
       clampHorizontalOffsets()
@@ -1964,6 +2042,22 @@ private final class ReviewDiffContentView: UIView, UIGestureRecognizerDelegate {
     setNeedsDisplayForVisibleBounds()
   }
 
+  /// Scrolls the row's code sideways when it holds the current match and that is out of view.
+  func revealCurrentSearchMatch(inRowAt index: Int) {
+    guard rows.indices.contains(index), rows[index].id == searchMatches.currentRowId,
+          searchMatches.currentStart >= 0 else {
+      return
+    }
+    let fileId = resolvedFileId(for: rows[index])
+    let visibleWidth = viewportWidth - codeStartX
+    let x = CGFloat(searchMatches.currentStart) * codeCharacterWidth
+    let offset = horizontalOffset(for: fileId)
+    if x >= offset, x <= offset + visibleWidth * 0.8 { return }
+    stopHorizontalDeceleration()
+    let maxOffset = maxHorizontalOffset(for: (fileId: fileId, kind: .code))
+    setHorizontalOffset(min(max(x - visibleWidth * 0.3, 0), maxOffset), for: fileId)
+  }
+
   private func clampHorizontalOffsets() {
     for (fileId, offset) in horizontalOffsetsByFileId {
       horizontalOffsetsByFileId[fileId] = min(offset, maxHorizontalOffset(for: (fileId: fileId, kind: .code)))
@@ -2280,8 +2374,9 @@ private final class ReviewDiffContentView: UIView, UIGestureRecognizerDelegate {
     context.fill(rect)
 
     let isCollapsed = collapsedCommentIds.contains(row.id)
-    let cardInset = CGFloat(8)
-    let cardRect = rect.insetBy(dx: cardInset, dy: 5)
+    let cardRect = rect.insetBy(
+      dx: ReviewDiffCommentCard.inset.width, dy: ReviewDiffCommentCard.inset.height
+    )
     let cardPath = UIBezierPath(roundedRect: cardRect, cornerRadius: 10)
     theme.headerBackground.setFill()
     cardPath.fill()
@@ -2290,9 +2385,11 @@ private final class ReviewDiffContentView: UIView, UIGestureRecognizerDelegate {
     cardPath.stroke()
 
     let chevronRect = CGRect(x: cardRect.minX + 10, y: cardRect.minY + 11, width: 16, height: 16)
-    drawDisclosureChevron(rect: chevronRect, color: theme.mutedText, collapsed: isCollapsed)
+    drawDisclosureChevron(
+      rect: chevronRect, color: theme.mutedText, collapsed: isCollapsed || row.commentTitle != nil
+    )
 
-    let title = "Comment on \(row.commentRangeLabel ?? "line")"
+    let title = row.commentTitle ?? "Comment on \(row.commentRangeLabel ?? "line")"
     drawSingleLineText(
       title,
       rect: CGRect(
@@ -2309,18 +2406,14 @@ private final class ReviewDiffContentView: UIView, UIGestureRecognizerDelegate {
       return
     }
 
-    let body = row.commentText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    drawMultilineText(
-      body.isEmpty ? "Comment" : body,
-      rect: CGRect(
-        x: cardRect.minX + 18,
-        y: cardRect.minY + 42,
-        width: max(24, cardRect.width - 36),
-        height: max(20, cardRect.height - 56)
+    ReviewDiffCommentCard.text(of: row, style: style, color: theme.text).draw(
+      with: CGRect(
+        x: cardRect.minX + ReviewDiffCommentCard.textInset,
+        y: cardRect.minY + ReviewDiffCommentCard.textTop,
+        width: max(24, cardRect.width - ReviewDiffCommentCard.textInset * 2),
+        height: max(20, cardRect.height - ReviewDiffCommentCard.textTop - ReviewDiffCommentCard.textBottom)
       ),
-      color: theme.text,
-      font: fileHeaderSubtextFont,
-      maximumLineCount: 3
+      options: ReviewDiffCommentCard.drawingOptions, context: nil
     )
   }
 
@@ -2612,10 +2705,16 @@ private final class ReviewDiffContentView: UIView, UIGestureRecognizerDelegate {
         },
         version: codeDecorationVersion
       )
-      layout.draw(
-        at: CGPoint(x: codeStartX - horizontalOffset, y: rect.minY + max(0, (firstLineRect.height - layout.firstLineHeight) / 2)),
-        clip: context.boundingBoxOfClipPath
+      let origin = CGPoint(
+        x: codeStartX - horizontalOffset,
+        y: rect.minY + max(0, (firstLineRect.height - layout.firstLineHeight) / 2)
       )
+      for range in searchMatches.rangesByRowId[row.id] ?? [] where range.end > range.start {
+        searchColor(for: range, in: row).setFill()
+        let characters = NSRange(location: range.start, length: range.end - range.start)
+        layout.rects(for: characters, at: origin).forEach { UIBezierPath(rect: $0).fill() }
+      }
+      layout.draw(at: origin, clip: context.boundingBoxOfClipPath)
       context.restoreGState()
       return
     }
@@ -2629,6 +2728,12 @@ private final class ReviewDiffContentView: UIView, UIGestureRecognizerDelegate {
       context: context,
       horizontalOffset: horizontalOffset
     )
+    if let ranges = searchMatches.rangesByRowId[row.id] {
+      drawSearchMatches(
+        ranges, in: row, lineStarts: lineStarts,
+        firstLineRect: firstLineRect, horizontalOffset: horizontalOffset
+      )
+    }
     if let tokens = tokensByRowId[row.id], !tokens.isEmpty {
       let attributedText = tokenAttributedString(
         rowId: row.id,
@@ -2660,6 +2765,8 @@ private final class ReviewDiffContentView: UIView, UIGestureRecognizerDelegate {
   ) {
     var lineRect = firstLineRect
     let clip = UIGraphicsGetCurrentContext()?.boundingBoxOfClipPath ?? bounds
+    // Nothing left to draw in, as in a panel closing: an empty clip has infinite edges.
+    guard !clip.isEmpty else { return }
     let first = max(0, Int(floor((clip.minY - firstLineRect.minY) / codeWrapLineHeight)))
     let last = min(lineStarts.count, Int(ceil((clip.maxY - firstLineRect.minY) / codeWrapLineHeight)))
     guard first < last else { return }
@@ -2681,8 +2788,11 @@ private final class ReviewDiffContentView: UIView, UIGestureRecognizerDelegate {
       return
     }
 
+    // Translucent, so an added or removed line keeps its color under the tint.
+    theme.selection.withAlphaComponent(0.22).setFill()
+    context.fill(rect)
     // Source files hide the change bar (width 0); the selection marker still needs to show.
-    theme.hunkText.withAlphaComponent(0.95).setFill()
+    theme.selection.setFill()
     context.fill(CGRect(x: 0, y: rect.minY, width: max(style.changeBarWidth, 4), height: rect.height))
   }
 
@@ -2735,6 +2845,40 @@ private final class ReviewDiffContentView: UIView, UIGestureRecognizerDelegate {
     }
   }
 
+  private func searchColor(
+    for range: ReviewDiffNativeWordDiffRange, in row: ReviewDiffNativeRow
+  ) -> UIColor {
+    let current = row.id == searchMatches.currentRowId && range.start == searchMatches.currentStart
+    return theme.warningText.withAlphaComponent(current ? 0.6 : 0.25)
+  }
+
+  private func drawSearchMatches(
+    _ ranges: [ReviewDiffNativeWordDiffRange],
+    in row: ReviewDiffNativeRow,
+    lineStarts: ReviewDiffCodeLineStarts,
+    firstLineRect: CGRect,
+    horizontalOffset: CGFloat
+  ) {
+    let matchHeight = min(firstLineRect.height, codeFont.lineHeight)
+    for range in ranges {
+      searchColor(for: range, in: row).setFill()
+      for (line, lineStart) in lineStarts.enumerated() {
+        let lineEnd = line + 1 < lineStarts.count ? lineStarts[line + 1] : Int.max
+        let start = max(range.start, lineStart)
+        let end = min(range.end, lineEnd)
+        guard end > start else {
+          continue
+        }
+        UIBezierPath(rect: CGRect(
+          x: codeStartX - horizontalOffset + CGFloat(start - lineStart) * codeCharacterWidth,
+          y: firstLineRect.midY - matchHeight / 2 + CGFloat(line) * codeWrapLineHeight,
+          width: CGFloat(end - start) * codeCharacterWidth,
+          height: matchHeight
+        )).fill()
+      }
+    }
+  }
+
   private func rowBackground(for change: String) -> UIColor {
     if change == "add" {
       return theme.addBackground
@@ -2771,30 +2915,6 @@ private final class ReviewDiffContentView: UIView, UIGestureRecognizerDelegate {
       .ligature: 0,
     ]
     (text as NSString).draw(in: rect, withAttributes: attributes)
-  }
-
-  private func drawMultilineText(
-    _ text: String,
-    rect: CGRect,
-    color: UIColor,
-    font: UIFont,
-    maximumLineCount: Int
-  ) {
-    let paragraphStyle = NSMutableParagraphStyle()
-    paragraphStyle.lineBreakMode = .byTruncatingTail
-    paragraphStyle.lineSpacing = 2
-
-    let attributes: [NSAttributedString.Key: Any] = [
-      .font: font,
-      .foregroundColor: color,
-      .paragraphStyle: paragraphStyle,
-      .ligature: 0,
-    ]
-    let maxHeight = CGFloat(maximumLineCount) * (font.lineHeight + paragraphStyle.lineSpacing)
-    (text as NSString).draw(
-      in: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: min(rect.height, maxHeight)),
-      withAttributes: attributes
-    )
   }
 
   private func centeredTextY(in rect: CGRect, font: UIFont) -> CGFloat {

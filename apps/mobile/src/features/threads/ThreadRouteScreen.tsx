@@ -2,6 +2,13 @@ import * as Dialog from "../../components/ui/Dialog";
 import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import {
+  closeThreadPanelTab,
+  emptyThreadPanelTabs,
+  openThreadPanelTab,
+  threadPanelTabToReopen,
+  type ThreadPanelTabs,
+} from "@t3tools/client-runtime/thread-panel-tabs";
 import { useRememberThreadProject } from "./useRememberThreadProject";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
@@ -52,6 +59,7 @@ import {
   projectScriptTerminalInput,
   resolveProjectScripts,
 } from "@t3tools/shared/projectScripts";
+import { usePaneRole } from "../../components/ui/Pane";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { useConnectionsReady, workspaceConnections } from "../../state/workspace";
 import { useEnvironmentShellReadiness, useShellRemovedThread } from "../../state/shell";
@@ -62,7 +70,9 @@ import { useEnvironmentQuery } from "../../state/query";
 import { dismissGitActionResult, useGitActionProgress } from "../../state/use-vcs-action-state";
 import { vcsEnvironment } from "../../state/vcs";
 import { LoadingScreen } from "../../components/LoadingScreen";
-import { Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, View, useWindowDimensions } from "react-native";
+import { useKeyboardState } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HeaderHeightContext } from "@react-navigation/elements";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -110,7 +120,15 @@ import { ThreadScreenBinding, ThreadScreenFallback, ThreadScreenHost } from "./T
 import { draftRouteIdentity } from "./thread-route-state";
 import { NewTaskDraftRouteScreen, type NewTaskDraftRouteParams } from "./NewTaskDraftRouteScreen";
 import { GitOverviewSheet } from "./git/GitOverviewSheet";
-import { ThreadAgentsSheet, useThreadHasSubagents } from "./ThreadAgentsSheet";
+import {
+  ThreadAgentsSheet,
+  useThreadHasSubagents,
+  useThreadTurnSubagents,
+} from "./ThreadAgentsSheet";
+import { ThreadBackgroundWorkSheet } from "./ThreadBackgroundWorkSheet";
+import { ThreadPullRequestsSheet } from "./ThreadPullRequestsSheet";
+import { ThreadSideChatsPane } from "./ThreadSideChatsPane";
+import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useSelectedThreadGitActions } from "../../state/use-selected-thread-git-actions";
@@ -166,6 +184,19 @@ import {
 } from "../layout/workspace/useAndroidWorkspaceNavigation";
 import { ThreadInspectorHeader, type ThreadInspectorPresentation } from "./thread-inspector-header";
 import { InspectorContentScope, ThreadInspectorPreview } from "./thread-inspector-preview";
+import {
+  THREAD_SURFACE_ORDER,
+  panelTabForInspectorMode,
+  isThreadPreviewTabId,
+  useThreadSurfaceLabels,
+  type ThreadPanelTabId,
+  type ThreadPreviewTabId,
+  type ThreadSurfaceEntries,
+} from "./thread-surfaces";
+import { ThreadPanelTabStrip, type ThreadPreviewTab } from "./ThreadPanelTabStrip";
+import { THREAD_PREVIEW_TAB_ICONS, threadSurfaceMenuIcon } from "./thread-surface-icons";
+import { useThreadDevicePreviewCount } from "../../state/device";
+import { useThreadServerBrowserTabCount } from "../../state/preview";
 import { useStartSideChat } from "./useStartSideChat";
 import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
 import type { ThreadInspectorMode, ThreadInspectorTarget } from "./thread-inspector-navigation";
@@ -205,6 +236,7 @@ function useRouteConnectionState(
 }
 const EMPTY_THREAD_KEYBOARD_COMMANDS: ReadonlyArray<never> = [];
 const AGENTS_THREAD_KEYBOARD_COMMANDS = ["agents"] as const;
+const TERMINAL_THREAD_KEYBOARD_COMMANDS = ["terminal"] as const;
 const UNREACHABLE_WAIT_SETTLE_MS = 1_000;
 
 // The inspector pane's bar belongs to ThreadInspectorHeader; the fallback must not draw its own.
@@ -481,6 +513,24 @@ function ReopenedThreadClose(props: {
   return <OpeningThreadLoadingScreen />;
 }
 
+interface RememberedPanel {
+  readonly thread: string | null;
+  readonly tabs: ThreadPanelTabs<ThreadPanelTabId>;
+  readonly previews: ReadonlyMap<ThreadPreviewTabId, ThreadInspectorTarget>;
+}
+
+const rememberedPanels = new Map<string, RememberedPanel>();
+
+function rememberedPanel(thread: string | null): RememberedPanel {
+  return (
+    (thread === null ? undefined : rememberedPanels.get(thread)) ?? {
+      thread,
+      tabs: emptyThreadPanelTabs(),
+      previews: new Map(),
+    }
+  );
+}
+
 export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
   return (
     <ThreadScreenHost>
@@ -498,7 +548,8 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
 
 function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   const gt = useGT();
-  useAndroidWorkspaceBack();
+  // A thread in the inspector goes back with the inspector, not the workspace.
+  useAndroidWorkspaceBack(usePaneRole() !== "inspector");
   const connectionsReady = useConnectionsReady();
   const { selectedThread, selectedThreadListed } = useThreadSelection();
   const params = props.route.params ?? {};
@@ -734,6 +785,29 @@ function ThreadRouteHeader(
   );
 }
 
+// Material's compact window height: a phone held sideways.
+const COMPACT_WINDOW_HEIGHT = 480;
+
+/**
+ * Android's keyboard leaves a phone held sideways no room for both the header and the find bar, so
+ * the header folds to its status bar strip while find is typed in. iOS draws its bar natively.
+ */
+function FindAwareHeader(props: { readonly findTyping: boolean; readonly children: ReactNode }) {
+  const statusBarHeight = useSafeAreaInsets().top;
+  const windowHeight = useWindowDimensions().height;
+  const keyboardVisible = useKeyboardState((state) => state.isVisible);
+  if (Platform.OS !== "android") return props.children;
+  const folded = props.findTyping && keyboardVisible && windowHeight < COMPACT_WINDOW_HEIGHT;
+  return (
+    <View
+      importantForAccessibility={folded ? "no-hide-descendants" : "auto"}
+      style={folded ? { height: statusBarHeight, overflow: "hidden" } : undefined}
+    >
+      {props.children}
+    </View>
+  );
+}
+
 function ThreadRouteContent(
   props: ThreadRouteScreenProps & {
     readonly detailStatus: ReturnType<typeof useSelectedThreadDetailStatus>;
@@ -743,6 +817,7 @@ function ThreadRouteContent(
   const gt = useGT();
   const m = useMessages();
   const { layout, showInspector, toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
+  const { panes, fileInspector, inspectorSheetOpen } = useWorkspacePaneState();
   const onReconnectEnvironment = useRetryEnvironment();
   const {
     selectedThread,
@@ -865,6 +940,20 @@ function ThreadRouteContent(
     };
   })();
   const navigation = useNavigation();
+  // A file opened from a phone's tab window covers it; going back to the thread shows it again,
+  // as the column stays beside the chat.
+  const panelFileOpen = useRef(false);
+  const revealPanelAfterFile = useEffectEvent(() => showInspector());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reopens the tab window when the thread route regains focus after a file opened from it
+  useEffect(
+    () =>
+      navigation.addListener("focus", () => {
+        if (!panelFileOpen.current) return;
+        panelFileOpen.current = false;
+        revealPanelAfterFile();
+      }),
+    [navigation],
+  );
   const selectDetail = useSelectWorkspaceDetail();
   const openPullRequest = useOpenPullRequest();
   const mergeBack = useAtomCommand(threadEnvironment.mergeBack, "merge thread back");
@@ -904,6 +993,11 @@ function ThreadRouteContent(
   const threadId = firstRouteParam(params.threadId);
   const routeThreadIdentity =
     environmentIdRaw !== null && threadId !== null ? `${environmentIdRaw}:${threadId}` : null;
+  const [findThreadIdentity, setFindThreadIdentity] = useState<string | null>(null);
+  const [findFocused, setFindFocused] = useState(false);
+  if (findThreadIdentity !== null && findThreadIdentity !== routeThreadIdentity) {
+    setFindThreadIdentity(null);
+  }
   // The chosen mode survives thread switches; "route" only applies while the route
   // supplies an inspector, which is also the default whenever it does.
   const [chosenInspectorMode, setChosenInspectorMode] = useState<ThreadInspectorMode | null>(null);
@@ -950,6 +1044,21 @@ function ThreadRouteContent(
       : scopeThreadRef(delegatedFrom.environmentId, delegatedFrom.threadId);
   // The title it had at delegation, until this client sees the parent itself.
   const delegatedFromThread = useQuietThreadShell(delegatedFromRef);
+  // A thread opened from a panel list names the list's tab while it is on screen.
+  const openedThread =
+    previewTarget?.from !== undefined &&
+    (previewTarget.type === "thread" || previewTarget.type === "linkedThread")
+      ? previewTarget
+      : null;
+  const openedThreadShell = useQuietThreadShell(
+    openedThread === null
+      ? null
+      : scopeThreadRef(
+          EnvironmentId.make(openedThread.environmentId),
+          ThreadId.make(openedThread.threadId),
+        ),
+  );
+  const openedThreadTitle = openedThreadShell?.title ?? openedThread?.linked?.title;
   // A linked environment's delegated task names its parent; other linked work its origin.
   const headerOriginLabel =
     delegatedFrom !== null
@@ -994,26 +1103,32 @@ function ThreadRouteContent(
       : { environmentId: selectedThread.environmentId, threadId: selectedThread.id };
   const gitActionProgress = useGitActionProgress(gitActionProgressTarget, gitActionThreadRef);
 
-  const handleOpenGitInspector = () => {
+  const sideChats = useSideChats(selectedThreadDetailRef);
+  const pendingSideChats = sideChats.filter(resolveThreadRequest);
+  const tasks = selectedThread?.pendingBackgroundTasks ?? [];
+  const openLinkedThread = useOpenLinkedThread();
+  // Every in-place surface opens through here, from the dock, the header or the feed.
+  const openInspectorMode = (mode: ThreadInspectorMode) => {
     navigation.setParams({ inspector: undefined });
-    setChosenInspectorMode("git");
+    setChosenInspectorMode(mode);
     showInspector();
   };
+  const handleOpenGitInspector = () => openInspectorMode("git");
   const handleOpenFilesInspector = () => {
-    if (selectedThread === null || selectedThreadCwd === null) {
-      return;
-    }
-    navigation.setParams({ inspector: undefined });
-    setChosenInspectorMode(props.renderInspector === undefined ? "files" : "route");
-    showInspector();
+    if (selectedThread === null || selectedThreadCwd === null) return;
+    openInspectorMode(props.renderInspector === undefined ? "files" : "route");
   };
   const handleOpenAgentsInspector = () => {
-    if (selectedThread === null) {
-      return;
-    }
-    navigation.setParams({ inspector: undefined });
-    setChosenInspectorMode("agents");
-    showInspector();
+    if (selectedThread !== null) openInspectorMode("agents");
+  };
+  const handleOpenSideChatsInspector = () => {
+    if (selectedThread !== null) openInspectorMode("side-chats");
+  };
+  const handleOpenBackgroundInspector = () => {
+    if (selectedThread !== null) openInspectorMode("background");
+  };
+  const handleOpenLinksInspector = () => {
+    if (selectedThread !== null) openInspectorMode("links");
   };
   useHardwareKeyboardCommand(
     props.inspectorPresentation ? EMPTY_THREAD_KEYBOARD_COMMANDS : AGENTS_THREAD_KEYBOARD_COMMANDS,
@@ -1044,13 +1159,50 @@ function ThreadRouteContent(
   );
   const renderAgentsInspector = () =>
     environmentId !== null && threadId !== null ? (
-      <ThreadAgentsInspectorWhileVisible
+      <InspectorWhileVisible
         key={`${environmentId}:${threadId}`}
-        active={inspectorMode === "agents"}
-        environmentId={environmentId}
-        threadId={ThreadId.make(threadId)}
+        active={inspectorMode === "agents" || previewTarget?.from === "agents"}
+      >
+        <ThreadAgentsSheet
+          presentation="inspector"
+          route={{ params: { environmentId, threadId: ThreadId.make(threadId) } }}
+        />
+      </InspectorWhileVisible>
+    ) : null;
+  const renderLinksInspector = () =>
+    environmentId !== null && threadId !== null ? (
+      <ThreadPullRequestsSheet
+        presentation="inspector"
+        route={{ params: { environmentId, threadId } }}
       />
     ) : null;
+  const renderBackgroundInspector = () =>
+    environmentId !== null && threadId !== null ? (
+      <InspectorWhileVisible
+        active={inspectorMode === "background" || previewTarget?.from === "background"}
+      >
+        <ThreadBackgroundWorkSheet
+          presentation="inspector"
+          route={{ params: { environmentId, threadId: ThreadId.make(threadId) } }}
+        />
+      </InspectorWhileVisible>
+    ) : null;
+  const renderSideChatsInspector = () => (
+    <InspectorSheetContext.Consumer>
+      {(closeInspectorSheet) => (
+        <ThreadSideChatsPane
+          source={{ environmentId: environmentIdRaw ?? "", threadId: threadId ?? "" }}
+          sideChats={sideChats}
+          onOpen={(sideChat) => {
+            const open = () =>
+              openLinkedThread({ environmentId: sideChat.environmentId, threadId: sideChat.id });
+            if (closeInspectorSheet) closeInspectorSheet(open);
+            else open();
+          }}
+        />
+      )}
+    </InspectorSheetContext.Consumer>
+  );
   const renderFilesInspector = () =>
     selectedThread !== null && selectedThreadCwd !== null ? (
       <InspectorSheetContext.Consumer>
@@ -1060,58 +1212,137 @@ function ThreadRouteContent(
             environmentId={selectedThread.environmentId}
             projectName={selectedThreadProject?.title ?? gt`Files`}
             selectedPath={null}
-            onSelectFile={(path) =>
-              closeInspectorSheet
-                ? closeInspectorSheet(() => handleSelectInspectorFile(path))
-                : handleSelectInspectorFile(path)
-            }
+            onSelectFile={(path) => {
+              if (!closeInspectorSheet) {
+                handleSelectInspectorFile(path);
+                return;
+              }
+              panelFileOpen.current = true;
+              closeInspectorSheet(() => handleSelectInspectorFile(path));
+            }}
           />
         )}
       </InspectorSheetContext.Consumer>
     ) : null;
-  const renderPreviewInspector = () =>
-    previewTarget ? (
-      <ThreadInspectorPreviewWhileVisible
-        target={previewTarget}
-        onBack={previewTarget.fromAgents ? handleOpenAgentsInspector : undefined}
-        renderThread={(screen) => <ThreadRouteScreen {...screen} />}
-        onClose={toggleAuxiliaryPane}
-        onOpen={(inspector) => {
-          if (
-            inspector.type === "thread" &&
-            inspector.environmentId === environmentId &&
-            inspector.threadId === threadId
-          ) {
-            toggleAuxiliaryPane();
-            return;
-          }
+  const renderPreviewInspector = (target: ThreadInspectorTarget) => (
+    <ThreadInspectorPreviewWhileVisible
+      target={target}
+      onBack={target.from ? () => openInspectorMode(target.from!) : undefined}
+      renderThread={(screen) => <ThreadRouteScreen {...screen} />}
+      onClose={toggleAuxiliaryPane}
+      onOpen={(inspector) => {
+        if (
+          inspector.type === "thread" &&
+          inspector.environmentId === environmentId &&
+          inspector.threadId === threadId
+        ) {
+          toggleAuxiliaryPane();
+          return;
+        }
+        if (inspector.type === "pullRequest" && environmentIdRaw !== null && threadId !== null) {
+          // Whichever thread the link was in, the chat beside the change request is this one.
           navigation.setParams({
-            inspector:
-              previewTarget.fromAgents && inspector.fromAgents === undefined
-                ? { ...inspector, fromAgents: true }
-                : inspector,
+            inspector: { ...inspector, environmentId: environmentIdRaw, threadId },
           });
-        }}
-      />
-    ) : null;
+          return;
+        }
+        navigation.setParams({
+          inspector:
+            target.from && inspector.from === undefined
+              ? { ...inspector, from: target.from }
+              : inspector,
+        });
+      }}
+    />
+  );
+  // A tab whose surface went away (its last side chat, task or link) closes back to the chat.
+  if (
+    selectedThread !== null &&
+    ((chosenInspectorMode === "side-chats" && sideChats.length === 0) ||
+      (chosenInspectorMode === "background" && tasks.length === 0) ||
+      (chosenInspectorMode === "links" &&
+        (selectedThread.pullRequests?.length ?? 0) + (selectedThread.issues?.length ?? 0) === 0))
+  ) {
+    setChosenInspectorMode(null);
+  }
+  // The panel's tabs: each surface opened stays a tab until it is closed, and each thread keeps its
+  // own for the session, as on desktop. A preview that names itself keeps its tab and its pane.
+  const [panel, setPanel] = useState(() => rememberedPanel(routeThreadIdentity));
+  if (panel.thread !== routeThreadIdentity) setPanel(rememberedPanel(routeThreadIdentity));
+  const panelTabs = panel.tabs;
+  const previewTabs = panel.previews;
+  const setPanelTabs = (tabs: ThreadPanelTabs<ThreadPanelTabId>) =>
+    setPanel((current) => ({ ...current, tabs }));
+  const setPreviewTabs = (previews: ReadonlyMap<ThreadPreviewTabId, ThreadInspectorTarget>) =>
+    setPanel((current) => ({ ...current, previews }));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- remembers the thread's panel tabs for the session, so leaving and reopening the thread finds them
+  useEffect(() => {
+    if (panel.thread !== null) rememberedPanels.set(panel.thread, panel);
+  }, [panel]);
+  const panelTab =
+    inspectorMode === null ? null : panelTabForInspectorMode(inspectorMode, previewTarget);
+  // Beside the chat the column must be showing; a phone's tab window keeps its tabs while hidden.
+  const panelOpen =
+    (!fileInspector.supported || panes.auxiliaryPaneVisible) &&
+    panelTab !== null &&
+    !props.inspectorPresentation &&
+    selectedThread !== null;
+  // On screen now: the tab window keeps its tabs after Back, but the chat is showing then.
+  const panelShown = panelOpen && (fileInspector.supported || inspectorSheetOpen);
+  if (panelOpen) {
+    const next = openThreadPanelTab(panelTabs, panelTab);
+    if (next !== panelTabs) setPanelTabs(next);
+  }
+  const previewPaneKey = panelTab !== null && isThreadPreviewTabId(panelTab) ? panelTab : null;
+  if (
+    panelOpen &&
+    previewTarget &&
+    previewPaneKey &&
+    previewTabs.get(previewPaneKey) !== previewTarget
+  ) {
+    setPreviewTabs(new Map(previewTabs).set(previewPaneKey, previewTarget));
+  }
+  // A thread opened from one of the panel's lists goes back to it.
+  const backPane = previewTarget?.from;
   const inspectorContent: InspectorContent | null =
     inspectorMode === null
       ? null
       : {
-          active: inspectorMode,
+          active: previewPaneKey ?? inspectorMode,
+          ...(backPane ? { back: { pane: backPane, go: () => openInspectorMode(backPane) } } : {}),
           resetKeys: [routeThreadIdentity, selectedThreadCwd],
           panes: [
-            ...(inspectorMode === "preview"
-              ? [
-                  {
-                    key: "preview",
-                    render: renderPreviewInspector,
-                  },
-                ]
+            ...(previewTarget && previewPaneKey === null
+              ? [{ key: "preview", render: () => renderPreviewInspector(previewTarget) }]
               : []),
+            // The open preview has its pane even before the side panel keeps it as a tab: over
+            // the chat (a window too narrow for the column) nothing else would show it.
+            ...[
+              ...(previewTarget && previewPaneKey !== null
+                ? new Map(previewTabs).set(previewPaneKey, previewTarget)
+                : previewTabs),
+            ].map(([key, target]) => ({
+              key,
+              render: () => renderPreviewInspector(target),
+            })),
             { key: "files", render: renderFilesInspector, prewarm: true },
             { key: "git", render: renderGitInspector, prewarm: true },
             { key: "agents", render: renderAgentsInspector },
+            ...(inspectorMode === "links" ||
+            panelTabs.tabs.includes("links") ||
+            backPane === "links"
+              ? [{ key: "links", render: renderLinksInspector }]
+              : []),
+            ...(inspectorMode === "side-chats" ||
+            panelTabs.tabs.includes("side-chats") ||
+            backPane === "side-chats"
+              ? [{ key: "side-chats", render: renderSideChatsInspector }]
+              : []),
+            ...(inspectorMode === "background" ||
+            panelTabs.tabs.includes("background") ||
+            backPane === "background"
+              ? [{ key: "background", render: renderBackgroundInspector }]
+              : []),
             ...(props.renderInspector ? [{ key: "route", render: props.renderInspector }] : []),
           ],
         };
@@ -1176,6 +1407,22 @@ function ThreadRouteContent(
     });
   };
 
+  // Where the side panel fits beside the chat, the terminal opens there as a tab.
+  const showTerminal = (thread: NonNullable<typeof selectedThread>, terminalId?: string) => {
+    const routeParams = {
+      environmentId: String(thread.environmentId),
+      threadId: String(thread.id),
+      ...(terminalId ? { terminalId } : {}),
+    };
+    // A thread's terminal is one of its panel tabs; inside an inspector it is a screen of its own.
+    if (!props.inspectorPresentation) {
+      navigation.setParams({ inspector: { type: "terminal", ...routeParams } });
+      showInspector();
+      return;
+    }
+    void navigation.navigate("ThreadTerminal", routeParams);
+  };
+
   const handleOpenTerminal = (nextTerminalId?: string | null) => {
     if (
       !selectedThread ||
@@ -1186,12 +1433,20 @@ function ThreadRouteContent(
       return;
     }
 
-    void navigation.navigate("ThreadTerminal", {
-      environmentId: String(selectedThread.environmentId),
-      threadId: String(selectedThread.id),
-      ...(nextTerminalId ? { terminalId: nextTerminalId } : {}),
-    });
+    showTerminal(selectedThread, nextTerminalId ?? undefined);
   };
+
+  // Beside the chat the shortcut opens the terminal tab; elsewhere the app opens its screen.
+  useHardwareKeyboardCommand(
+    props.inspectorPresentation || !fileInspector.supported
+      ? EMPTY_THREAD_KEYBOARD_COMMANDS
+      : TERMINAL_THREAD_KEYBOARD_COMMANDS,
+    () => {
+      if (selectedThread === null || !navigation.isFocused()) return false;
+      handleOpenTerminal();
+      return true;
+    },
+  );
 
   const handleOpenNewTerminal = () => {
     if (
@@ -1209,11 +1464,7 @@ function ThreadRouteContent(
         ? { uniqueSuffix: uuidv4() }
         : {}),
     });
-    void navigation.navigate("ThreadTerminal", {
-      environmentId: String(selectedThread.environmentId),
-      threadId: String(selectedThread.id),
-      terminalId: nextId,
-    });
+    showTerminal(selectedThread, nextId);
   };
 
   const handleRunProjectScript = async (script: ProjectScript) => {
@@ -1262,11 +1513,7 @@ function ThreadRouteContent(
       },
     });
 
-    void navigation.navigate("ThreadTerminal", {
-      environmentId: String(selectedThread.environmentId),
-      threadId: String(selectedThread.id),
-      terminalId: targetTerminalId,
-    });
+    showTerminal(selectedThread, targetTerminalId);
   };
   const threadGitControlProps = {
     environmentId: environmentIdRaw ?? "",
@@ -1297,6 +1544,148 @@ function ThreadRouteContent(
     onRunProjectScript: handleRunProjectScript,
     onPull: gitActions.onPullSelectedThreadBranch,
     onRunAction: gitActions.onRunSelectedThreadGitAction,
+  };
+  const dockServerConfig = routeEnvironmentRuntime?.serverConfig;
+  const dockBrowserEnabled = dockServerConfig?.environment.capabilities.serverBrowser === true;
+  const dockDevicesEnabled = dockServerConfig?.settings.enableDeviceSupport === true;
+  const dockThreadKey = {
+    environmentId: selectedThread?.environmentId ?? EnvironmentId.make(""),
+    threadId: selectedThread?.id ?? ThreadId.make(""),
+  };
+  const dockBrowserTabCount = useThreadServerBrowserTabCount({
+    ...dockThreadKey,
+    enabled: dockBrowserEnabled && selectedThread !== null,
+  });
+  const dockDevicePreviewCount = useThreadDevicePreviewCount({
+    ...dockThreadKey,
+    enabled: dockDevicesEnabled && selectedThread !== null,
+  });
+  const dockTurnSubagents = useThreadTurnSubagents(selectedThreadDetailRef);
+  const hasSubagents = useThreadHasSubagents(
+    props.inspectorPresentation ? null : selectedThreadDetailRef,
+  );
+  const surfaceLabels = useThreadSurfaceLabels();
+  // Where the inspector column fits beside the chat, surfaces open there as tabs; elsewhere they
+  // open as tabs in a window over the chat.
+  const panelInColumn = fileInspector.supported;
+  const surfaceEntries: ThreadSurfaceEntries | undefined = (() => {
+    if (props.inspectorPresentation || selectedThread === null) {
+      return undefined;
+    }
+    const routeParams = {
+      environmentId: String(selectedThread.environmentId),
+      threadId: String(selectedThread.id),
+    };
+    const linkCount =
+      (selectedThread.pullRequests?.length ?? 0) + (selectedThread.issues?.length ?? 0);
+    const workingTree = gitStatus.data?.workingTree;
+    // Every surface keeps its place; one the thread can't use yet is dimmed and can't be selected.
+    return {
+      chat: {
+        onPress: () => {
+          if (!panelInColumn || panes.auxiliaryPaneVisible) toggleAuxiliaryPane();
+        },
+      },
+      agents: {
+        badge: dockTurnSubagents?.liveCount ?? 0,
+        disabled: !hasSubagents,
+        onPress: handleOpenAgentsInspector,
+      },
+      "side-chats": {
+        badge: pendingSideChats.length,
+        disabled: sideChats.length === 0,
+        onPress: handleOpenSideChatsInspector,
+      },
+      background: {
+        badge: tasks.length,
+        disabled: tasks.length === 0,
+        onPress: handleOpenBackgroundInspector,
+      },
+      links: { badge: linkCount, disabled: linkCount === 0, onPress: handleOpenLinksInspector },
+      diffs: {
+        badge: workingTree ? (workingTree.fileCount ?? workingTree.files.length) : 0,
+        disabled: selectedThreadCwd === null,
+        onPress: handleOpenGitInspector,
+      },
+      files: {
+        disabled: selectedThreadCwd === null || !selectedThreadProject?.workspaceRoot,
+        onPress: handleOpenFilesInspector,
+      },
+      // The browser closes itself with no tabs, so it opens only once an agent opened one.
+      browser: {
+        badge: dockBrowserTabCount,
+        disabled: !dockBrowserEnabled || dockBrowserTabCount === 0,
+        onPress: () => {
+          navigation.setParams({ inspector: { type: "browser", ...routeParams } });
+          showInspector();
+        },
+      },
+      devices: {
+        badge: dockDevicePreviewCount,
+        // Like the browser, it closes itself with nothing to show.
+        disabled: !dockDevicesEnabled || dockDevicePreviewCount === 0,
+        onPress: () => {
+          navigation.setParams({ inspector: { type: "device", ...routeParams } });
+          showInspector();
+        },
+      },
+      terminal: {
+        badge: terminalMenuSessions.filter((session) => session.status === "running").length,
+        disabled: !selectedThreadProject?.workspaceRoot || !(canReadTerminal || canOperateTerminal),
+        onPress: () => handleOpenTerminal(),
+      },
+    };
+  })();
+  const panelPreviews = new Map<ThreadPreviewTabId, ThreadPreviewTab>();
+  for (const [key, target] of previewTabs) {
+    if (target.tab === undefined) continue;
+    panelPreviews.set(key, {
+      label: target.tab.label,
+      icon: THREAD_PREVIEW_TAB_ICONS[target.tab.icon],
+      onPress: () => {
+        navigation.setParams({ inspector: target });
+        showInspector();
+      },
+    });
+  }
+  // A surface the thread can no longer use drops out of the strip, unless it is on screen.
+  const panelStripTabs = panelTabs.tabs.filter(
+    (id) =>
+      id === panelTab ||
+      (isThreadPreviewTabId(id)
+        ? panelPreviews.has(id)
+        : surfaceEntries?.[id] !== undefined && !surfaceEntries[id].disabled),
+  );
+  const closePanelTab = (id: ThreadPanelTabId) => {
+    const next = closeThreadPanelTab({ ...panelTabs, tabs: panelStripTabs, active: panelTab }, id);
+    setPanelTabs(next);
+    if (isThreadPreviewTabId(id)) {
+      const remaining = new Map(previewTabs);
+      remaining.delete(id);
+      setPreviewTabs(remaining);
+    }
+    if (next.active === null) {
+      if (id === panelTab) navigation.setParams({ inspector: undefined });
+      if (!panelInColumn || panes.auxiliaryPaneVisible) toggleAuxiliaryPane();
+    } else if (next.active !== panelTab) {
+      if (isThreadPreviewTabId(next.active)) panelPreviews.get(next.active)?.onPress();
+      else surfaceEntries?.[next.active]?.onPress();
+    }
+  };
+  // The header's panel button: closes an open panel, or reopens its last tab or the first surface.
+  const togglePanel = () => {
+    if (panelShown) {
+      toggleAuxiliaryPane();
+      return;
+    }
+    const usable = (id: ThreadPanelTabId) =>
+      isThreadPreviewTabId(id)
+        ? panelPreviews.has(id)
+        : id !== "chat" && surfaceEntries?.[id] !== undefined && !surfaceEntries[id].disabled;
+    const last = threadPanelTabToReopen(panelTabs, usable, THREAD_SURFACE_ORDER);
+    if (last === undefined) return;
+    if (isThreadPreviewTabId(last)) panelPreviews.get(last)?.onPress();
+    else surfaceEntries?.[last]?.onPress();
   };
   const handleEditFailedCreation = async () => {
     const creation = selectedThreadCreation?.message;
@@ -1540,9 +1929,6 @@ function ThreadRouteContent(
     delayedSyncLabel !== null &&
     contentPresentation.kind === "ready" &&
     !syncError;
-  const sideChats = useSideChats(selectedThreadDetailRef);
-  const pendingSideChats = sideChats.filter(resolveThreadRequest);
-  const tasks = selectedThread?.pendingBackgroundTasks ?? [];
   const canShowActivity =
     contentPresentation.kind === "ready" && !threadHandoffClosesComposer(selectedThread?.handoff);
   // Work waiting on the user always shows its own line; the toggle is for the rest.
@@ -1564,11 +1950,29 @@ function ThreadRouteContent(
     setActivity((current) =>
       current?.kind === kind ? null : { thread: routeThreadIdentity, kind },
     );
-  const hasSubagents = useThreadHasSubagents(
-    props.inspectorPresentation ? null : selectedThreadDetailRef,
-  );
   const activityItems: AppBarMenuItem[] = [];
-  if (hasSubagents && !props.inspectorPresentation) {
+  // Every surface opens as a panel tab from the header's panel button and this menu.
+  if (surfaceEntries) {
+    activityItems.push({
+      id: "thread-panels",
+      inline: true,
+      items: THREAD_SURFACE_ORDER.flatMap((id) => {
+        const entry = id === "chat" ? undefined : surfaceEntries[id];
+        if (entry === undefined) return [];
+        return [
+          {
+            id: `thread-panel-${id}`,
+            title: surfaceLabels[id],
+            icon: threadSurfaceMenuIcon(id),
+            disabled: entry.disabled === true,
+            selected: panelShown && panelTab === id,
+            onPress: entry.onPress,
+          },
+        ];
+      }),
+    });
+  }
+  if (hasSubagents && !props.inspectorPresentation && !surfaceEntries) {
     activityItems.push({
       id: "thread-agents",
       title: gt`Agents`,
@@ -1576,7 +1980,7 @@ function ThreadRouteContent(
       onPress: handleOpenAgentsInspector,
     });
   }
-  if (canShowSideChats) {
+  if (canShowSideChats && !surfaceEntries) {
     activityItems.push({
       id: "thread-side-chats",
       title: m(msg("Side chats")),
@@ -1585,7 +1989,7 @@ function ThreadRouteContent(
       onPress: () => toggleActivity("side-chats"),
     });
   }
-  if (canShowBackground) {
+  if (canShowBackground && !surfaceEntries) {
     activityItems.push({
       id: "thread-background-work",
       title: gt`Background work`,
@@ -1620,6 +2024,20 @@ function ThreadRouteContent(
     selectedThreadDetail.runs.findLast((run) => run.workspacePreparation !== undefined)
       ?.workspacePreparation?.type === "worktree";
   const serverConfig = routeEnvironmentRuntime?.serverConfig ?? null;
+  const canFindInThread = !props.inspectorPresentation && serverConfig?.threadFind === true;
+  const findOpen = canFindInThread && findThreadIdentity !== null;
+  // Only the open thread's bar carries its title; the list under it, shown by a swipe back, keeps its name.
+  const panelStrip = (activeLabel: string | undefined) =>
+    surfaceEntries && panelTab !== null ? (
+      <ThreadPanelTabStrip
+        tabs={panelStripTabs}
+        active={panelTab}
+        entries={surfaceEntries}
+        previews={panelPreviews}
+        onClose={closePanelTab}
+        {...(activeLabel ? { activeLabel } : {})}
+      />
+    ) : null;
   return (
     <>
       {inspectorHeader}
@@ -1631,7 +2049,17 @@ function ThreadRouteContent(
               ? (routeThreadIdentity ?? undefined)
               : undefined
           }
-          content={inspectorContent}
+          content={
+            surfaceEntries && panelTab !== null
+              ? {
+                  ...inspectorContent,
+                  strip: panelStrip(openedThreadTitle),
+                  ...(inspectorContent.back
+                    ? { back: { ...inspectorContent.back, strip: panelStrip(undefined) } }
+                    : {}),
+                }
+              : inspectorContent
+          }
         />
       ) : null}
       <GitActionProgressOverlay
@@ -1642,22 +2070,30 @@ function ThreadRouteContent(
       <ThreadScreenBinding
         header={
           props.inspectorPresentation ? null : (
-            <ThreadRouteHeader
-              {...(selectedThreadListed ? { thread: selectedThread } : {})}
-              title={selectedThread.title}
-              project={selectedThreadProject}
-              statusLabel={threadStatusLabel}
-              statusAccent={syncingMessages}
-              environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
-              originLabel={headerOriginLabel}
-              gitControls={threadGitControlProps}
-              activityMenu={activityMenu}
-              hasThreadCwd={selectedThreadCwd !== null}
-              cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
-              inspectorMode={inspectorMode}
-              onOpenFilesInspector={handleOpenFilesInspector}
-              onReturnToThread={props.onReturnToThread}
-            />
+            <FindAwareHeader findTyping={findOpen && findFocused}>
+              <ThreadRouteHeader
+                {...(selectedThreadListed ? { thread: selectedThread } : {})}
+                title={selectedThread.title}
+                project={selectedThreadProject}
+                statusLabel={threadStatusLabel}
+                statusAccent={syncingMessages}
+                environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
+                originLabel={headerOriginLabel}
+                gitControls={threadGitControlProps}
+                activityMenu={activityMenu}
+                hasThreadCwd={selectedThreadCwd !== null}
+                cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
+                inspectorMode={inspectorMode}
+                onOpenFilesInspector={handleOpenFilesInspector}
+                onFindInThread={
+                  canFindInThread ? () => setFindThreadIdentity(routeThreadIdentity) : undefined
+                }
+                panel={surfaceEntries ? { open: panelShown, onToggle: togglePanel } : undefined}
+                gitInDock={surfaceEntries?.diffs?.disabled === false}
+                terminalInDock={surfaceEntries?.terminal?.disabled === false}
+                onReturnToThread={props.onReturnToThread}
+              />
+            </FindAwareHeader>
           )
         }
         canOperateThread={canOperateThread}
@@ -1667,6 +2103,12 @@ function ThreadRouteContent(
         onCloseSideChats={activity?.kind === "side-chats" ? hideActivity : undefined}
         onCloseBackground={activity?.kind === "background" ? hideActivity : undefined}
         onOpenAgentsInspector={props.inspectorPresentation ? undefined : handleOpenAgentsInspector}
+        findOpen={findOpen}
+        onFindFocusChange={setFindFocused}
+        onCloseFind={() => setFindThreadIdentity(null)}
+        onOpenBackgroundInspector={
+          props.inspectorPresentation ? undefined : handleOpenBackgroundInspector
+        }
         contentPresentation={contentPresentation}
         syncing={syncingMessages}
         screenTone={connectionTone(
@@ -1778,25 +2220,23 @@ export function FullscreenThreadRouteScreen(
   );
 }
 
-/** Reads the pane state itself, so a sidebar toggle doesn't re-render the whole thread screen. */
+/**
+ * Reads the pane state itself, so a sidebar toggle doesn't re-render the whole thread screen. Where
+ * the column doesn't fit (a rotation narrowed the window) the preview is an open tab over the chat.
+ */
 function ThreadInspectorPreviewWhileVisible(props: Parameters<typeof ThreadInspectorPreview>[0]) {
   const { panes } = useWorkspacePaneState();
-  return panes.auxiliaryPaneVisible ? <ThreadInspectorPreview {...props} /> : null;
+  const keepsMounted = props.target.type === "pullRequest";
+  const closeInspectorSheet = use(InspectorSheetContext);
+  return panes.auxiliaryPaneVisible || keepsMounted || closeInspectorSheet !== null ? (
+    <ThreadInspectorPreview {...props} />
+  ) : null;
 }
 
-/** Avoids keeping overview derivations and live timers active while the Agents pane is detached or hidden. */
-function ThreadAgentsInspectorWhileVisible(props: {
-  readonly active: boolean;
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
-}) {
+/** Avoids keeping live subscriptions and timers (Agents, Background work) running while their pane is hidden. */
+function InspectorWhileVisible(props: { readonly active: boolean; readonly children: ReactNode }) {
   const { panes } = useWorkspacePaneState();
   const closeInspectorSheet = use(InspectorSheetContext);
   if (!props.active || (!panes.auxiliaryPaneVisible && closeInspectorSheet === null)) return null;
-  return (
-    <ThreadAgentsSheet
-      presentation="inspector"
-      route={{ params: { environmentId: props.environmentId, threadId: props.threadId } }}
-    />
-  );
+  return props.children;
 }

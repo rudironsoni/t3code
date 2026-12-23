@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { deriveLayout, deriveWorkspacePaneLayout, nativeInspectorColumnWidth } from "./layout";
+import {
+  deriveLayout,
+  deriveWorkspacePaneLayout,
+  INSPECTOR_MIN_MAIN_WIDTH,
+  nativeInspectorColumnWidth,
+} from "./layout";
 
 describe("native workspace sizing", () => {
   it.each([
@@ -59,9 +64,51 @@ describe("width classes", () => {
     { width: 599, height: 900, variant: "compact" },
     { width: 600, height: 900, variant: "medium" },
     { width: 720, height: 900, variant: "expanded" },
-    { width: 900, height: 599, variant: "compact" },
+    { width: 719, height: 400, variant: "compact" },
+    { width: 720, height: 400, variant: "expanded" },
+    { width: 900, height: 599, isPad: true, variant: "compact" },
   ] as const)("classes a window without native columns by size: %j", ({ variant, ...size }) => {
     expect(deriveLayout(size).variant).toBe(variant);
+  });
+
+  it.each([
+    { width: 819, variant: "compact" },
+    { width: 820, variant: "expanded" },
+  ] as const)(
+    "fits short phone columns inside the horizontal safe area: %j",
+    ({ width, variant }) => {
+      const nativeMetrics = {
+        width,
+        height: 400,
+        horizontalSizeClass: "compact" as const,
+        verticalBarEdge: "none" as const,
+        safeArea: { top: 0, bottom: 20, left: 50, right: 50 },
+        reservedRegions: [],
+      };
+      expect(deriveLayout({ ...nativeMetrics, nativeMetrics }).variant).toBe(variant);
+    },
+  );
+});
+
+describe("phone inspector column", () => {
+  const paneAt = (viewportWidth: number, height: number, phoneInspectorColumn: boolean) =>
+    deriveWorkspacePaneLayout({
+      layout: deriveLayout({ width: viewportWidth, height }),
+      viewportWidth,
+      primarySidebarPreferredVisible: true,
+      auxiliaryPanePreferredVisible: true,
+      phoneInspectorColumn,
+    });
+
+  it("opens beside the page on a phone held sideways, in place of the sidebar", () => {
+    const pane = paneAt(792, 402, true);
+    expect(pane).toMatchObject({ auxiliaryPaneVisible: true, primarySidebarVisible: false });
+    expect(792 - pane.auxiliaryPaneWidth!).toBeGreaterThanOrEqual(INSPECTOR_MIN_MAIN_WIDTH);
+  });
+
+  it("stays a sheet on an upright phone and on a tablet window as narrow", () => {
+    expect(paneAt(402, 874, true).supportsAuxiliaryPane).toBe(false);
+    expect(paneAt(792, 1_000, false).supportsAuxiliaryPane).toBe(false);
   });
 });
 

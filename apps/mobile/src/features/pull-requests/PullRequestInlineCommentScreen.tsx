@@ -1,29 +1,35 @@
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
 import * as Dialog from "../../components/ui/Dialog";
-import { useFocusEffect, useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import {
+  useFocusEffect,
+  useNavigation,
+  usePreventRemove,
+  type StaticScreenProps,
+} from "@react-navigation/native";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import type { PullRequestReviewPosition } from "@t3tools/contracts";
-import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
+import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { uuidv4 } from "../../lib/uuid";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
-import { PullRequestSheetContent } from "./PullRequestSheetContent";
+import { PullRequestMarkdownField, usePullRequestMarkdownDraft } from "./PullRequestMarkdownField";
+import { PullRequestSheetContent, usePullRequestSheetIsShort } from "./PullRequestSheetContent";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
-import { reviewPositionLabel } from "./pullRequestDiffComments";
+import { clearReviewCommentTarget } from "../review/reviewCommentSelection";
+import { reviewCommentLinesLabel } from "./pullRequestDiffComments";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
-import { PullRequestCompletionSuggestions } from "./PullRequestCompletionSuggestions";
-import { usePullRequestCompletions } from "./usePullRequestCompletions";
 
 export type InlineCommentParams = PullRequestParams & {
   readonly draftId?: string;
   readonly path: string;
   readonly oldPath?: string;
   readonly position: PullRequestReviewPosition;
+  readonly startPosition?: PullRequestReviewPosition;
   readonly headSha: string;
   readonly code: string;
 };
@@ -40,23 +46,47 @@ export function PullRequestInlineCommentScreen({ route }: StaticScreenProps<Inli
   const body = editedBody ?? saved?.body ?? "";
   const detail = useEnvironmentQuery(composerPullRequests.detail(pullRequestTarget(params)));
   const { refresh: refreshDetail } = detail;
-  const completions = usePullRequestCompletions({
-    environmentId: params.environmentId,
-    projectId: params.projectId,
-    value: body,
-    onChangeValue: setBody,
-    support: detail.data?.capabilities ?? null,
-  });
   useFocusEffect(refreshDetail);
   const permissions = usePullRequestPermissions(params, detail.data);
   const stale = detail.data && detail.data.headSha !== params.headSha;
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
+  const short = usePullRequestSheetIsShort();
+  const field = usePullRequestMarkdownDraft({
+    params,
+    pr: detail.data,
+    ownerKey: JSON.stringify(["pr-line-comment", commentId]),
+    label: gt`Review comment`,
+    value: body,
+    onChange: setBody,
+    disabled: !store.ready || busy,
+  });
+  // Set once leaving is settled: the comment was saved or deleted, or its text given up.
+  const leaving = useRef(false);
+  usePreventRemove(body.trim() !== "" && body !== saved?.body, ({ data }) => {
+    if (leaving.current) {
+      navigation.dispatch(data.action);
+      return;
+    }
+    if (pending.current) return;
+    Dialog.alert(gt`Discard comment?`, gt`Your unsaved changes will be lost.`, [
+      { text: gt`Keep editing`, style: "cancel" },
+      {
+        text: gt({ context: "verb, discards a draft" })`Discard`,
+        style: "destructive",
+        onPress: () => {
+          leaving.current = true;
+          navigation.dispatch(data.action);
+        },
+      },
+    ]);
+  });
   const save = async () => {
     if (
       pending.current ||
       !store.ready ||
       !body.trim() ||
+      field.blocksSubmission ||
       detail.isPending ||
       detail.error ||
       stale ||
@@ -74,6 +104,7 @@ export function PullRequestInlineCommentScreen({ route }: StaticScreenProps<Inli
           path: params.path,
           ...(params.oldPath ? { oldPath: params.oldPath } : {}),
           position: params.position,
+          ...(params.startPosition ? { startPosition: params.startPosition } : {}),
           headSha: params.headSha,
           code: params.code,
           body,
@@ -84,54 +115,51 @@ export function PullRequestInlineCommentScreen({ route }: StaticScreenProps<Inli
     const result = await settlePromise(() => store.flush());
     pending.current = false;
     setBusy(false);
-    if (AsyncResult.isSuccess(result) && result.value && navigation.isFocused())
-      navigation.goBack();
+    if (!AsyncResult.isSuccess(result) || !result.value) return;
+    clearReviewCommentTarget();
+    leaving.current = true;
+    if (navigation.isFocused()) navigation.goBack();
   };
   return (
     <PullRequestSheetContent
       busy={busy}
       title={saved ? gt`Edit review comment` : gt`Review comment`}
-      subtitle={`#${params.number} · ${reviewPositionLabel(params.position, m)}`}
-      footer={
-        <Button
-          fullWidth
-          tone="contrast"
-          label={busy ? gt`Saving…` : gt`Save draft`}
-          loading={busy}
-          disabled={
-            !store.ready ||
-            !body.trim() ||
-            detail.isPending ||
-            detail.error !== null ||
-            Boolean(stale) ||
-            !permissions.canInlineComment
-          }
-          onPress={() => void save()}
-        />
-      }
+      subtitle={`#${params.number} · ${reviewCommentLinesLabel(params, m)}`}
+      confirm={{
+        label: busy ? gt`Saving…` : gt`Save draft`,
+        loading: busy,
+        disabled:
+          !store.ready ||
+          !body.trim() ||
+          field.blocksSubmission ||
+          detail.isPending ||
+          detail.error !== null ||
+          Boolean(stale) ||
+          !permissions.canInlineComment,
+        onPress: () => void save(),
+      }}
     >
-      <View className="gap-2 rounded-[20px] bg-grouped-card p-4">
-        <Text className="font-mono text-xs text-foreground-muted">{params.path}</Text>
-        <Text selectable className="font-mono text-xs">
-          {params.code}
-        </Text>
-      </View>
-      <PullRequestCompletionSuggestions completions={completions} />
-      <TextInput
-        multiline
-        selection={completions.selection}
-        onSelectionChange={completions.onSelectionChange}
-        onBlur={completions.onBlur}
-        editable={store.ready && !busy}
+      {short ? null : (
+        <View className="gap-2 rounded-[20px] bg-grouped-card p-4">
+          <Text className="font-mono text-xs text-foreground-muted">{params.path}</Text>
+          <Text selectable className="font-mono text-xs">
+            {params.code}
+          </Text>
+        </View>
+      )}
+      <PullRequestMarkdownField
+        draft={field}
+        params={params}
+        pr={detail.data}
         autoFocus
+        // Short sheets have no room for the lines above the field, so its label names the code.
+        label={short ? params.code.trim() : gt({ context: "noun, field label" })`Comment`}
         accessibilityLabel={gt`Inline review comment`}
-        placeholder={gt`Write feedback on this line…`}
-        placeholderTextColorClassName="accent-foreground-muted"
-        maxLength={65536}
-        value={body}
-        onChangeText={setBody}
-        className="min-h-32 rounded-[20px] bg-grouped-card p-4 text-base text-foreground"
-        style={{ textAlignVertical: "top" }}
+        placeholder={
+          params.startPosition
+            ? gt`Write feedback on these lines…`
+            : gt`Write feedback on this line…`
+        }
       />
       <Text className="text-xs text-foreground-muted">
         <T>Saved comments are private until you submit your review.</T>
@@ -158,6 +186,7 @@ export function PullRequestInlineCommentScreen({ route }: StaticScreenProps<Inli
                     ...draft,
                     comments: draft.comments.filter((comment) => comment.id !== saved.id),
                   }));
+                  leaving.current = true;
                   navigation.goBack();
                 },
               },

@@ -232,14 +232,63 @@ final class NavigationBarItemsView: UIView, UISearchResultsUpdating, UISearchCon
   override func didMoveToWindow() {
     super.didMoveToWindow()
     if window == nil {
+      let suspended = searchController.flatMap { $0.isActive ? $0 : nil }
+      if let suspended { suspendSearch(suspended) }
       removeItems()
+      // UIKit is still closing the old one; its controller would report that over the resumed search.
+      if suspended != nil { _ = makeSearchController() }
     } else {
       ComposeTab.refreshTabRootInsets()
       apply()
+      resumeSearch()
       // The screen's list is often added after this view; register it once it exists.
       registerAttempts = 0
       DispatchQueue.main.async { [weak self] in self?.registerContentScrollView() }
     }
+  }
+
+  /// Text of a search that was open when the screen left its window. Rotating a phone that splits
+  /// in landscape moves the screen to another navigation stack, which must not close its search.
+  private var suspendedSearchText: String?
+  private var searchSuspensionExpiry: DispatchWorkItem?
+
+  private func suspendSearch(_ search: UISearchController) {
+    suspendedSearchText = search.searchBar.text ?? ""
+    search.delegate = nil
+    search.searchResultsUpdater = nil
+    search.searchBar.delegate = nil
+    searchSuspensionExpiry?.cancel()
+    let expiry = DispatchWorkItem { [weak self] in
+      guard let self, self.suspendedSearchText != nil else { return }
+      self.suspendedSearchText = nil
+      self.onSearchActiveChanged?.callAndForget(false)
+    }
+    searchSuspensionExpiry = expiry
+    // Longer than a rotation; a screen covered by another one closes its search.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: expiry)
+  }
+
+  private func resumeSearch() {
+    guard let text = suspendedSearchText else { return }
+    suspendedSearchText = nil
+    searchSuspensionExpiry?.cancel()
+    if let coordinator = hostViewController()?.transitionCoordinator,
+      coordinator.animate(
+        alongsideTransition: nil, completion: { [weak self] _ in self?.reopenSearch(text) })
+    {
+      return
+    }
+    DispatchQueue.main.async { [weak self] in self?.reopenSearch(text) }
+  }
+
+  private func reopenSearch(_ text: String) {
+    guard window != nil, let searchController, configuredItem?.searchController === searchController
+    else {
+      onSearchActiveChanged?.callAndForget(false)
+      return
+    }
+    searchController.searchBar.text = text
+    searchController.isActive = true
   }
 
   /// The navigation item this view last configured, so it can take its items back out when the
@@ -337,12 +386,18 @@ final class NavigationBarItemsView: UIView, UISearchResultsUpdating, UISearchCon
 
   private var materialAppearance: UINavigationBarAppearance?
 
+  /// JS appends header options to `minimization` as `:standard` and `:topsearch` suffixes.
   private var baseMinimization: String {
-    minimization.hasSuffix(":standard") ? String(minimization.dropLast(":standard".count)) : minimization
+    String(minimization.split(separator: ":").first ?? "automatic")
   }
 
   private var prefersStandardItemStyle: Bool {
-    minimization.hasSuffix(":standard")
+    minimization.split(separator: ":").dropFirst().contains("standard")
+  }
+
+  /// The screen sits over a floating bottom bar (the thread dock), which owns the bottom edge.
+  private var keepsSearchInTopBar: Bool {
+    minimization.split(separator: ":").dropFirst().contains("topsearch")
   }
 
   /// UIKit minimizes the bar and shapes iOS 26 scroll-edge blur against the controller's content
@@ -411,7 +466,9 @@ final class NavigationBarItemsView: UIView, UISearchResultsUpdating, UISearchCon
       let next = queue.removeFirst()
       if next !== view && (next.isHidden || next.alpha < 0.01) { continue }
       if let scrollView = next as? UIScrollView, !(scrollView is UITextView),
+        // The second test finds a full-width list in landscape, which is wider than twice its height.
         scrollView.bounds.height > scrollView.bounds.width * 0.5
+          || scrollView.bounds.height > view.bounds.height * 0.5
       {
         return scrollView
       }
@@ -508,7 +565,7 @@ final class NavigationBarItemsView: UIView, UISearchResultsUpdating, UISearchCon
     // screens and draws them over toolbarItems, so Duo folded keeps pushed search in the bar while
     // modal sheets (no vertical rail) still get the bottom toolbar.
     let compactBottomSearch =
-      !inInspector && !isWorkspaceTabRoot
+      !inInspector && !isWorkspaceTabRoot && !keepsSearchInTopBar
       && (posture == "phone" || (isPresentedModal && ComposeTab.isDuoDevice))
     let usesBottomSearchToolbar =
       searchPlaceholder != nil
@@ -552,7 +609,7 @@ final class NavigationBarItemsView: UIView, UISearchResultsUpdating, UISearchCon
           // Matches apps/mobile's ThreadFileNavigatorPane on iPad: inspector search uses automatic
           // placement below the header so the top-right inspector-close button stays separated.
           item.preferredSearchBarPlacement = .automatic
-        } else if duoTopSearchButton || (posture == "phone" && isWorkspaceTabRoot) {
+        } else if duoTopSearchButton || (posture == "phone" && (isWorkspaceTabRoot || keepsSearchInTopBar)) {
           // Matches apps/mobile's WorkspaceToolbar on iPhone, Duo unfolded portrait & Duo folded:
           // disable toolbar integration so the magnifying glass stays in the top bar.
           item.searchBarPlacementAllowsToolbarIntegration = false
@@ -1039,7 +1096,7 @@ final class NavigationBarItemsView: UIView, UISearchResultsUpdating, UISearchCon
   }
 }
 
-/// apps/mobile's CompactBrandTitle: the T3 wordmark (15 pt tall), "Code" in 21 pt medium, and the
+/// apps/mobile's CompactBrandTitle: the R3 wordmark (15 pt tall), "Code" in 21 pt medium, and the
 /// build's stage badge, wrapped for iOS 26 UINavigationItem.titleView AutoLayout + scroll-edge fade.
 private final class BrandTitleView: UIView {
   private let stack = UIStackView()
@@ -1074,13 +1131,13 @@ private final class BrandTitleView: UIView {
     stack.translatesAutoresizingMaskIntoConstraints = false
     addSubview(stack)
 
-    let mark = UIImageView(image: UIImage(named: "T3Wordmark"))
+    let mark = UIImageView(image: UIImage(named: "R3Wordmark"))
     mark.tintColor = .label
     mark.contentMode = .scaleAspectFit
     mark.translatesAutoresizingMaskIntoConstraints = false
     NSLayoutConstraint.activate([
       mark.heightAnchor.constraint(equalToConstant: 15),
-      mark.widthAnchor.constraint(equalToConstant: 15 * 94.3941 / 56.96),
+      mark.widthAnchor.constraint(equalToConstant: 15 * 95 / 57),
     ])
 
     let suffix = UILabel()

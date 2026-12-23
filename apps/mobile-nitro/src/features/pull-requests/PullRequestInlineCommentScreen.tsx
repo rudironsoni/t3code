@@ -1,12 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
-import { Text, TextInput, View } from "nitro-ui-renderer";
+import { Text, View } from "nitro-ui-renderer";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { randomUUID } from "../../platform/native.ts";
+import type { SheetSplitNavigationOptions } from "../../navigation/createSheetSplitNavigator.tsx";
 import type { DetailRoutes } from "../../routes.ts";
 import { formatQueryError, pullRequests } from "../../state/forge.ts";
 import { usePullRequestReviewDraft } from "../../state/pullRequestReviewDrafts.ts";
@@ -15,16 +16,17 @@ import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { confirmAlert, dismissKeyboard } from "../../ui/uikit.ts";
 import { TextButton } from "../forge/ForgeUI.tsx";
-import {
-  PullRequestCompletionSuggestions,
-  usePullRequestCompletions,
-} from "./PullRequestCompletions.tsx";
+import { useShortWindow } from "./useShortWindow.ts";
 import { pullRequestTarget } from "./pullRequestDiff.ts";
 import { reviewPositionLabel } from "./pullRequestDiffComments.ts";
+import {
+  PullRequestMarkdownField,
+  usePullRequestMarkdownField,
+} from "./PullRequestMarkdownField.tsx";
 import { usePullRequestPermissions } from "./pullRequestPermissions.ts";
 import { ErrorText, PrimaryButton } from "./PullRequestUI.tsx";
 
-/** apps/mobile's PullRequestInlineCommentScreen: one line comment saved to the pending review. */
+/** apps/mobile's PullRequestInlineCommentScreen: a comment on one or more lines, saved to the pending review. */
 export function PullRequestInlineCommentScreen() {
   const theme = useTheme();
   const m = useMessages();
@@ -41,22 +43,69 @@ export function PullRequestInlineCommentScreen() {
   const detailError =
     detailResult._tag === "Failure" && pr === null ? formatQueryError(detailResult.cause) : null;
   const permissions = usePullRequestPermissions(params.environmentId, pr);
-  const completions = usePullRequestCompletions({
-    environmentId: params.environmentId,
-    projectId: params.projectId,
-    support: pr?.capabilities ?? null,
-    onChangeText: setBody,
-  });
   const stale = pr !== null && pr.headSha !== params.headSha;
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
+  // The keyboard covers the button there, so a phone held landscape can save from the bar too.
+  const savesFromBar = useShortWindow();
+  const field = usePullRequestMarkdownField({
+    environmentId: params.environmentId,
+    projectId: params.projectId,
+    pr,
+    ownerKey: JSON.stringify(["pr-line-comment", commentId]),
+    label: m(msg("Review comment")),
+    ready: store.ready,
+    busy,
+    text: body,
+    onChangeText: setBody,
+  });
   const canSave =
     store.ready &&
+    !field.blocksSubmission &&
     body.trim() !== "" &&
     pr !== null &&
     !stale &&
     permissions.canInlineComment &&
     !busy;
+
+  // Set once leaving is settled: the comment was saved or deleted, or its text given up.
+  const leaving = useRef(false);
+  const hasUnsavedText = body.trim() !== "" && body !== saved?.body;
+  useLayoutEffect(() => {
+    if (!hasUnsavedText) return;
+    const options: Pick<SheetSplitNavigationOptions, "blocksDismissal" | "onAndroidBackPress"> = {
+      blocksDismissal: true,
+      // The system's Back closes the sheet before React hears of it.
+      onAndroidBackPress: () => navigation.goBack(),
+    };
+    navigation.setOptions(options);
+    let asking = false;
+    const unsubscribe = navigation.addListener("beforeRemove", (event) => {
+      if (leaving.current) return;
+      event.preventDefault();
+      if (asking || pending.current) return;
+      asking = true;
+      void confirmAlert({
+        title: mNow(msg("Discard comment?")),
+        message: mNow(msg("Your unsaved changes will be lost.")),
+        confirmTitle: mNow(msg({ context: "verb, discards a draft" })`Discard`),
+        destructive: true,
+      }).then((discard) => {
+        asking = false;
+        if (!discard) return;
+        leaving.current = true;
+        navigation.dispatch(event.data.action);
+      });
+    });
+    return () => {
+      unsubscribe();
+      const cleared: typeof options = {
+        blocksDismissal: undefined,
+        onAndroidBackPress: undefined,
+      };
+      navigation.setOptions(cleared);
+    };
+  }, [hasUnsavedText, navigation]);
 
   const save = async () => {
     if (pending.current || !canSave) return;
@@ -72,6 +121,7 @@ export function PullRequestInlineCommentScreen() {
           path: params.path,
           ...(params.oldPath ? { oldPath: params.oldPath } : {}),
           position: params.position,
+          ...(params.startPosition ? { startPosition: params.startPosition } : {}),
           headSha: params.headSha,
           code: params.code,
           body,
@@ -82,7 +132,9 @@ export function PullRequestInlineCommentScreen() {
     const written = await store.flush();
     pending.current = false;
     setBusy(false);
-    if (written) navigation.goBack();
+    if (!written) return;
+    leaving.current = true;
+    if (navigation.isFocused()) navigation.goBack();
   };
 
   const remove = async () => {
@@ -98,15 +150,25 @@ export function PullRequestInlineCommentScreen() {
       ...draft,
       comments: draft.comments.filter((comment) => comment.id !== saved.id),
     }));
+    leaving.current = true;
     navigation.goBack();
   };
 
+  const saveLabel = busy ? m(msg("Saving…")) : m(msg("Save draft"));
   return (
     <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
       <NavigationBar
+        actions={
+          savesFromBar && canSave
+            ? {
+                items: [{ id: "save", title: saveLabel, systemImage: "checkmark" }],
+                onSelect: () => void save(),
+              }
+            : undefined
+        }
         title={{
           text: saved ? m(msg("Edit review comment")) : m(msg("Review comment")),
-          subtitle: `#${params.number} · ${reviewPositionLabel(params.position, m)}`,
+          subtitle: `#${params.number} · ${reviewPositionLabel(params, m)}`,
         }}
       />
       <ScrollPage
@@ -129,31 +191,21 @@ export function PullRequestInlineCommentScreen() {
             {params.code}
           </Text>
         </View>
-        <PullRequestCompletionSuggestions key="completions" completions={completions} />
-        <View
+        <PullRequestMarkdownField
           key="input"
-          style={{ background: theme.groupedCard, cornerRadius: 20 }}
-          layout={{ paddingLeft: 16, paddingRight: 16, paddingTop: 8, paddingBottom: 8 }}
-        >
-          <TextInput
-            // Remounts with the saved draft once the file is read.
-            key={store.ready ? "ready" : "loading"}
-            {...(store.ready ? completions.inputProps : { isUserInteractionEnabled: false })}
-            multiline
-            defaultValue={body}
-            placeholder={m(msg("Write feedback on this line…"))}
-            layout={{ height: undefined, minHeight: 128, maxHeight: 320 }}
-          />
-        </View>
+          field={field}
+          placeholder={
+            params.startPosition
+              ? m(msg("Write feedback on these lines…"))
+              : m(msg("Write feedback on this line…"))
+          }
+          minHeight={128}
+          maxHeight={320}
+        />
         <Text key="hint" fontSize={12} color={theme.secondary} numberOfLines={0}>
           {m(msg("Saved comments are private until you submit your review."))}
         </Text>
-        <PrimaryButton
-          key="save"
-          label={busy ? m(msg("Saving…")) : m(msg("Save draft"))}
-          enabled={canSave}
-          onPress={() => void save()}
-        />
+        <PrimaryButton key="save" label={saveLabel} enabled={canSave} onPress={() => void save()} />
         {saved ? (
           <TextButton key="delete" label={m(msg("Delete draft"))} onPress={() => void remove()} />
         ) : null}

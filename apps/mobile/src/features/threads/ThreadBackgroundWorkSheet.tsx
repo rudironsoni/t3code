@@ -20,11 +20,13 @@ import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AppBar } from "../../components/ui/AppBar";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { cn } from "../../lib/cn";
+import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { useChildThreadInputs } from "../../state/entities";
 import { useLinkedThreadReach } from "../../state/linkedThread";
@@ -42,6 +44,7 @@ import { useSubagentElapsed } from "./ThreadAgentsSheet";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 import { ThreadCommandOutput, useCommandOutputStreaming } from "./thread-command-output";
 import { CommandCodeText } from "./thread-work-log";
+import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
 function AgentElapsed({ subagent }: { subagent: Parameters<typeof useSubagentElapsed>[0] }) {
@@ -53,9 +56,17 @@ function AgentElapsed({ subagent }: { subagent: Parameters<typeof useSubagentEla
 
 type BackgroundWorkTarget = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 
-export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<BackgroundWorkTarget>) {
+export function ThreadBackgroundWorkSheet({
+  route,
+  presentation: shownAs,
+}: StaticScreenProps<BackgroundWorkTarget> & {
+  /** The phone's Background work tab: a page that pushes what it opens instead of replacing itself. */
+  readonly presentation?: "sheet" | "inspector";
+}) {
+  const isInspector = shownAs === "inspector";
   const navigation = useNavigation();
   const openLinkedRead = useOpenLinkedThreadRead();
+  const openInspector = useOpenThreadInspector();
   const insets = useSafeAreaInsets();
   const gt = useGT();
   const m = useMessages();
@@ -69,7 +80,7 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
   const requests = useChildThreadInputs(threadRef);
   const streams = useCommandOutputStreaming(target.environmentId);
   const { themeAppearance } = useAppearancePreferences();
-  const openPr = useOpenPullRequest({ replace: true, context: thread ?? undefined });
+  const openPr = useOpenPullRequest({ replace: !isInspector, context: thread ?? undefined });
   const links = useReconciledThreadPullRequests(target.environmentId, thread?.pullRequests ?? []);
   const [expanded, setExpanded] = useState(true);
   const byTask = new Map(pendingTasks.map((task) => [task.taskId, task]));
@@ -118,21 +129,32 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
   const openThread = (child: SubagentThreadTarget, title: string) => {
     void Haptics.selectionAsync();
     if (child.linked !== undefined) {
-      openLinkedRead(child, child.linked, title, { source: target, replace: true });
+      openLinkedRead(child, child.linked, title, {
+        source: target,
+        replace: !isInspector,
+        ...(isInspector ? { from: "background" as const } : {}),
+      });
+      return;
+    }
+    const params = { environmentId: child.environmentId, threadId: child.threadId };
+    if (isInspector && openInspector(target, { type: "thread", ...params, from: "background" })) {
       return;
     }
     navigation.dispatch(
-      StackActions.replace("Thread", {
-        environmentId: child.environmentId,
-        threadId: child.threadId,
-      }),
+      isInspector ? StackActions.push("Thread", params) : StackActions.replace("Thread", params),
     );
   };
+  // In the panel it scrolls under the pane's bar, registered with it as the Agents list is.
+  const Scroll = isInspector ? NativeScrollView : ScrollView;
   return (
-    <View collapsable={false} className="flex-1 bg-sheet">
-      <SheetHeader title={gt`Background work`} onClose={() => navigation.goBack()} />
+    <View collapsable={false} className={isInspector ? "flex-1 bg-screen" : "flex-1 bg-sheet"}>
+      {isInspector ? (
+        <AppBar title={gt`Background work`} />
+      ) : (
+        <SheetHeader title={gt`Background work`} onClose={() => navigation.goBack()} />
+      )}
       <ScreenContent>
-        <ScrollView
+        <Scroll
           nestedScrollEnabled
           className="flex-1"
           contentInsetAdjustmentBehavior="automatic"
@@ -297,7 +319,7 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
               )}
             </View>
           ) : null}
-        </ScrollView>
+        </Scroll>
       </ScreenContent>
     </View>
   );

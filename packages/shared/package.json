@@ -193,6 +193,7 @@
     "./mcpResponsePayloads": "./src/mcpResponsePayloads.ts",
     "./PtyAdapter": "./src/PtyAdapter.ts",
     "./markdownMath": "./src/markdownMath.ts",
+    "./markdownProseText": "./src/markdownProseText.ts",
     "./url": "./src/url.ts",
     "./cloneUrl": "./src/cloneUrl.ts",
     "./m4a": "./src/m4a.ts",
@@ -213,7 +214,8 @@
     "./threadFindBlockTags": "./src/threadFindBlockTags.ts",
     "./assistantInsights": "./src/assistantInsights.ts",
     "./hostRequest": "./src/hostRequest.ts",
-    "./turnFoldReplies": "./src/turnFoldReplies.ts"
+    "./turnFoldReplies": "./src/turnFoldReplies.ts",
+    "./markdownHtmlComments": "./src/markdownHtmlComments.ts"
   },
   "dependencies": {
     "@noble/curves": "catalog:",

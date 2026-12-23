@@ -157,6 +157,7 @@ import {
   NavigationBar,
   useSearchField,
 } from "../../ui/NavigationBar.tsx";
+import { useTextScale } from "../../ui/typography.ts";
 import { useTheme } from "../../ui/theme.ts";
 import { impactHaptic, isListScrolling, waitForScrollIdle } from "../../ui/uikit.ts";
 import { HostPressurePill } from "./HostPressurePill.tsx";
@@ -401,6 +402,8 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
     threadGroupHeadingsEqual(left.data.heading, right.data.heading) &&
     left.data.sharedWakeLabelText === right.data.sharedWakeLabelText &&
     left.data.canEdit === right.data.canEdit &&
+    left.data.move?.canMoveUp === right.data.move?.canMoveUp &&
+    left.data.move?.canMoveDown === right.data.move?.canMoveDown &&
     left.data.canPin === right.data.canPin &&
     left.data.canSettle === right.data.canSettle &&
     left.data.canSnooze === right.data.canSnooze &&
@@ -1224,6 +1227,7 @@ function ChatsContent() {
     [preferences.threadRowLayout],
   );
   const syncingEnvironmentIds = useAtomValueWhileVisible(staleThreadRowEnvironmentIdsAtom, focused);
+  const textScale = useTextScale();
   const contextFor = useCallback(
     (item: ThreadListThreadRow): ThreadRowContext => {
       const { thread, pinned } = item.item;
@@ -1263,6 +1267,8 @@ function ChatsContent() {
         threadSwipes: preferences.threadSwipes,
         titleQuery: searchQuery,
         rowLayout: threadRowLayout,
+        textScale,
+        folderRowsAsCards: preferences.boringSidebarMultilineRows,
         selected: selectedThreadKey === `${environmentId}:${thread.id}`,
         selectionMode,
         multiSelected: selectedThreadKeys?.has(`${environmentId}:${thread.id}`) ?? false,
@@ -1290,6 +1296,8 @@ function ChatsContent() {
       rowSearchQuery,
       searchQuery,
       threadRowLayout,
+      textScale,
+      preferences.boringSidebarMultilineRows,
       preferences.threadSwipes,
       selectedThreadKey,
       selectionMode,
@@ -1492,6 +1500,7 @@ function ChatsContent() {
               settlementEnvironmentIds,
               snoozeEnvironmentIds,
             }),
+            move: entry.move,
             snoozePresetSettings: listEnvironments.snoozePresetsByEnvironmentId.get(
               entry.heading.environmentIds[0]!,
             ),
@@ -1806,7 +1815,7 @@ function ChatsContent() {
       {focused ? null : <HiddenInboxObserver searching={searching} />}
       <NavigationBar
         title={{
-          text: "T3 Code",
+          text: "R3 Code",
           brand: true,
           ...(connectionStatus === null
             ? {}

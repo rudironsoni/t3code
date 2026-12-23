@@ -1,5 +1,5 @@
 import { useGT } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Animated, {
   cubicBezier,
   runOnJS,
@@ -10,10 +10,13 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
+import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
+import { BackHandler, View } from "react-native";
+
 import type { WorkspacePaneLayout } from "../../lib/layout";
 import { WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
 import { WorkspacePaneDivider } from "./workspace-pane-divider";
-import { InspectorPanes } from "./inspector-host";
+import { InspectorTabPanes } from "./inspector-host";
 import type { InspectorContent } from "./inspector-panes";
 
 // CSS form of WORKSPACE_PANE_TIMING's Easing.inOut(Easing.cubic).
@@ -28,14 +31,32 @@ export function WorkspaceInspectorPane(props: {
   readonly panes: WorkspacePaneLayout;
   readonly content: InspectorContent | undefined;
   readonly setAuxiliaryPaneWidth: (width: number) => void;
+  /** The window's safe-area inset on the column's side; the column draws under it. */
+  readonly edgeInset?: number;
+  /** Out of the row, where a closing pane would otherwise take part in the columns' wrapping. */
+  readonly floating?: boolean;
 }) {
   const gt = useGT();
   const { panes, setAuxiliaryPaneWidth } = props;
   const inspectorWidth = panes.auxiliaryPaneWidth;
+  const edgeInset = props.edgeInset ?? 0;
+  const insets = useSafeAreaInsets();
   const inspectorSupported = props.content !== undefined && inspectorWidth !== null;
   const inspectorVisible =
     inspectorSupported && panes.auxiliaryPaneVisible && (props.active ?? true);
   const resizeStartWidth = useRef(0);
+  // A thread opened from a list in the column goes back to that list, as in the phone's window.
+  const hasBack = inspectorVisible && props.content?.back !== undefined;
+  const goBack = useEffectEvent(() => props.content?.back?.go());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Android's back button while the column shows a pane opened from a list
+  useEffect(() => {
+    if (!hasBack) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      goBack();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [hasBack]);
   const [resizing, setResizing] = useState(false);
 
   const inspectorProgress = useSharedValue(inspectorVisible ? 1 : 0);
@@ -52,11 +73,12 @@ export function WorkspaceInspectorPane(props: {
         }
       }),
     );
-    const targetWidth = inspectorVisible ? (inspectorWidth ?? 0) : 0;
+    const targetWidth = inspectorVisible ? (inspectorWidth ?? 0) + edgeInset : 0;
     renderedInspectorWidth.set(
       resizing ? targetWidth : withTiming(targetWidth, WORKSPACE_PANE_TIMING),
     );
   }, [
+    edgeInset,
     inspectorProgress,
     inspectorVisible,
     inspectorWidth,
@@ -75,7 +97,8 @@ export function WorkspaceInspectorPane(props: {
   );
   // A hidden or resizing pane takes its width at once; a visible one eases with the column.
   const inspectorContentStyle = {
-    width: inspectorWidth ?? 0,
+    width: (inspectorWidth ?? 0) + edgeInset,
+    paddingRight: edgeInset,
     transitionProperty: "width",
     transitionDuration:
       !inspectorVisible || resizing || reduceMotion ? 0 : WORKSPACE_PANE_TIMING.duration,
@@ -111,10 +134,21 @@ export function WorkspaceInspectorPane(props: {
           collapsable={false}
           importantForAccessibility={inspectorVisible ? "auto" : "no-hide-descendants"}
           pointerEvents={inspectorVisible ? "auto" : "none"}
-          style={inspectorStyle}
+          style={[
+            props.floating ? { position: "absolute", top: 0, bottom: 0, right: 0 } : null,
+            inspectorStyle,
+          ]}
         >
           <Animated.View className="flex-1" style={inspectorContentStyle}>
-            <InspectorPanes content={props.content} onClose={props.onClose} />
+            {/* Its own padding keeps it off the edge; panes must not inset for either side again. */}
+            <SafeAreaInsetsContext
+              value={edgeInset > 0 ? { ...insets, left: 0, right: 0 } : insets}
+            >
+              {/* The panes fill absolutely, so they need a box inside the edge padding. */}
+              <View className="flex-1">
+                <InspectorTabPanes content={props.content} onClose={props.onClose} />
+              </View>
+            </SafeAreaInsetsContext>
           </Animated.View>
         </Animated.View>
       ) : null}

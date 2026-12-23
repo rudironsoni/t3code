@@ -17,6 +17,11 @@ final class HybridKeyboardInsetView: HybridKeyboardInsetViewSpec {
   var contentRise: Double = 0 {
     didSet { view.contentRise = CGFloat(contentRise) }
   }
+
+  // Weak: the field's parentReference chain leads back here.
+  weak var yieldsTo: (any HybridViewSpec)? {
+    didSet { view.yieldsTo = yieldsTo.map { $0.view as UIView } }
+  }
 }
 
 /// Follows `keyboardLayoutGuide` through a hidden tracker view. UIKit lays the tracker out inside the
@@ -54,6 +59,39 @@ final class KeyboardInsetHostView: UIView {
     didSet { if contentRise != oldValue { setNeedsLayout() } }
   }
 
+  /// The field that, while it edits, makes the last child and the scroll-to-end control step aside so
+  /// the list fills the space above the keyboard.
+  weak var yieldsTo: UIView? {
+    didSet {
+      stopObservingEditing()
+      if let yieldsTo {
+        let names = [
+          UITextField.textDidBeginEditingNotification, UITextField.textDidEndEditingNotification,
+          UITextView.textDidBeginEditingNotification, UITextView.textDidEndEditingNotification,
+        ]
+        let editingChanged: (Notification) -> Void = { [weak self] _ in self?.setNeedsLayout() }
+        editingObservers = names.map { name in
+          NotificationCenter.default.addObserver(
+            forName: name, object: yieldsTo, queue: nil, using: editingChanged)
+        }
+      }
+      setNeedsLayout()
+    }
+  }
+  /// Tokens, so stopping leaves this view's other notification observers in place.
+  private var editingObservers: [NSObjectProtocol] = []
+  private var yielding = false
+  private weak var steppedAsideChild: UIView?
+
+  private func stopObservingEditing() {
+    for observer in editingObservers { NotificationCenter.default.removeObserver(observer) }
+    editingObservers = []
+  }
+
+  deinit {
+    for observer in editingObservers { NotificationCenter.default.removeObserver(observer) }
+  }
+
   override init(frame: CGRect) {
     super.init(frame: frame)
     tracker.isHidden = true
@@ -65,6 +103,10 @@ final class KeyboardInsetHostView: UIView {
     scrollToEnd.addAction(
       UIAction { [weak self] _ in self?.scrollToNewest() }, for: .primaryActionTriggered)
     addSubview(scrollToEnd)
+    for name in [UITextField.textDidBeginEditingNotification, UITextView.textDidBeginEditingNotification] {
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(inputBeganEditing(_:)), name: name, object: nil)
+    }
     keyboardLayoutGuide.usesBottomSafeArea = false
     NSLayoutConstraint.activate([
       tracker.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -90,6 +132,11 @@ final class KeyboardInsetHostView: UIView {
   private var lastSafeAreaRight: CGFloat = -1
   private var lastBottomSafeArea: CGFloat = -1
 
+  private weak var keyboardInput: UIView?
+  /// The keyboard types into the sidebar beside this screen. A closing keyboard has no input, so the
+  /// last answer holds until it is gone.
+  private var keyboardInSidebar = false
+
   override func safeAreaInsetsDidChange() {
     super.safeAreaInsetsDidChange()
     // On iOS 27 (Duo), navigation bar minimization animates top safe area every scroll frame;
@@ -111,9 +158,22 @@ final class KeyboardInsetHostView: UIView {
     lastSafeAreaRight = safeAreaInsets.right
     lastBottomSafeArea = safeAreaInsets.bottom
     // The children already sit above the home indicator, so only the keyboard beyond it counts.
-    let overlap = max(0, tracker.frame.height - safeAreaInsets.bottom)
+    let keyboardOverlap = max(0, tracker.frame.height - safeAreaInsets.bottom)
+    if keyboardOverlap > 0 { updateKeyboardInSidebar() } else { keyboardInSidebar = false }
+    let overlap = keyboardInSidebar ? 0 : keyboardOverlap
     let children = subviews.filter { $0 !== tracker && $0 !== scrollToEnd }
     let composer = children.last
+    let yields = yieldsTo?.isFirstResponder == true
+    let stepAside = yields ? composer : nil
+    if stepAside !== steppedAsideChild {
+      steppedAsideChild?.isHidden = false
+      stepAside?.isHidden = true
+      steppedAsideChild = stepAside
+    }
+    if yields != yielding {
+      yielding = yields
+      updateScrollToEnd()
+    }
     let targetTransform = CGAffineTransform(
       translationX: 0, y: railDrop(of: composer, overlap: overlap) - overlap)
     if let composer, composer.transform != targetTransform {
@@ -132,10 +192,12 @@ final class KeyboardInsetHostView: UIView {
     }
     let side = KeyboardInsetHostView.scrollToEndSize
     let composerTop = composer?.frame.minY ?? bounds.maxY - safeAreaInsets.bottom
-    let safeLeft = safeAreaInsets.left
-    let safeWidth = max(0, bounds.width - safeLeft - safeAreaInsets.right)
+    // Centred on the list's own column: beside a side panel the list ends where the panel starts.
+    let column = insetScrollView.map { convert($0.bounds, from: $0) } ?? bounds
+    let columnLeft = max(column.minX, safeAreaInsets.left)
+    let columnWidth = max(0, min(column.maxX, bounds.width - safeAreaInsets.right) - columnLeft)
     let scrollToEndFrame = CGRect(
-      x: safeLeft + (safeWidth - side) / 2, y: composerTop - side - 10, width: side, height: side)
+      x: columnLeft + (columnWidth - side) / 2, y: composerTop - side - 10, width: side, height: side)
     if scrollToEnd.frame != scrollToEndFrame {
       scrollToEnd.frame = scrollToEndFrame
     }
@@ -145,7 +207,8 @@ final class KeyboardInsetHostView: UIView {
     // Measure exact coverage from the composer's actual top edge (including its bottom margin,
     // any Duo railDrop, and keyboard overlap) above the scroll view's automatic bottom safe area.
     let totalInset: CGFloat
-    if let composer,
+    if !yielding,
+      let composer,
       composer.bounds.height > 0,
       composer.bounds.height < bounds.height * 0.9,
       composer.center.y + composer.bounds.height / 2 > bounds.height * 0.5
@@ -260,11 +323,69 @@ final class KeyboardInsetHostView: UIView {
     if anchorsToEnd {
       // Keep scrolled-up chat history glued to the composer/keyboard, within the scrollable range.
       scrollView.contentOffset.y = min(max(scrollView.contentOffset.y + delta, minY), maxY)
+    } else if delta > 0 {
+      revealFocusedInput()
     } else if scrollView.contentOffset.y > maxY {
-      // Non-chat lists (forms, issue detail) let UIKit scroll focused inputs into view; only clamp
-      // if shrinking the inset leaves the offset past the new end.
+      // Only clamp if shrinking the inset leaves the offset past the new end.
       scrollView.contentOffset.y = maxY
     }
+  }
+
+  @objc private func inputBeganEditing(_ notification: Notification) {
+    guard let input = notification.object as? UIView, let window, input.window === window
+    else { return }
+    let wasInSidebar = keyboardInSidebar
+    keyboardInput = input
+    updateKeyboardInSidebar()
+    // Focus can cross columns while the keyboard stays up, so no keyboard layout follows.
+    if keyboardInSidebar != wasInSidebar, tracker.frame.height > safeAreaInsets.bottom {
+      setNeedsLayout()
+      UIView.animate(withDuration: 0.25, delay: 0, options: .beginFromCurrentState) {
+        self.layoutIfNeeded()
+      }
+    }
+    if let scrollView = insetScrollView, input.isDescendant(of: scrollView) { revealFocusedInput() }
+  }
+
+  /// A phone held sideways has no height to lift a chat for the search in the sidebar beside it.
+  private func updateKeyboardInSidebar() {
+    guard traitCollection.userInterfaceIdiom == .phone, !ComposeTab.isDuoDevice,
+      let split = sequence(first: self as UIResponder, next: { $0.next })
+        .first(where: { $0 is UISplitViewController }) as? UISplitViewController,
+      !split.isCollapsed, let sidebar = split.viewController(for: .primary)?.view,
+      !isDescendant(of: sidebar)
+    else {
+      keyboardInSidebar = false
+      return
+    }
+    if keyboardInput?.isFirstResponder != true {
+      keyboardInput = window.flatMap { Self.firstResponder(in: $0) }
+    }
+    if let keyboardInput { keyboardInSidebar = keyboardInput.isDescendant(of: sidebar) }
+  }
+
+  /// UIKit does not scroll a form's focused field above this inset: not when the keyboard rises,
+  /// and not when focus moves to a field the keyboard already covers.
+  private func revealFocusedInput() {
+    guard !anchorsToEnd, tracker.frame.height - safeAreaInsets.bottom > 0,
+      let scrollView = insetScrollView, let input = Self.firstResponder(in: scrollView)
+    else { return }
+    var rect = input.convert(input.bounds, to: scrollView).insetBy(dx: 0, dy: -12)
+    // Show the field's whole block, such as the rest of its form, when it fits above the keyboard.
+    var block: UIView = input
+    while let parent = block.superview, parent !== scrollView { block = parent }
+    let visibleHeight =
+      scrollView.bounds.height - scrollView.adjustedContentInset.top - scrollView.adjustedContentInset.bottom
+    if block.frame.height <= visibleHeight { rect = rect.union(block.frame) }
+    scrollView.scrollRectToVisible(rect, animated: false)
+  }
+
+  private static func firstResponder(in view: UIView) -> UIView? {
+    if view.isFirstResponder { return view }
+    for subview in view.subviews {
+      if let responder = firstResponder(in: subview) { return responder }
+    }
+    return nil
   }
 
   // Interactive dismissal starts only once the finger reaches the keyboard, below the floating
@@ -313,10 +434,15 @@ final class KeyboardInsetHostView: UIView {
   private func updateScrollToEnd() {
     guard anchorsToEnd, let scrollView = insetScrollView else { return }
     let end = scrollView.contentSize.height + scrollView.adjustedContentInset.bottom - scrollView.bounds.height
-    let show = end - scrollView.contentOffset.y > KeyboardInsetHostView.scrollToEndThreshold
+    let show =
+      !yielding && end - scrollView.contentOffset.y > KeyboardInsetHostView.scrollToEndThreshold
     guard show != scrollToEndShown else { return }
     scrollToEndShown = show
-    if show { scrollToEnd.isHidden = false }
+    if show {
+      scrollToEnd.isHidden = false
+      // The list's column may have changed since the last pass (a side panel opened or closed).
+      setNeedsLayout()
+    }
     UIView.animate(withDuration: show ? 0.18 : 0.12) {
       self.scrollToEnd.alpha = show ? 1 : 0
     } completion: { _ in

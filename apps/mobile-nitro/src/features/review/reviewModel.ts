@@ -4,10 +4,12 @@ import {
   createReviewDiffCache,
   createReviewMetadataCache,
 } from "@t3tools/client-runtime/review-diff-reuse";
+import { diffTextsWithPatch, hideWhitespaceChanges } from "@t3tools/client-runtime/diff-whitespace";
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { turnChanges, turnHasChanges } from "@t3tools/client-runtime/state/thread-repositories";
 import type { ReviewDiffPreviewSource } from "@t3tools/contracts";
 import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
+import { createTwoFilesPatch } from "diff";
 import * as Arr from "effect/Array";
 import { pipe } from "effect/Function";
 import * as Order from "effect/Order";
@@ -56,6 +58,12 @@ export interface ReviewRenderableHunkRow {
   readonly id: string;
   readonly header: string;
   readonly context: string | null;
+  /** A row standing for unchanged lines the patch left out, instead of a hunk's header. */
+  readonly gap?: {
+    /** Null until the file's length is known. */
+    readonly hiddenLines: number | null;
+    readonly loading: boolean;
+  };
 }
 
 export interface ReviewRenderableLineRow {
@@ -560,6 +568,46 @@ function mapRenderableFile(
     noEOFCRAdditions: file.hunks.some((hunk) => hunk.noEOFCRAdditions),
     noEOFCRDeletions: file.hunks.some((hunk) => hunk.noEOFCRDeletions),
     rows: buildRenderableRows(file, id),
+  };
+}
+
+const diffTexts = diffTextsWithPatch(createTwoFilesPatch);
+const whitespaceHiddenFiles = new WeakMap<ReviewRenderableFile, ReviewRenderableFile>();
+
+/** The diff with whitespace-only changes shown as unchanged lines; counts stay the file's own. */
+export function hideReviewWhitespaceChanges(parsed: ReviewParsedDiff): ReviewParsedDiff {
+  if (parsed.kind !== "files") return parsed;
+  return {
+    ...parsed,
+    files: parsed.files.map((file) => {
+      if (file.withheld || !file.hunks?.length) return file;
+      const cached = whitespaceHiddenFiles.get(file);
+      if (cached) return cached;
+      const filtered = hideWhitespaceChanges(
+        {
+          name: file.path,
+          type: file.changeType,
+          hunks: file.hunks,
+          additionLines: [...file.additionLines],
+          deletionLines: [...file.deletionLines],
+          splitLineCount: 0,
+          unifiedLineCount: 0,
+          deletionCharacterCount: 0,
+          additionCharacterCount: 0,
+          isPartial: true,
+          cacheKey: file.cacheKey,
+        },
+        diffTexts,
+      );
+      const hidden = {
+        ...file,
+        cacheKey: filtered.cacheKey ?? file.cacheKey,
+        hunks: filtered.hunks,
+        rows: buildRenderableRows(filtered, file.id),
+      };
+      whitespaceHiddenFiles.set(file, hidden);
+      return hidden;
+    }),
   };
 }
 

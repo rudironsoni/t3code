@@ -485,6 +485,31 @@ final class HybridT3UIKit: HybridT3UIKitSpec {
     }
   }
 
+  func makePlainTextInput(input: any HybridViewSpec) throws {
+    DispatchQueue.main.async {
+      guard let textView = input.view as? UITextView else {
+        guard let field = input.view as? UITextField else { return }
+        field.autocorrectionType = .no
+        field.autocapitalizationType = .none
+        field.spellCheckingType = .no
+        field.smartQuotesType = .no
+        field.smartDashesType = .no
+        field.smartInsertDeleteType = .no
+        if #available(iOS 17.0, *) { field.inlinePredictionType = .no }
+        if field.isFirstResponder { field.reloadInputViews() }
+        return
+      }
+      textView.autocorrectionType = .no
+      textView.autocapitalizationType = .none
+      textView.spellCheckingType = .no
+      textView.smartQuotesType = .no
+      textView.smartDashesType = .no
+      textView.smartInsertDeleteType = .no
+      if #available(iOS 17.0, *) { textView.inlinePredictionType = .no }
+      if textView.isFirstResponder { textView.reloadInputViews() }
+    }
+  }
+
   func bottomBarLine() throws -> Double? {
     MainActor.assumeIsolated {
       guard let root = ComposeTab.rootView() else { return nil }
@@ -1126,15 +1151,15 @@ final class ComposeTab: UIView, UITabBarDelegate {
     current?.applyPlacement(animated: changed)
   }
 
-  /// The top of the visible floating tab bar's glass (8 pt above its tab row, as in
-  /// `extraTabRootBottomInset`) in `view`'s coordinates; nil on the rail, while the bar is hidden
-  /// (a pushed screen, a hidden sidebar) or outside `view`.
+  /// The top of the visible floating tab bar's glass (4 pt above its tab row, level with the
+  /// compose button) in `view`'s coordinates; nil on the rail, while the bar is hidden (a pushed
+  /// screen, a hidden sidebar) or outside `view`.
   static func floatingBarTop(in view: UIView) -> CGFloat? {
     guard let bar = current, bar.window != nil, bar.alpha > 0.01, !bar.usesRail,
       !bar.lastTabRowFrameInBar.isNull
     else { return nil }
     let row = bar.tabBar.convert(bar.lastTabRowFrameInBar, to: view)
-    return row.intersects(view.bounds) ? row.minY - 8 : nil
+    return row.intersects(view.bounds) ? row.minY - 4 : nil
   }
 
   /// Called when a screen attaches to a window so lazily-mounted tab roots receive their inset.
@@ -1256,9 +1281,12 @@ final class ComposeTab: UIView, UITabBarDelegate {
   }
 
   /// Compose sits beside the tab bar wherever this bar draws: full width on phones, in the
-  /// sidebar on iPad and the unfolded Duo in portrait. The Duo's rail postures place it elsewhere.
+  /// sidebar on iPad, the unfolded Duo in portrait and a regular-width iPhone in landscape. The
+  /// Duo's rail postures place it elsewhere.
   private func wantsCompose(compact: Bool, posture: String) -> Bool {
-    compact ? !Self.isDuoDevice : posture == "duo-unfolded-portrait" || posture == "pad"
+    compact
+      ? !Self.isDuoDevice
+      : posture == "duo-unfolded-portrait" || posture == "pad" || posture == "phone"
   }
 
   /// The selected tab's sidebar column, which holds the bar on iPad and Duo unfolded portrait so
@@ -1509,21 +1537,25 @@ final class ComposeTab: UIView, UITabBarDelegate {
     updateSelection()
   }
 
+  /// The newest tab bar controller. A JS reload mounts a new one over the old, which stays in the
+  /// window underneath; picking the old one would leave the new one showing its system tab bar.
   private static func findTabBarController() -> UITabBarController? {
-    func search(_ controller: UIViewController?) -> UITabBarController? {
-      guard let controller else { return nil }
-      if let tabs = controller as? UITabBarController { return tabs }
-      for child in controller.children {
-        if let found = search(child) { return found }
+    var newest: UITabBarController?
+    func search(_ controller: UIViewController?) {
+      guard let controller else { return }
+      if let tabs = controller as? UITabBarController {
+        newest = tabs
+        return
       }
-      return search(controller.presentedViewController)
+      for child in controller.children { search(child) }
+      search(controller.presentedViewController)
     }
     for scene in UIApplication.shared.connectedScenes {
       for window in (scene as? UIWindowScene)?.windows ?? [] {
-        if let found = search(window.rootViewController) { return found }
+        search(window.rootViewController)
       }
     }
-    return nil
+    return newest
   }
 }
 

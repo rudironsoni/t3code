@@ -29,7 +29,6 @@ import {
 import { workspaceTabColumns, workspaceTabPage } from "./workspace/workspace-tab-navigation";
 import { Platform, StyleSheet, View } from "react-native";
 import { Split, Stack, type SplitHostCommands } from "react-native-screens";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { INSPECTOR_MIN_MAIN_WIDTH, nativeSidebarColumnWidth } from "../../lib/layout";
@@ -469,26 +468,25 @@ function WorkspaceColumns(
               pointerEvents="box-none"
               collapsable={false}
             >
-              <SafeAreaView style={{ flex: 1 }} edges={["left", "right"]} pointerEvents="box-none">
-                <View className="flex-1" pointerEvents="box-none">
-                  <View
-                    className="absolute inset-y-0 left-0 w-[22px] flex-row"
-                    pointerEvents="box-none"
-                  >
-                    <WorkspacePaneDivider
-                      accessibilityLabel={gt`Resize inspector`}
-                      currentWidth={inspectorWidth}
-                      resizeDirection={-1}
-                      onResizeStart={() => {
-                        resizeStartWidth.current = inspectorWidth;
-                      }}
-                      onResizeBy={(delta) =>
-                        setNativeInspectorWidth(resizeStartWidth.current + delta)
-                      }
-                    />
-                  </View>
+              {/* The pane draws from the column's edge, so the divider does too, not from a safe-area inset. */}
+              <View className="flex-1" pointerEvents="box-none">
+                <View
+                  className="absolute inset-y-0 left-0 w-[22px] flex-row"
+                  pointerEvents="box-none"
+                >
+                  <WorkspacePaneDivider
+                    accessibilityLabel={gt`Resize inspector`}
+                    currentWidth={inspectorWidth}
+                    resizeDirection={-1}
+                    onResizeStart={() => {
+                      resizeStartWidth.current = inspectorWidth;
+                    }}
+                    onResizeBy={(delta) =>
+                      setNativeInspectorWidth(resizeStartWidth.current + delta)
+                    }
+                  />
                 </View>
-              </SafeAreaView>
+              </View>
             </GestureHandlerRootView>
           ) : null
         }
@@ -526,6 +524,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
     setPushedDetailKey(topDetailKey);
     if (topDetailKey !== undefined && primaryVisible) setPrimaryVisible(false);
   }
+  if (layout.usesSplitView && primaryVisible) setPrimaryVisible(false);
   // Detail-only histories must stay single-stack: placeholder descriptors cannot own sidebar actions or setOptions.
   const primaryRoute = projection.primary;
   if (!primaryRoute) return <V5StackView {...props} />;
@@ -578,7 +577,9 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
           ) : (
             <V5CardStackView
               {...props}
-              onRootVisibilityChange={setPrimaryVisible}
+              onRootVisibilityChange={
+                !layout.usesSplitView && !headerOnly ? setPrimaryVisible : undefined
+              }
               onNativePopChange={followNativeCardPop}
               descriptors={slotDescriptors}
               state={{
@@ -678,8 +679,8 @@ function WorkspaceStackNavigator({
   );
   return (
     <NativeWorkspaceModeContext value={usesNativeWorkspaceColumns}>
-      <NavigationContent>
-        <WorkspaceTabsProvider settingsOpen={settingsOpen}>
+      <WorkspaceTabsProvider settingsOpen={settingsOpen}>
+        <NavigationContent>
           <WorkspaceStackView
             nativeColumns={usesNativeWorkspaceColumns}
             {...rest}
@@ -688,8 +689,8 @@ function WorkspaceStackNavigator({
             descriptors={descriptors}
             navigation={navigation}
           />
-        </WorkspaceTabsProvider>
-      </NavigationContent>
+        </NavigationContent>
+      </WorkspaceTabsProvider>
     </NativeWorkspaceModeContext>
   );
 }

@@ -1,5 +1,6 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { pullRequestReviewKey } from "@t3tools/client-runtime/pull-request-review-drafts";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -9,15 +10,13 @@ import { AsyncResult } from "effect/reactivity";
 import { useMessages, useGT, select } from "gt-react-native";
 import { useRef, useState } from "react";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
-import { Button } from "../../components/ui/Button";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { PullRequestSheetContent } from "./PullRequestSheetContent";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
-import { PullRequestCompletionSuggestions } from "./PullRequestCompletionSuggestions";
-import { usePullRequestCompletions } from "./usePullRequestCompletions";
+import { PullRequestMarkdownField, usePullRequestMarkdownDraft } from "./PullRequestMarkdownField";
 
 export type PullRequestEditParams = PullRequestParams &
   (
@@ -53,14 +52,29 @@ export function PullRequestEditScreen({ route }: StaticScreenProps<PullRequestEd
         : (pr?.body ?? null);
   const [draft, setDraft] = useState<string | null>(null);
   const value = draft ?? original ?? "";
-  const completions = usePullRequestCompletions({
-    environmentId: params.environmentId,
-    projectId: params.projectId,
-    value: value,
-    onChangeValue: setDraft,
-    support: params.field === "title" ? null : (pr?.capabilities ?? null),
-  });
   const [busy, setBusy] = useState(false);
+  const fieldLabel =
+    params.field === "comment"
+      ? gt({ context: "noun, field label" })`Comment`
+      : gt`${select(
+          { term },
+          {
+            mr: "Merge request",
+            cr: "Change request",
+            other: "Pull request",
+          },
+        )} description`;
+  const markdown = usePullRequestMarkdownDraft({
+    params,
+    pr,
+    ownerKey: `pull-request-edit:${pullRequestReviewKey(params)}:${
+      params.field === "comment" ? params.comment.id : params.field
+    }`,
+    label: `#${params.number} · ${fieldLabel}`,
+    value,
+    onChange: setDraft,
+    disabled: busy || original === null,
+  });
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
   const allowed =
@@ -94,7 +108,7 @@ export function PullRequestEditScreen({ route }: StaticScreenProps<PullRequestEd
   const unchanged = draft === null || draft === original;
   const invalid = params.field === "title" && value.trim().length === 0;
   const save = async () => {
-    if (!allowed || unchanged || invalid || inFlight.current) return;
+    if (!allowed || unchanged || invalid || markdown.blocksSubmission || inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setError(null);
@@ -142,64 +156,46 @@ export function PullRequestEditScreen({ route }: StaticScreenProps<PullRequestEd
       busy={busy}
       title={title}
       subtitle={`#${params.number} · ${params.repository}`}
-      footer={
-        <Button
-          fullWidth
-          tone="contrast"
-          label={busy ? gt`Saving…` : gt`Save`}
-          loading={busy}
-          disabled={!allowed || unchanged || invalid || original === null}
-          onPress={() => void save()}
-        />
-      }
+      confirm={{
+        label: busy ? gt`Saving…` : gt`Save`,
+        loading: busy,
+        disabled:
+          !allowed || unchanged || invalid || original === null || markdown.blocksSubmission,
+        onPress: () => void save(),
+      }}
     >
-      <PullRequestCompletionSuggestions completions={completions} />
-      <TextInput
-        multiline={params.field !== "title"}
-        selection={completions.selection}
-        onSelectionChange={completions.onSelectionChange}
-        onBlur={completions.onBlur}
-        editable={!busy && original !== null}
-        autoFocus
-        accessibilityLabel={
-          params.field === "title"
-            ? gt`${select(
-                { term },
-                {
-                  mr: "Merge request",
-                  cr: "Change request",
-                  other: "Pull request",
-                },
-              )} title`
-            : params.field === "body"
-              ? gt`${select(
-                  { term },
-                  {
-                    mr: "Merge request",
-                    cr: "Change request",
-                    other: "Pull request",
-                  },
-                )} description`
-              : gt({ context: "noun, field label" })`Comment`
-        }
-        placeholder={
-          params.field === "title"
-            ? gt({ context: "field placeholder" })`Title`
-            : gt`Write in Markdown…`
-        }
-        placeholderTextColorClassName="accent-foreground-muted"
-        maxLength={params.field === "title" ? 1024 : 65536}
-        value={value}
-        onChangeText={setDraft}
-        returnKeyType={params.field === "title" ? "done" : undefined}
-        onSubmitEditing={params.field === "title" ? () => void save() : undefined}
-        className={
-          params.field === "title"
-            ? "min-h-12 rounded-[20px] bg-grouped-card px-4 text-base text-foreground"
-            : "min-h-48 rounded-[20px] bg-grouped-card p-4 text-base text-foreground"
-        }
-        style={params.field === "title" ? undefined : { textAlignVertical: "top" }}
-      />
+      {params.field === "title" ? (
+        <TextInput
+          editable={!busy && original !== null}
+          autoFocus
+          accessibilityLabel={gt`${select(
+            { term },
+            {
+              mr: "Merge request",
+              cr: "Change request",
+              other: "Pull request",
+            },
+          )} title`}
+          placeholder={gt({ context: "field placeholder" })`Title`}
+          placeholderTextColorClassName="accent-foreground-muted"
+          maxLength={1024}
+          value={value}
+          onChangeText={setDraft}
+          returnKeyType="done"
+          onSubmitEditing={() => void save()}
+          className="min-h-12 rounded-[20px] bg-grouped-card px-4 text-base text-foreground"
+        />
+      ) : (
+        <PullRequestMarkdownField
+          draft={markdown}
+          params={params}
+          pr={pr}
+          autoFocus
+          label={fieldLabel}
+          accessibilityLabel={fieldLabel}
+          placeholder={gt`Write in Markdown…`}
+        />
+      )}
       {readOnlyReason ? (
         <Text className="text-xs text-foreground-muted">{readOnlyReason}</Text>
       ) : null}

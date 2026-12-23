@@ -1,3 +1,4 @@
+import { lucideIconSvg } from "@t3tools/client-runtime/lucide-icon";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { isProjectFaviconFallbackUrl } from "@t3tools/shared/projectFavicon";
@@ -15,9 +16,10 @@ import { Image, Text, View } from "nitro-ui-renderer";
 import { ImageLoader } from "nitro-ui-renderer/hybrids";
 
 import { projectFaviconUrlAtom } from "../state/assets.ts";
-import { Icon } from "./Icon.tsx";
 import { appAtomRegistry } from "../state/registry.ts";
+import { svgImageLoaderFor } from "./RemoteImage.tsx";
 import { projectChipColors, useTheme } from "./theme.ts";
+import { useTextScale } from "./typography.ts";
 import { rasterizeSvg } from "./uikit.ts";
 
 const IDLE_TTL_MS = 60 * 60_000;
@@ -25,9 +27,6 @@ const IDLE_TTL_MS = 60 * 60_000;
 const SVG_PIXEL_SIZE = 144;
 
 type ProjectIcon = NonNullable<EnvironmentProject["projectIcon"]>;
-
-// apps/mobile's resolveProjectIconSymbol: the lucide icons it draws as a symbol, not a monogram.
-const SYMBOL_BY_LUCIDE_NAME = new Map([["message-square-dashed", "text.bubble"]]);
 
 class FaviconLoadError extends Schema.TaggedError<FaviconLoadError>()("FaviconLoadError", {
   cause: Schema.Defect(),
@@ -186,7 +185,8 @@ export type ProjectFaviconSource = Pick<
 /**
  * apps/mobile's ProjectFavicon: the project's emoji or monogram override, else its favicon,
  * else the first of `fallbackProjects` that has an icon, with the automatic monogram while a
- * favicon loads or when none of them has one.
+ * favicon loads or when none of them has one. It draws `size` at the text scale, like the text
+ * beside it.
  */
 function ProjectFaviconView(props: {
   readonly environmentId: EnvironmentId;
@@ -211,7 +211,8 @@ function ProjectFaviconView(props: {
           scheme,
         });
   const loader = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
-  const { imageLayout, imageStyle, glyphLayout } = sizeMetrics(props.size, props.opacity);
+  const textScale = useTextScale();
+  const { imageLayout, imageStyle } = sizeMetrics(props.size * textScale, props.opacity);
   const fallback = icon === null && loader === NO_FAVICON ? props.fallbackProjects?.[0] : undefined;
   if (fallback !== undefined) {
     return (
@@ -233,7 +234,7 @@ function ProjectFaviconView(props: {
         title={props.projectTitle}
         icon={icon}
         size={props.size}
-        layout={glyphLayout}
+        textScale={textScale}
         opacity={props.opacity}
       />
     );
@@ -283,37 +284,39 @@ export function ThreadGroupGlyph({
   icon: Exclude<ProjectIcon, { kind: "lucide" }>;
   size: number;
 }) {
-  return <ProjectGlyph title="" icon={icon} size={size} layout={sizeMetrics(size).glyphLayout} />;
+  const textScale = useTextScale();
+  return <ProjectGlyph title="" icon={icon} size={size} textScale={textScale} />;
 }
 
+/**
+ * The renderer scales the glyph's letters by the text scale, so its box scales with them to keep
+ * them whole: `size` is the box at the default text size, which the letters are sized to.
+ */
 function ProjectGlyph(props: {
   readonly title: string;
   readonly icon: ProjectIcon | null;
   readonly size: number;
+  readonly textScale: number;
   readonly opacity?: number;
-  readonly layout: {
-    readonly width: number;
-    readonly height: number;
-    readonly justifyContent: "center";
-    readonly alignItems: "center";
-  };
 }) {
-  const { icon, size, layout, opacity } = props;
+  const { icon, size, opacity } = props;
+  const boxSize = size * props.textScale;
+  const layout = sizeMetrics(boxSize).glyphLayout;
   const textOpacityStyle = leafOpacityStyle(opacity);
   const colors = projectChipColors(
     props.title,
     icon !== null && "color" in icon ? icon.color : undefined,
   );
-  const symbol = icon?.kind === "lucide" ? SYMBOL_BY_LUCIDE_NAME.get(icon.name) : undefined;
-  if (symbol !== undefined) {
-    return (
-      <Icon
-        name={symbol}
-        size={size}
-        color={colors.foreground}
-        {...(opacity === undefined ? {} : { opacity })}
-      />
-    );
+  if (icon?.kind === "lucide") {
+    const svg = lucideIconSvg(icon.name, colors.foreground);
+    if (svg) {
+      const image = svgImageLoaderFor(
+        "data:image/svg+xml," + encodeURIComponent(svg),
+        SVG_PIXEL_SIZE,
+      );
+      const { imageLayout, imageStyle } = sizeMetrics(boxSize, opacity);
+      return <Image image={image} resizeMode="contain" layout={imageLayout} style={imageStyle} />;
+    }
   }
   if (icon?.kind === "emoji") {
     return (
@@ -329,7 +332,7 @@ function ProjectGlyph(props: {
   }
   const text = icon?.kind === "monogram" ? icon.text : projectMonogram(props.title);
   return (
-    <View layout={layout} style={monogramStyle(colors.background, size, opacity)}>
+    <View layout={layout} style={monogramStyle(colors.background, boxSize, opacity)}>
       <Text
         fontSize={size * ([...text].length === 1 ? 0.6 : 0.515625)}
         fontWeight="bold"

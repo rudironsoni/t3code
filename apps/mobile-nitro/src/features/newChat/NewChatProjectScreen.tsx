@@ -42,6 +42,7 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
+import { useTextScale } from "../../ui/typography.ts";
 import { alert, dismissKeyboard } from "../../ui/uikit.ts";
 import { useNewChatContext } from "./newChatContext.ts";
 
@@ -88,6 +89,8 @@ function PickerRow(props: {
   readonly onPress: () => void;
 }) {
   const theme = useTheme();
+  // Project icons scale with the text; every row's slot does, so titles stay in line.
+  const leadingWidth = 20 * useTextScale();
   const row = (
     <View
       layout={{
@@ -101,7 +104,14 @@ function PickerRow(props: {
       }}
       style={{ opacity: props.disabled === true ? 0.45 : 1 }}
     >
-      <View layout={{ width: 20, height: 28, alignItems: "center", justifyContent: "center" }}>
+      <View
+        layout={{
+          width: leadingWidth,
+          minHeight: 28,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
         {props.leading}
       </View>
       <View layout={{ flex: 1, gap: 1 }}>

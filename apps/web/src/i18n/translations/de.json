@@ -13026,5 +13026,12 @@
   "c92bbabf1eecd3d7": "Beitrittsanfragen für T3 Connect",
   "af82430ae1f4707a": "Benachrichtigen, wenn eine Maschine beitreten möchte. Wenn du die Benachrichtigung schließt oder die Anfrage ablehnst, erhältst du 24 Stunden lang keine neuen Benachrichtigungen.",
   "01a419e11bbdf6df": "Maschine hinzufügen",
-  "db97f5806fa2df30": "Gemeldeter Name"
+  "db97f5806fa2df30": "Gemeldeter Name",
+  "7737084b366844d3": ["#", ["number"], " per ", ["kind", "select", { "fastForward": "Fast-Forward", "merge": "Merge", "other": [["method"]], "rebase": "Rebase", "squash": "Squash" }], " in ", ["branch"], " mergen."],
+  "1979bbf40d54e473": [["term", "select", { "cr": "Die Änderungsanfrage hat sich geändert. Aktualisiere vor dem Mergen.", "mr": "Der Merge Request hat sich geändert. Aktualisiere vor dem Mergen.", "other": "Der Pull Request hat sich geändert. Aktualisiere vor dem Mergen." }]],
+  "55dac0629cce8b71": [["count", "plural", { "one": [["count"], " Merge Request schließen?"], "other": [["count"], " Merge Requests schließen?"] }]],
+  "014e4bcbad06de36": [["count", "plural", { "one": [["count"], " Änderungsanfrage schließen?"], "other": [["count"], " Änderungsanfragen schließen?"] }]],
+  "3e2fb6d97ffb01e0": [["count", "plural", { "one": [["count"], " Pull Request schließen?"], "other": [["count"], " Pull Requests schließen?"] }]],
+  "831b2bc7ee483c63": "Sie werden ohne Merge geschlossen. Du kannst sie später wieder öffnen.",
+  "449b51b9cc28c4f7": [["count", "plural", { "one": ["Noch ", ["count"], " konnte nicht geschlossen werden"], "other": ["Noch ", ["count"], " konnten nicht geschlossen werden"] }]]
 }

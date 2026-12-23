@@ -8,15 +8,19 @@ const sheet = (detent: number): Options => ({
   presentation: "formSheet",
   sheetDetents: [detent, 1],
 });
+/** A sheet that opens at full height, for surfaces worked in rather than glanced at. */
+const tallSheet: Options = { presentation: "formSheet", sheetDetents: [1] };
 const modal: Options = { presentation: "fullScreenModal" };
 
 /** The routes apps/mobile presents (Stack.tsx); every other route is pushed. */
 const presentations: Partial<Record<keyof TabStackRoutes | keyof SettingsRoutes, Options>> = {
   PullRequestFiles: sheet(0.6),
   PullRequestReviewers: sheet(0.75),
+  PullRequestLinkThread: sheet(0.75),
   PullRequestLabels: sheet(0.75),
   PullRequestFilterSearch: sheet(0.75),
   PullRequestInlineComment: sheet(0.75),
+  PullRequestAskAgent: sheet(0.6),
   PullRequestReview: sheet(0.75),
   PullRequestEdit: sheet(0.75),
   IssueEdit: sheet(0.75),
@@ -26,7 +30,7 @@ const presentations: Partial<Record<keyof TabStackRoutes | keyof SettingsRoutes,
   ThreadReviewComment: sheet(0.55),
   // apps/mobile draws this as a sheet over its terminal.
   ThreadTerminalOutput: sheet(0.75),
-  ThreadAgents: sheet(0.5),
+  ThreadAgents: tallSheet,
   WorkflowStep: sheet(0.6),
   ThreadBackgroundWork: sheet(0.82),
   ThreadGuestShare: sheet(0.5),
@@ -35,9 +39,13 @@ const presentations: Partial<Record<keyof TabStackRoutes | keyof SettingsRoutes,
   NativeChildWork: sheet(0.65),
   ThreadGroupEdit: sheet(0.75),
   ThreadArrangement: modal,
+  // apps/mobile blocks the editor's swipe-to-dismiss; a full-screen modal has no swipe to block,
+  // and its close button asks through `onCloseRequest`.
+  ThreadFileEditor: modal,
+  WorkflowDefinition: modal,
   LinkedThread: sheet(0.9),
-  GitOverview: sheet(0.55),
-  ThreadPullRequests: sheet(0.55),
+  GitOverview: tallSheet,
+  ThreadPullRequests: tallSheet,
   GitCommit: sheet(0.8),
   GitBranches: sheet(0.55),
   // apps/mobile caps this sheet at 0.7 instead of full height.

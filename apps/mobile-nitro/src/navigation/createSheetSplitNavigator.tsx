@@ -73,8 +73,16 @@ import {
 
 export interface SheetSplitNavigationOptions extends SplitNavigationOptions {
   readonly presentation?: Presentation;
+  /** A swipe or a tap beside the sheet no longer closes it, for a screen that asks first. */
+  readonly blocksDismissal?: boolean | undefined;
   /** A sheet's heights as fractions of the largest, smallest first; 1 is full height. */
   readonly sheetDetents?: readonly number[];
+  /**
+   * An iOS `fullScreenModal` root's handler for its native close button, in place of closing it:
+   * nothing else dismisses that presentation natively, so the screen can ask first. Android
+   * reports a dismissal only once the dialog is gone; Back reaches `onAndroidBackPress` first.
+   */
+  readonly onCloseRequest?: () => void;
   readonly sharedElementId?: string;
 }
 
@@ -747,7 +755,7 @@ function SheetSplitNavigator({
             <PresentedGroup
               key={`inspector-sheet:${focusedDescriptor.route.key}`}
               presentation="inspectorSheet"
-              detents={Platform.OS === "ios" ? [0.6, 1] : [0.6, 0.95]}
+              detents={Platform.OS === "ios" ? [1] : [0.95]}
               onDismiss={hideInspector}
             >
               <InspectorSheetStack
@@ -763,12 +771,17 @@ function SheetSplitNavigator({
             const root = routes[0];
             if (root === undefined) return null;
             const options = descriptors[root.key]?.options ?? {};
+            const closeRequest =
+              Platform.OS === "ios" && options.presentation === "fullScreenModal"
+                ? options.onCloseRequest
+                : undefined;
             return (
               <PresentedGroup
                 key={root.key}
+                blocksDismissal={options.blocksDismissal}
                 presentation={options.presentation ?? "formSheet"}
                 detents={options.sheetDetents ?? []}
-                onDismiss={() => dismissGroup(root.key)}
+                onDismiss={closeRequest ?? (() => dismissGroup(root.key))}
               >
                 {sheetStackOf(routes)}
               </PresentedGroup>

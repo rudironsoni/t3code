@@ -1,3 +1,4 @@
+import type { GuideDiffFocus } from "@t3tools/client-runtime/review-guide-tour";
 import type { ChangeRequestTerminology } from "@t3tools/client-runtime/source-control-clients";
 import {
   EnvironmentId,
@@ -21,6 +22,12 @@ import {
   type WithheldFileLoad,
 } from "./pullRequestDiffPages";
 
+/** The thread a change request was opened from; what is handed to an agent goes to its composer. */
+export type PullRequestOriginThread = {
+  readonly environmentId: string;
+  readonly threadId: string;
+};
+
 export type PullRequestParams = {
   readonly environmentId: string;
   readonly projectId: string;
@@ -30,9 +37,16 @@ export type PullRequestParams = {
   readonly navigationUrl?: string;
   readonly navigationId?: number;
   readonly initialSummary?: PullRequestListEntry | PullRequestSummary;
+  readonly originThread?: PullRequestOriginThread;
 };
 
 export type PullRequestDiffParams = PullRequestParams & { readonly commit?: string };
+
+export type PullRequestFileParams = PullRequestDiffParams & {
+  readonly path: string;
+  readonly replacingDraftId?: string;
+  readonly focus?: GuideDiffFocus;
+};
 
 /** The pull request a route names, without whatever else arrived on that route. */
 export function pullRequestParams(params: PullRequestParams): PullRequestParams {
@@ -45,6 +59,7 @@ export function pullRequestParams(params: PullRequestParams): PullRequestParams 
     ...(params.navigationUrl === undefined ? {} : { navigationUrl: params.navigationUrl }),
     ...(params.navigationId === undefined ? {} : { navigationId: params.navigationId }),
     ...(params.initialSummary === undefined ? {} : { initialSummary: params.initialSummary }),
+    ...(params.originThread === undefined ? {} : { originThread: params.originThread }),
   };
 }
 

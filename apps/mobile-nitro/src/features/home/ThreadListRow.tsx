@@ -36,10 +36,6 @@ import {
   type ThreadListThreadRow,
   type ThreadListVariant,
 } from "@t3tools/client-runtime/state/thread-list";
-import {
-  threadGroupRowLayout,
-  type ThreadGroupRow,
-} from "@t3tools/client-runtime/state/thread-groups";
 import type { ThreadListProvider } from "@t3tools/client-runtime/state/thread-list-environments";
 import {
   providerInstanceNameLabel,
@@ -88,6 +84,7 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { type SwipeActionSpec, SwipeActions } from "../../ui/SwipeActions.tsx";
 import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
+import { STACKED_TEXT_SCALE } from "../../ui/typography.ts";
 import { alert, chooseOption, copyText } from "../../ui/uikit.ts";
 import { ProviderIcon, ProviderInstanceIcon } from "../modelPicker/ProviderIcon.tsx";
 import {
@@ -117,7 +114,6 @@ import {
 const TITLE_LINE_HEIGHT = 23;
 const METADATA_LINE_HEIGHT = 17;
 const PROJECT_ICON_SIZE = 20;
-const TITLE_INSET = PROJECT_ICON_SIZE + 8;
 
 const CARD_CONTAINER_LAYOUT = {
   paddingLeft: 20,
@@ -145,17 +141,6 @@ const SIDEBAR_CARD_CONTAINER_LAYOUT = {
   paddingRight: 12,
 };
 const GROUP_ROW_MIN_HEIGHT = Platform.OS === "android" ? 48 : 44;
-const GROUP_CARD_CONTAINER_LAYOUT = {
-  ...CARD_CONTAINER_LAYOUT,
-  minHeight: GROUP_ROW_MIN_HEIGHT,
-  justifyContent: "center" as const,
-};
-const SIDEBAR_GROUP_CARD_CONTAINER_LAYOUT = {
-  ...SIDEBAR_CARD_CONTAINER_LAYOUT,
-  minHeight: GROUP_ROW_MIN_HEIGHT,
-  justifyContent: "center" as const,
-};
-const GROUP_CONTENT_LAYOUT = { paddingLeft: TITLE_INSET } as const;
 const GROUP_RAIL_ELBOW_WIDTH = 8;
 const GROUP_RAIL_RADIUS = 4;
 const GROUP_RAIL_STROKE = 1;
@@ -173,6 +158,7 @@ const GROUP_RAIL_SIDEBAR_LAYOUT = {
   bottom: 0,
   width: GROUP_RAIL_ELBOW_WIDTH,
 };
+// A slim row centers its title, so there the elbow meets the row's middle.
 const GROUP_RAIL_CONTINUATION_LAYOUT = {
   position: "absolute" as const,
   left: 0,
@@ -189,6 +175,32 @@ const GROUP_RAIL_ELBOW_CLIP_LAYOUT = {
   height: "50%" as const,
   overflow: "hidden" as const,
 };
+const groupCardLayoutsByScale = new Map<number, ReturnType<typeof makeGroupCardLayouts>>();
+
+function makeGroupCardLayouts(scale: number) {
+  const titleHeight = TITLE_LINE_HEIGHT * scale;
+  const paddingTop = Math.max(
+    CARD_CONTAINER_LAYOUT.paddingTop,
+    (GROUP_ROW_MIN_HEIGHT - titleHeight) / 2,
+  );
+  const elbowY = paddingTop + titleHeight / 2;
+  return {
+    screenCard: { ...CARD_CONTAINER_LAYOUT, minHeight: GROUP_ROW_MIN_HEIGHT, paddingTop },
+    sidebarCard: { ...SIDEBAR_CARD_CONTAINER_LAYOUT, minHeight: GROUP_ROW_MIN_HEIGHT, paddingTop },
+    railContinuation: { ...GROUP_RAIL_CONTINUATION_LAYOUT, top: elbowY },
+    railElbowClip: { ...GROUP_RAIL_ELBOW_CLIP_LAYOUT, height: elbowY },
+  };
+}
+
+/** Grouped cards at the text `scale`: the rail's elbow meets the title, and lines below it grow the row. */
+function groupCardLayouts(scale = 1) {
+  let layouts = groupCardLayoutsByScale.get(scale);
+  if (layouts === undefined) {
+    layouts = makeGroupCardLayouts(scale);
+    groupCardLayoutsByScale.set(scale, layouts);
+  }
+  return layouts;
+}
 // Only the left edge, bottom edge and the corner between them show through the clipping parent.
 const GROUP_RAIL_ELBOW_INNER_LAYOUT = {
   position: "absolute" as const,
@@ -216,23 +228,73 @@ const SIDEBAR_FOLDER_ROW_LAYOUT = {
   paddingLeft: 38.5,
   paddingRight: 10.5,
 } as const;
-const TOP_ROW_LAYOUT = {
-  flexDirection: "row" as const,
-  alignItems: "flex-start" as const,
-  gap: 8,
-  minHeight: TITLE_LINE_HEIGHT * 2,
-};
-const PROJECT_ICON_WRAP_LAYOUT = { height: TITLE_LINE_HEIGHT, justifyContent: "center" as const };
 const FLEX_ONE_LAYOUT = { flex: 1 } as const;
 const CARD_TITLE_LAYOUT = { ...FLEX_ONE_LAYOUT, ...TITLE_TEXT_LAYOUT };
-const STATUS_CLUSTER_LAYOUT = {
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  gap: 6,
-  minHeight: TITLE_LINE_HEIGHT,
-  // apps/mobile's 17 pt label line sits 1 pt above the title line's center.
-  paddingBottom: 2,
-};
+const titleLineLayoutsByScale = new Map<number, ReturnType<typeof makeTitleLineLayouts>>();
+
+function makeTitleLineLayouts(scale: number) {
+  const height = TITLE_LINE_HEIGHT * scale;
+  // The project icon scales with the text, so lines aligned past it move with it.
+  const iconSize = PROJECT_ICON_SIZE * scale;
+  const titleInset = iconSize + 8;
+  return {
+    topRow: {
+      flexDirection: "row" as const,
+      alignItems: "flex-start" as const,
+      gap: 8,
+      minHeight: height * 2,
+    },
+    projectIconWrap: { height, justifyContent: "center" as const },
+    groupContent: { paddingLeft: titleInset },
+    // Under the folder header's title, past its project icon.
+    folderRow: { ...FOLDER_ROW_LAYOUT, paddingLeft: 20 + titleInset },
+    sidebarFolderRow: { ...SIDEBAR_FOLDER_ROW_LAYOUT, paddingLeft: 18.5 + iconSize },
+    // Provider logos scale with the row's text, and overlap by as much of themselves.
+    historyIcon: { marginRight: -4 * scale },
+    searchInset: { marginTop: 4, paddingLeft: titleInset },
+    subRowInset: {
+      marginTop: 4,
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      minHeight: METADATA_LINE_HEIGHT * scale,
+      paddingLeft: titleInset,
+    },
+    stackedStatusRow: {
+      marginTop: 4,
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      justifyContent: "flex-end" as const,
+      gap: 6,
+      paddingLeft: titleInset,
+    },
+    selectionIconCheckbox: {
+      width: iconSize,
+      height: iconSize,
+      borderWidth: 2,
+      alignItems: "center" as const,
+      justifyContent: "center" as const,
+    },
+    selectionCheckboxWrap: { height, justifyContent: "center" as const },
+    statusCluster: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      gap: 6,
+      minHeight: height,
+      // apps/mobile's 17 pt label line sits 1 pt above the title line's center.
+      paddingBottom: 2,
+    },
+  };
+}
+
+/** Views as tall as the title line at the text `scale`, shared by every row at that scale. */
+function titleLineLayouts(scale = 1) {
+  let layouts = titleLineLayoutsByScale.get(scale);
+  if (layouts === undefined) {
+    layouts = makeTitleLineLayouts(scale);
+    titleLineLayoutsByScale.set(scale, layouts);
+  }
+  return layouts;
+}
 const ROW_CENTER_LAYOUT = { flexDirection: "row" as const, alignItems: "center" as const };
 const PROVIDER_CLUSTER_LAYOUT = {
   flexDirection: "row" as const,
@@ -258,13 +320,6 @@ const PR_PRESSABLE_LAYOUT = {
   marginLeft: -2,
   padding: 10,
 };
-const SUB_ROW_INSET_LAYOUT = {
-  marginTop: 4,
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  minHeight: METADATA_LINE_HEIGHT,
-  paddingLeft: TITLE_INSET,
-};
 const SUB_ROW_FLUSH_LAYOUT = {
   marginTop: 4,
   flexDirection: "row" as const,
@@ -272,9 +327,12 @@ const SUB_ROW_FLUSH_LAYOUT = {
   minHeight: METADATA_LINE_HEIGHT,
   paddingLeft: 0,
 };
-const SEARCH_INSET_LAYOUT = { marginTop: 4, paddingLeft: TITLE_INSET } as const;
+const STACKED_STATUS_FLUSH_LAYOUT = {
+  ...SUB_ROW_FLUSH_LAYOUT,
+  justifyContent: "flex-end" as const,
+  gap: 6,
+};
 const SEARCH_FLUSH_LAYOUT = { marginTop: 4, paddingLeft: 0 } as const;
-const HISTORY_ICON_LAYOUT = { marginRight: -4 } as const;
 const PROVIDER_NAME_LAYOUT = { marginLeft: 6, maxWidth: 140 } as const;
 const DIVIDER_LAYOUT = { height: 1, marginLeft: 20 } as const;
 const SELECTION_WRAP_LAYOUT = {
@@ -282,20 +340,9 @@ const SELECTION_WRAP_LAYOUT = {
   alignItems: "flex-start" as const,
   gap: 12,
 };
-const SELECTION_CHECKBOX_WRAP_LAYOUT = {
-  height: TITLE_LINE_HEIGHT,
-  justifyContent: "center" as const,
-};
 const SELECTION_CHECKBOX_LAYOUT = {
   width: 22,
   height: 22,
-  borderWidth: 2,
-  alignItems: "center" as const,
-  justifyContent: "center" as const,
-};
-const SELECTION_ICON_CHECKBOX_LAYOUT = {
-  width: PROJECT_ICON_SIZE,
-  height: PROJECT_ICON_SIZE,
   borderWidth: 2,
   alignItems: "center" as const,
   justifyContent: "center" as const,
@@ -398,6 +445,10 @@ export interface ThreadRowContext {
   /** The typed search, which titles bold at once; searchQuery lags it until messages answer. */
   readonly titleQuery: string;
   readonly rowLayout: SidebarRowLayout;
+  /** How much larger than its given size text draws; see useTextScale. */
+  readonly textScale?: number;
+  /** Folder rows render as full cards with the configured row layout. */
+  readonly folderRowsAsCards: boolean;
   readonly threadSwipes: ThreadSwipePreferences;
   readonly selected: boolean;
   readonly selectionMode: boolean;
@@ -545,32 +596,40 @@ const DONE_STATUS: StatusEntry = {
   color: (theme) => theme.done,
 };
 
-const preloadedTones = new WeakSet<ThreadRowTone>();
+const preloadedTones = new WeakMap<ThreadRowTone, Set<number>>();
 
-/** Draws every symbol a row can show in `tone` once, before a row needs one inside its bind. */
-function preloadRowIcons(theme: Theme, tone: ThreadRowTone) {
-  if (preloadedTones.has(tone)) return;
-  preloadedTones.add(tone);
+/**
+ * Draws every symbol a row can show in `tone` at the text `scale` once, before a row needs one
+ * inside its bind.
+ */
+function preloadRowIcons(theme: Theme, tone: ThreadRowTone, scale: number) {
+  let scales = preloadedTones.get(tone);
+  if (scales === undefined) {
+    scales = new Set();
+    preloadedTones.set(tone, scales);
+  }
+  if (scales.has(scale)) return;
+  scales.add(scale);
   const attention = tone.status ?? theme.warningForeground;
   preloadIcons([
     ...[...Object.values(STATUS_BY_STATUS), GOAL_STATUS, DONE_STATUS].map((entry) => ({
       name: entry.icon,
-      size: 13,
+      size: 13 * scale,
       color: tone.status ?? entry.color(theme),
     })),
-    { name: "alarm.fill", size: 13, color: tone.status ?? theme.working },
-    { name: "alarm", size: 12, color: tone.status === null ? theme.working : tone.muted },
-    { name: "exclamationmark.triangle", size: 11, color: attention },
-    { name: "tray.and.arrow.up", size: 12, color: tone.muted },
-    { name: "pin", size: 11, color: tone.muted },
+    { name: "alarm.fill", size: 13 * scale, color: tone.status ?? theme.working },
+    { name: "alarm", size: 12 * scale, color: tone.status === null ? theme.working : tone.muted },
+    { name: "exclamationmark.triangle", size: 11 * scale, color: attention },
+    { name: "tray.and.arrow.up", size: 12 * scale, color: tone.muted },
+    { name: "pin", size: 11 * scale, color: tone.muted },
     ...[theme.muted, theme.online, theme.closed, theme.merged].map((color) => ({
       name: "square.3.layers.3d",
-      size: 12,
+      size: 12 * scale,
       color,
     })),
     ...Object.values(ENVIRONMENT_MACHINE_SYMBOLS).map((name) => ({
       name,
-      size: 13,
+      size: 13 * scale,
       color: tone.tertiary,
     })),
   ]);
@@ -735,6 +794,7 @@ type CardContext = Pick<
   | "rowLayout"
   | "selected"
   | "syncing"
+  | "textScale"
 > & { readonly multiSelected?: boolean };
 
 type ThreadPrBadge = NonNullable<ReturnType<typeof threadPrBadge>>;
@@ -754,8 +814,6 @@ interface ThreadCardProps {
   readonly hasQueuedMessages: boolean;
   readonly timeLabel: string;
   readonly context: CardContext;
-  /** Set for a thread in a group: the row shows only what differs from its siblings. */
-  readonly outline?: ThreadGroupRow | undefined;
   /** The card's colors on its surface; the screen's when omitted. */
   readonly tone?: ThreadRowTone;
   /** Omitted for a sample in the Thread rows preview: its badges and status do nothing. */
@@ -838,9 +896,9 @@ function threadCardError(
  */
 export function threadCardLines(props: ThreadCardProps, theme: Theme, m: MessageResolver) {
   const { thread, context, live } = props;
+  const textScale = context.textScale ?? 1;
   const card = threadCardStatus(thread, props.wokeAt, context);
   const pr = threadPrBadge(thread);
-  const outline = props.outline;
   const provider = threadCardProvider(thread, context);
   const fadeOpacity = card.fade ? FADE_OPACITY : 1;
   const fadeStyle = card.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE;
@@ -851,9 +909,7 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
     tone.status ?? (card.showsWoke ? theme.working : (card.entry?.color(theme) ?? tone.time));
   return (
     <ThreadRowLines
-      layout={
-        outline ? threadGroupRowLayout(outline.differences, context.rowLayout) : context.rowLayout
-      }
+      layout={context.rowLayout}
       projectIconReplacement={props.projectIconReplacement}
       content={{
         tone,
@@ -904,7 +960,7 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
           >
             <Icon
               name={card.showsWoke ? "alarm.fill" : card.entry!.icon}
-              size={13}
+              size={13 * textScale}
               color={statusColor}
               opacity={fadeOpacity}
             />
@@ -936,15 +992,21 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
         props.hasQueuedMessages || props.pinned || hostPressure !== null ? (
           <>
             {props.hasQueuedMessages ? (
-              <Icon name="tray.and.arrow.up" size={12} color={tone.muted} opacity={fadeOpacity} />
+              <Icon
+                name="tray.and.arrow.up"
+                size={12 * textScale}
+                color={tone.muted}
+                opacity={fadeOpacity}
+              />
             ) : null}
             {props.pinned ? (
-              <Icon name="pin" size={11} color={tone.muted} opacity={fadeOpacity} />
+              <Icon name="pin" size={11 * textScale} color={tone.muted} opacity={fadeOpacity} />
             ) : null}
             {hostPressure === null ? null : (
               <ThreadHostPressureIcon
                 note={hostPressure}
                 opacity={fadeOpacity}
+                scale={textScale}
                 {...(tone.status === null ? {} : { color: tone.status })}
               />
             )}
@@ -954,7 +1016,13 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
       error={threadCardError(thread, card.status, theme, tone)}
       belowTitle={
         context.searchMatch === undefined ? undefined : (
-          <View layout={project === null ? SEARCH_FLUSH_LAYOUT : SEARCH_INSET_LAYOUT}>
+          <View
+            layout={
+              project === null
+                ? SEARCH_FLUSH_LAYOUT
+                : titleLineLayouts(context.textScale).searchInset
+            }
+          >
             <SearchMatchExcerpt
               match={context.searchMatch}
               query={context.searchQuery}
@@ -973,6 +1041,7 @@ function renderStatusControl(input: {
   readonly card: ReturnType<typeof threadCardStatus>;
   readonly environmentId: EnvironmentId;
   readonly timeLabel: string;
+  readonly textScale: number;
   readonly tone: ThreadRowTone;
   readonly theme: Theme;
   readonly m: MessageResolver;
@@ -994,7 +1063,7 @@ function renderStatusControl(input: {
     >
       <Icon
         name={card.showsWoke ? "alarm.fill" : (card.entry?.icon ?? "")}
-        size={hasStatus ? 13 : 0}
+        size={hasStatus ? 13 * input.textScale : 0}
         color={color}
         opacity={fadeOpacity}
       />
@@ -1035,6 +1104,7 @@ function defaultThreadCard(
   m: MessageResolver,
 ) {
   const { thread, context, live } = props;
+  const textScale = context.textScale ?? 1;
   const card = threadCardStatus(thread, props.wokeAt, context);
   const cardTitleParts = searchTitleParts(thread.title, context.titleQuery);
   const pr = threadPrBadge(thread);
@@ -1044,11 +1114,45 @@ function defaultThreadCard(
   const project = context.project;
   const tone = props.tone ?? themeRowStyles(theme).screenTone;
   const error = threadCardError(thread, card.status, theme, tone);
+  const stacked = textScale >= STACKED_TEXT_SCALE;
+  const statusItems = (
+    <>
+      {props.hasQueuedMessages ? (
+        <Icon
+          name="tray.and.arrow.up"
+          size={12 * textScale}
+          color={tone.muted}
+          opacity={fadeOpacity}
+        />
+      ) : null}
+      {props.pinned ? (
+        <Icon name="pin" size={11 * textScale} color={tone.muted} opacity={fadeOpacity} />
+      ) : null}
+      {live.hostPressure === null ? null : (
+        <ThreadHostPressureIcon
+          note={live.hostPressure}
+          opacity={fadeOpacity}
+          scale={textScale}
+          {...(tone.status === null ? {} : { color: tone.status })}
+        />
+      )}
+      {renderStatusControl({
+        card,
+        environmentId: thread.environmentId,
+        timeLabel: props.timeLabel,
+        textScale,
+        tone,
+        theme,
+        m,
+        onAcknowledgeWoke: live.onAcknowledgeWoke,
+      })}
+    </>
+  );
   return (
     <>
-      <View layout={TOP_ROW_LAYOUT}>
+      <View layout={titleLineLayouts(context.textScale).topRow}>
         {project === null ? null : (
-          <View layout={PROJECT_ICON_WRAP_LAYOUT}>
+          <View layout={titleLineLayouts(context.textScale).projectIconWrap}>
             {props.projectIconReplacement ?? (
               <ProjectFavicon
                 environmentId={thread.environmentId}
@@ -1092,33 +1196,27 @@ function defaultThreadCard(
             />
           </View>
         )}
-        <View layout={STATUS_CLUSTER_LAYOUT}>
-          {props.hasQueuedMessages ? (
-            <Icon name="tray.and.arrow.up" size={12} color={tone.muted} opacity={fadeOpacity} />
-          ) : null}
-          {props.pinned ? (
-            <Icon name="pin" size={11} color={tone.muted} opacity={fadeOpacity} />
-          ) : null}
-          {live.hostPressure === null ? null : (
-            <ThreadHostPressureIcon
-              note={live.hostPressure}
-              opacity={fadeOpacity}
-              {...(tone.status === null ? {} : { color: tone.status })}
-            />
-          )}
-          {renderStatusControl({
-            card,
-            environmentId: thread.environmentId,
-            timeLabel: props.timeLabel,
-            tone,
-            theme,
-            m,
-            onAcknowledgeWoke: live.onAcknowledgeWoke,
-          })}
-        </View>
+        {stacked ? null : (
+          <View layout={titleLineLayouts(context.textScale).statusCluster}>{statusItems}</View>
+        )}
       </View>
+      {stacked ? (
+        <View
+          layout={
+            project === null
+              ? STACKED_STATUS_FLUSH_LAYOUT
+              : titleLineLayouts(context.textScale).stackedStatusRow
+          }
+        >
+          {statusItems}
+        </View>
+      ) : null}
       {context.searchMatch === undefined ? null : (
-        <View layout={project === null ? SEARCH_FLUSH_LAYOUT : SEARCH_INSET_LAYOUT}>
+        <View
+          layout={
+            project === null ? SEARCH_FLUSH_LAYOUT : titleLineLayouts(context.textScale).searchInset
+          }
+        >
           <SearchMatchExcerpt
             match={context.searchMatch}
             query={context.searchQuery}
@@ -1128,7 +1226,11 @@ function defaultThreadCard(
           />
         </View>
       )}
-      <View layout={project === null ? SUB_ROW_FLUSH_LAYOUT : SUB_ROW_INSET_LAYOUT}>
+      <View
+        layout={
+          project === null ? SUB_ROW_FLUSH_LAYOUT : titleLineLayouts(context.textScale).subRowInset
+        }
+      >
         {error !== null ? (
           <Text
             fontSize={13}
@@ -1145,7 +1247,7 @@ function defaultThreadCard(
             {context.machine === undefined ? null : (
               <Icon
                 name={ENVIRONMENT_MACHINE_SYMBOLS[context.machine]}
-                size={13}
+                size={13 * textScale}
                 color={tone.tertiary}
                 opacity={fadeOpacity}
               />
@@ -1173,7 +1275,7 @@ function defaultThreadCard(
         >
           <Icon
             name={pr === null ? "" : pr.icon}
-            size={pr === null ? 0 : 12}
+            size={pr === null ? 0 : 12 * textScale}
             color={pr === null ? theme.muted : prColor(theme, pr)}
             opacity={fadeOpacity}
           />
@@ -1192,9 +1294,14 @@ function defaultThreadCard(
                 // Provider history can repeat a driver; recycle slots in place by position.
                 // oxlint-disable-next-line react/no-array-index-key
                 key={index}
-                layout={HISTORY_ICON_LAYOUT}
+                layout={titleLineLayouts(context.textScale).historyIcon}
               >
-                <ProviderIcon driver={driver} size={12} opacity={0.3 * fadeOpacity} />
+                <ProviderIcon
+                  driver={driver}
+                  size={12}
+                  opacity={0.3 * fadeOpacity}
+                  scale={textScale}
+                />
               </View>
             ))}
             <ProviderInstanceIcon
@@ -1205,6 +1312,7 @@ function defaultThreadCard(
               accentColor={provider.instance.accentColor}
               showBadge={provider.instance.showBadge}
               opacity={fadeOpacity}
+              scale={textScale}
             />
             {provider.nameLabel === null ? null : (
               <Text
@@ -1233,9 +1341,12 @@ function ThreadGroupRail(props: {
   readonly end: boolean;
   readonly active: boolean;
   readonly sidebarPane: boolean;
+  readonly asCard: boolean;
+  readonly scale: number;
   readonly theme: Theme;
 }) {
   const { theme, sidebarPane, active, end } = props;
+  const cardLayouts = props.asCard ? groupCardLayouts(props.scale) : null;
   const color = sidebarPane ? theme.drawerForeground : theme.foreground;
   const opacities =
     theme.appearance === "dark" || Platform.OS !== "android"
@@ -1248,8 +1359,13 @@ function ThreadGroupRail(props: {
       layout={sidebarPane ? GROUP_RAIL_SIDEBAR_LAYOUT : GROUP_RAIL_SCREEN_LAYOUT}
       style={{ opacity }}
     >
-      {end ? null : <View layout={GROUP_RAIL_CONTINUATION_LAYOUT} style={{ background: color }} />}
-      <View layout={GROUP_RAIL_ELBOW_CLIP_LAYOUT}>
+      {end ? null : (
+        <View
+          layout={cardLayouts?.railContinuation ?? GROUP_RAIL_CONTINUATION_LAYOUT}
+          style={{ background: color }}
+        />
+      )}
+      <View layout={cardLayouts?.railElbowClip ?? GROUP_RAIL_ELBOW_CLIP_LAYOUT}>
         <View
           layout={GROUP_RAIL_ELBOW_INNER_LAYOUT}
           style={{ borderColor: color, cornerRadius: GROUP_RAIL_RADIUS }}
@@ -1579,14 +1695,24 @@ function ThreadListRowView(props: ThreadRowData) {
   const renderSelectionCheckbox = (matchProjectIcon: boolean) =>
     selectionMode ? (
       <View
-        layout={matchProjectIcon ? SELECTION_ICON_CHECKBOX_LAYOUT : SELECTION_CHECKBOX_LAYOUT}
+        layout={
+          matchProjectIcon
+            ? titleLineLayouts(context.textScale).selectionIconCheckbox
+            : SELECTION_CHECKBOX_LAYOUT
+        }
         style={{
-          cornerRadius: matchProjectIcon ? PROJECT_ICON_SIZE / 2 : 11,
+          cornerRadius: matchProjectIcon ? (PROJECT_ICON_SIZE * (context.textScale ?? 1)) / 2 : 11,
           background: multiSelected ? theme.primary : undefined,
           borderColor: multiSelected ? theme.primary : theme.variables["--color-secondary-border"],
         }}
       >
-        {multiSelected ? <Icon name="checkmark" size={12} color={theme.primaryForeground} /> : null}
+        {multiSelected ? (
+          <Icon
+            name="checkmark"
+            size={matchProjectIcon ? 12 * (context.textScale ?? 1) : 12}
+            color={theme.primaryForeground}
+          />
+        ) : null}
       </View>
     ) : null;
 
@@ -1662,8 +1788,11 @@ function ThreadListRowView(props: ThreadRowData) {
     : rowSelected
       ? rowStyles.sidebarSelectedTone
       : rowStyles.sidebarTone;
-  preloadRowIcons(theme, tone);
+  preloadRowIcons(theme, tone, context.textScale ?? 1);
   const inFolder = variant === "folder";
+  const grouped = outline !== undefined;
+  // The folder setting decides for every folder row, so a grouped one matches its neighbors.
+  const asCard = inFolder ? context.folderRowsAsCards : variant === "card" || grouped;
   const folderCard = inFolder ? threadCardStatus(thread, item.item.wokeAt, context) : null;
   const syncDimmed =
     context.syncing === true &&
@@ -1673,13 +1802,12 @@ function ThreadListRowView(props: ThreadRowData) {
     variant === "card" &&
     !isDefaultSidebarRowLayout(context.rowLayout, MOBILE_DEFAULT_STORED_LAYOUT);
   const showsSlimIssues =
-    variant !== "card" &&
+    !asCard &&
     firstIssue !== undefined &&
     !context.rowLayout.hidden.some((token) => token.id === "issues");
   const showsSlimProjectIcon = !context.rowLayout.hidden.some(
     (token) => token.id === "projectIcon",
   );
-  const grouped = outline !== undefined;
   const replacesProjectIcon =
     selectionMode &&
     !grouped &&
@@ -1691,19 +1819,17 @@ function ThreadListRowView(props: ThreadRowData) {
         )
       : !inFolder);
   const selectionCheckbox = renderSelectionCheckbox(replacesProjectIcon);
-  const cardLayout = grouped
-    ? sidebarPane
-      ? SIDEBAR_GROUP_CARD_CONTAINER_LAYOUT
-      : GROUP_CARD_CONTAINER_LAYOUT
-    : variant === "card"
-      ? sidebarPane
+  const cardLayout = !asCard
+    ? null
+    : grouped
+      ? groupCardLayouts(context.textScale)[sidebarPane ? "sidebarCard" : "screenCard"]
+      : sidebarPane
         ? SIDEBAR_CARD_CONTAINER_LAYOUT
-        : CARD_CONTAINER_LAYOUT
-      : null;
+        : CARD_CONTAINER_LAYOUT;
   const body =
     cardLayout !== null ? (
       grouped ? (
-        <View layout={GROUP_CONTENT_LAYOUT}>
+        <View layout={titleLineLayouts(context.textScale).groupContent}>
           {threadCardLines(
             {
               thread,
@@ -1714,7 +1840,6 @@ function ThreadListRowView(props: ThreadRowData) {
               context,
               tone,
               live,
-              outline,
             },
             theme,
             m,
@@ -1726,7 +1851,7 @@ function ThreadListRowView(props: ThreadRowData) {
           ) : null}
         </View>
       ) : (
-        (usesCustomLayout ? threadCardLines : defaultThreadCard)(
+        (usesCustomLayout || inFolder ? threadCardLines : defaultThreadCard)(
           {
             thread,
             wokeAt: item.item.wokeAt,
@@ -1747,8 +1872,8 @@ function ThreadListRowView(props: ThreadRowData) {
         layout={
           inFolder
             ? sidebarPane
-              ? SIDEBAR_FOLDER_ROW_LAYOUT
-              : FOLDER_ROW_LAYOUT
+              ? titleLineLayouts(context.textScale).sidebarFolderRow
+              : titleLineLayouts(context.textScale).folderRow
             : sidebarPane
               ? SIDEBAR_SLIM_CONTAINER_LAYOUT
               : SLIM_CONTAINER_LAYOUT
@@ -1812,6 +1937,7 @@ function ThreadListRowView(props: ThreadRowData) {
         {hostPressure === null ? null : (
           <ThreadHostPressureIcon
             note={hostPressure}
+            scale={context.textScale ?? 1}
             {...(tone.status === null ? {} : { color: tone.status })}
           />
         )}
@@ -1820,16 +1946,18 @@ function ThreadListRowView(props: ThreadRowData) {
               SLIM_ISSUES_TOKEN,
               slimIssuesContent(thread, openIssues, tone),
               theme,
+              context.textScale,
             )
           : null}
         {item.hasQueuedMessages ? (
-          <Icon name="tray.and.arrow.up" size={12} color={tone.muted} />
+          <Icon name="tray.and.arrow.up" size={12 * (context.textScale ?? 1)} color={tone.muted} />
         ) : null}
         {folderCard !== null ? (
           renderStatusControl({
             card: folderCard,
             environmentId: thread.environmentId,
             timeLabel: item.timeLabel,
+            textScale: context.textScale ?? 1,
             tone,
             theme,
             m,
@@ -1839,7 +1967,7 @@ function ThreadListRowView(props: ThreadRowData) {
           <View layout={SLIM_WAKE_LAYOUT}>
             <Icon
               name="alarm"
-              size={12}
+              size={12 * (context.textScale ?? 1)}
               color={tone.status === null ? theme.working : tone.muted}
             />
             <Text fontSize={14} color={tone.status === null ? theme.working : tone.muted}>
@@ -1858,7 +1986,9 @@ function ThreadListRowView(props: ThreadRowData) {
     selectionMode && cardLayout && !replacesProjectIcon ? (
       <View layout={cardLayout} style={syncStyle}>
         <View layout={SELECTION_WRAP_LAYOUT}>
-          <View layout={SELECTION_CHECKBOX_WRAP_LAYOUT}>{selectionCheckbox}</View>
+          <View layout={titleLineLayouts(context.textScale).selectionCheckboxWrap}>
+            {selectionCheckbox}
+          </View>
           <View layout={FLEX_ONE_LAYOUT}>{body}</View>
         </View>
       </View>
@@ -1891,11 +2021,14 @@ function ThreadListRowView(props: ThreadRowData) {
           end={item.item.groupEnd === true}
           active={item.item.groupActive === true}
           sidebarPane={sidebarPane}
+          asCard={asCard}
+          scale={context.textScale ?? 1}
           theme={theme}
         />
       ) : null}
       {bodyWithSelection}
-      {((variant === "card" && !grouped) || item.item.groupEnd === true) &&
+      {asCard &&
+      (!grouped || item.item.groupEnd === true) &&
       item.showTrailingDivider &&
       !sidebarPane ? (
         <View layout={DIVIDER_LAYOUT} style={rowStyles.dividerBg} />

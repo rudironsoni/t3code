@@ -1,8 +1,10 @@
 import { msg, useGT, useMessages, plural, part, type Msg } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Platform, ScrollView } from "react-native";
+import { Chip } from "../../components/ui/Chip";
 import type { MenuProps } from "../../components/ui/Menu.types";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
 import {
   DEFAULT_PR_LIST_CONTROLS,
@@ -10,6 +12,7 @@ import {
   includesIgnoringCase,
   toggledPullRequestLabels,
   type PullRequestListControls,
+  withPullRequestListHost,
 } from "./pullRequestList";
 import type { MessageResolver } from "../../i18n/messages";
 
@@ -42,6 +45,10 @@ const SORTS = {
   updated: msg("Recently updated"),
   created: msg("Newest created"),
   oldest: msg("Oldest updated"),
+  ready: msg("Merge readiness"),
+  blocked: msg("Blocked on me"),
+  largest: msg("Largest shown"),
+  smallest: msg("Smallest shown"),
 };
 const resolveOptions = <Key extends string>(
   options: Readonly<Record<Key, string | Msg>>,
@@ -88,9 +95,16 @@ export function usePullRequestListFilters(props: {
   readonly labels: readonly string[];
   /** Dot colors by lowercased label name, for the labels that have one. */
   readonly labelColors: Readonly<Record<string, string>>;
-  readonly projects: readonly { id: string; title: string; environmentId: string }[];
+  readonly projects: readonly {
+    id: string;
+    title: string;
+    environmentId: string;
+    repositoryIdentity?: { readonly canonicalKey?: string | undefined } | null | undefined;
+  }[];
   /** Opens a picker that searches the host, for a label or author no loaded row carries. */
   readonly onSearch: (kind: "labels" | "authors") => void;
+  /** Empty unless there is more than one host to choose from. */
+  readonly hosts: readonly { readonly host: string; readonly label: string }[];
 }) {
   const { value } = props;
   const m = useMessages();
@@ -131,6 +145,9 @@ export function usePullRequestListFilters(props: {
         break;
       case "sort":
         props.onChange({ ...value, sort: next as PullRequestListControls["sort"] });
+        break;
+      case "host":
+        props.onChange(withPullRequestListHost(value, next || undefined, props.hosts, projects));
         break;
       case "project": {
         const project = projects.find(
@@ -203,7 +220,14 @@ export function usePullRequestListFilters(props: {
     Number(Boolean(value.filters.draft)) +
     Number(Boolean(value.filters.review)) +
     Number(Boolean(value.filters.checks)) +
-    Number(Boolean(value.projectId));
+    Number(Boolean(value.projectId)) +
+    Number(Boolean(value.host));
+  const hostOptions = Object.fromEntries([
+    ["", m(msg("All hosts"))],
+    ...props.hosts.map(({ host, label }) => [host, label]),
+  ]);
+  const selectedHost =
+    props.hosts.find(({ host }) => host.toLowerCase() === value.host?.toLowerCase())?.host ?? "";
   const more: MenuProps["actions"] = [
     {
       id: "drafts",
@@ -245,6 +269,17 @@ export function usePullRequestListFilters(props: {
         value.projectId ? JSON.stringify([value.projectEnvironmentId, value.projectId]) : "",
       ),
     },
+    ...(props.hosts.length
+      ? [
+          {
+            id: "hosts",
+            title: selectedHost
+              ? (hostOptions[selectedHost] ?? selectedHost)
+              : m(msg({ context: "pull request filter" })`Host`),
+            subactions: choices("host", hostOptions, selectedHost),
+          },
+        ]
+      : []),
     {
       id: "sort",
       title: m(SORTS[value.sort]),
@@ -377,10 +412,14 @@ export function PullRequestListFilters(props: {
   readonly sidebar?: boolean;
   readonly filters: ReturnType<typeof usePullRequestListFilters>;
   readonly savedViewsMenu: ReactNode;
+  readonly selecting: boolean;
+  /** Absent while no shown row can be picked. */
+  readonly onToggleSelecting?: (() => void) | undefined;
 }) {
   const { count, more, reset, select, author, selectedLabelCount } = props.filters;
   const gt = useGT();
   const m = useMessages();
+  const { themeAppearance } = useAppearancePreferences();
   return (
     <ScrollView
       horizontal
@@ -455,6 +494,17 @@ export function PullRequestListFilters(props: {
         actions={props.filters.authorActions}
         onSelect={select}
       />
+      {props.onToggleSelecting ? (
+        <Chip
+          label={gt({ context: "verb, enters multi-select mode for pull requests" })`Select`}
+          accessibilityLabel={props.selecting ? gt`Cancel selection` : gt`Select pull requests`}
+          icon="checkmark.circle"
+          selected={props.selecting}
+          glass
+          colorScheme={themeAppearance}
+          onPress={props.onToggleSelecting}
+        />
+      ) : null}
     </ScrollView>
   );
 }

@@ -12841,5 +12841,12 @@
   "c92bbabf1eecd3d7": "Demandes d’accès à T3 Connect",
   "af82430ae1f4707a": "Afficher une notification lorsqu’une machine demande à rejoindre T3 Connect. Fermer la notification ou refuser la demande suspend les notifications pendant 24 heures.",
   "01a419e11bbdf6df": "Ajouter une machine",
-  "db97f5806fa2df30": "Nom déclaré"
+  "db97f5806fa2df30": "Nom déclaré",
+  "7737084b366844d3": ["Fusionner #", ["number"], " dans ", ["branch"], " avec ", ["kind", "select", { "fastForward": "fast-forward", "merge": "merge", "other": [["method"]], "rebase": "rebase", "squash": "squash" }], "."],
+  "1979bbf40d54e473": ["La ", ["term", "select", { "cr": "demande de modification", "mr": "merge request", "other": "pull request" }], " a changé. Actualisez avant de fusionner."],
+  "55dac0629cce8b71": [["count", "plural", { "one": ["Fermer ", ["count"], " merge request ?"], "other": ["Fermer ", ["count"], " merge requests ?"] }]],
+  "014e4bcbad06de36": [["count", "plural", { "one": ["Fermer ", ["count"], " demande de modification ?"], "other": ["Fermer ", ["count"], " demandes de modification ?"] }]],
+  "3e2fb6d97ffb01e0": [["count", "plural", { "one": ["Fermer ", ["count"], " pull request ?"], "other": ["Fermer ", ["count"], " pull requests ?"] }]],
+  "831b2bc7ee483c63": "Elles se ferment sans être fusionnées. Vous pourrez les rouvrir plus tard.",
+  "449b51b9cc28c4f7": [["count", "plural", { "one": [["count"], " autre n’a pas pu être fermée"], "other": [["count"], " autres n’ont pas pu être fermées"] }]]
 }

@@ -24,6 +24,8 @@ export interface AdaptiveWorkspaceActions {
   readonly setPrimarySidebarSearchQuery: (query: string) => void;
   /** Opens the inspector: its column where the window has one, otherwise a sheet. */
   readonly showInspector: () => void;
+  /** Uncovers the page under an inspector shown as a sheet; an inspector column stays. */
+  readonly closeInspectorSheet: () => void;
   readonly toggleAuxiliaryPane: () => void;
   readonly togglePrimarySidebar: () => void;
   /** Shows the sidebar, setting aside the keyboard or an inspector that took its room. */
@@ -47,6 +49,8 @@ interface AdaptiveWorkspaceLayoutValue extends AdaptiveWorkspaceActions {
   readonly nativeInspectorWidth: number;
   /** Android split: the width a workspace page (Usage) opens at; null without columns. */
   readonly workspacePageWidth?: number | null;
+  /** The window inside the side insets the workspace keeps clear of. */
+  readonly workspaceWidth?: number;
 }
 
 /** Changes as panes toggle and the keyboard comes and goes; read it only where that shows. */
@@ -64,6 +68,8 @@ interface WorkspacePaneStateValue {
    * (the unfolded Duo). The native split switches between them as a rotation starts.
    */
   readonly sidebarByOrientation: { readonly landscape: boolean; readonly portrait: boolean } | null;
+  /** Where there is no column, whether the inspector fills the window over the content. */
+  readonly inspectorSheetOpen: boolean;
 }
 
 const compactLayout = deriveLayout({ width: 0, height: 0 });
@@ -83,6 +89,7 @@ export const AdaptiveWorkspaceContext = createContext<AdaptiveWorkspaceLayoutVal
   registerWorkspaceInspector: () => () => undefined,
   setPrimarySidebarSearchQuery: () => undefined,
   showInspector: () => undefined,
+  closeInspectorSheet: () => undefined,
   toggleAuxiliaryPane: () => undefined,
   togglePrimarySidebar: () => undefined,
   revealPrimarySidebar: () => undefined,
@@ -98,6 +105,7 @@ export const WorkspacePaneStateContext = createContext<WorkspacePaneStateValue>(
   primarySidebarSearchQuery: "",
   sidebarToggleable: false,
   sidebarByOrientation: null,
+  inspectorSheetOpen: false,
 });
 
 /** The window's layout and the workspace's actions. Toggling a pane doesn't re-render readers. */

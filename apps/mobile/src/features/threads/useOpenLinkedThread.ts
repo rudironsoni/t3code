@@ -7,6 +7,7 @@ import { linkedThreadRouteParams } from "./linkedThreadRoute";
 import {
   ThreadInspectorNavigationContext,
   type ThreadInspectorTarget,
+  type ThreadPanelListMode,
   useOpenThreadInspector,
 } from "./thread-inspector-navigation";
 
@@ -56,8 +57,8 @@ export function useOpenLinkedThreadRead() {
       readonly source?: { readonly environmentId: string; readonly threadId: string };
       /** Replaces the calling sheet instead of stacking on it. */
       readonly replace?: boolean;
-      /** Opened from the Agents inspector pane, so the preview header offers a Back button to Agents. */
-      readonly fromAgents?: boolean;
+      /** The panel list it is opened from, which its Back returns to. */
+      readonly from?: ThreadPanelListMode;
     },
   ) => {
     const params = linkedThreadRouteParams(thread, linked, title);
@@ -65,7 +66,7 @@ export function useOpenLinkedThreadRead() {
       type: "linkedThread",
       environmentId: params.environmentId,
       threadId: params.threadId,
-      ...(options?.fromAgents ? { fromAgents: true } : {}),
+      ...(options?.from ? { from: options.from } : {}),
       linked: {
         viaEnvironmentId: params.viaEnvironmentId,
         label: params.label,

@@ -13,6 +13,15 @@ export interface InspectorContent {
   readonly active: string;
   /** A failed pane renders again when one of these changes. */
   readonly resetKeys?: ReadonlyArray<unknown>;
+  /** The pane the active one was opened from, shown under it while a swipe goes back to it. */
+  readonly back?: {
+    readonly pane: string;
+    readonly go: () => void;
+    /** The strip for the pane shown under the open one, which names its own tab. */
+    readonly strip?: ReactNode;
+  };
+  /** Tabs for the panes' bar, drawn in place of each pane's title. A phone shows them as tabs filling the window. */
+  readonly strip?: ReactNode;
 }
 
 const PREWARM_DELAY_MS = 350;

@@ -55,6 +55,16 @@ export function ThreadCommandOutput(props: {
         : data.running
           ? null
           : gt`No output.`;
+    // The resizable box is there from the first frame, so rows below don't move when output arrives.
+    if (props.resizeLabel) {
+      return (
+        <ResizableOutput label={props.resizeLabel}>
+          {message === null ? null : (
+            <Text className="font-mono text-2xs text-foreground-muted">{message}</Text>
+          )}
+        </ResizableOutput>
+      );
+    }
     return message === null ? null : (
       <Text className="pt-1.5 font-mono text-2xs leading-normal text-foreground-muted">
         {message}
@@ -156,7 +166,8 @@ function ResizableOutput({ label, children }: { label: string; children: React.R
       height.set(clamp(start.value + event.translationY, 32, max));
     },
   });
-  const style = useAnimatedStyle(() => ({ maxHeight: Math.min(max, height.value) }));
+  // A set height, not a cap: output shorter than the box leaves it as it is.
+  const style = useAnimatedStyle(() => ({ height: Math.min(max, height.value) }));
   return (
     <View className="border-t border-border-subtle pt-1.5">
       <Animated.View className="pl-3" style={style}>

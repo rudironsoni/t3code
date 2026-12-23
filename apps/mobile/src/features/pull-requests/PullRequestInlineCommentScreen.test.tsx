@@ -51,28 +51,21 @@ vi.mock("react-native", () => ({
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ goBack: mocks.goBack, isFocused: mocks.isFocused }),
   useFocusEffect: () => {},
+  usePreventRemove: () => {},
 }));
 vi.mock("../../components/ui/Dialog", () => ({ alert: () => {} }));
 vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: { children: ReactNode }) => <span>{children}</span>,
-  AppTextInput: (props: { onChangeText: (text: string) => void }) => {
-    mocks.changeText = props.onChangeText;
-    return null;
-  },
 }));
 vi.mock("../../components/ui/Button", () => ({
-  Button: (props: ButtonProps) => {
-    mocks.button = props;
-    return null;
-  },
+  Button: () => null,
 }));
 vi.mock("./PullRequestSheetContent", () => ({
-  PullRequestSheetContent: (props: { children: ReactNode; footer: ReactNode }) => (
-    <>
-      {props.children}
-      {props.footer}
-    </>
-  ),
+  usePullRequestSheetIsShort: () => false,
+  PullRequestSheetContent: (props: { children: ReactNode; confirm: ButtonProps }) => {
+    mocks.button = props.confirm;
+    return props.children;
+  },
 }));
 vi.mock("../../state/pull-requests", () => ({ composerPullRequests: { detail: () => null } }));
 vi.mock("../../state/query", () => ({
@@ -87,10 +80,13 @@ vi.mock("./usePullRequestDiff", () => ({ pullRequestTarget: () => null }));
 vi.mock("./usePullRequestPermissions", () => ({
   usePullRequestPermissions: () => ({ canInlineComment: true }),
 }));
-vi.mock("./PullRequestCompletionSuggestions", () => ({
-  PullRequestCompletionSuggestions: () => null,
+vi.mock("./PullRequestMarkdownField", () => ({
+  usePullRequestMarkdownDraft: (input: { onChange: (text: string) => void }) => {
+    mocks.changeText = input.onChange;
+    return { blocksSubmission: false };
+  },
+  PullRequestMarkdownField: () => null,
 }));
-vi.mock("./usePullRequestCompletions", () => ({ usePullRequestCompletions: () => ({}) }));
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { PullRequestInlineCommentScreen } from "./PullRequestInlineCommentScreen";

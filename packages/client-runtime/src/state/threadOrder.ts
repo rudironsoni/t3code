@@ -147,6 +147,36 @@ function sortKeys(
     : new Map(rows.map((row) => [row, storedKey(row, section)]));
 }
 
+/**
+ * A whole group's step past the group or thread next to it. Active lists groups above ungrouped
+ * threads whatever their keys, so a group there is placed among the other groups only.
+ */
+function resolveGroupStep(
+  ordered: readonly OrderRow[],
+  section: PendingThreadOrder["section"],
+  groupId: string,
+  direction: ThreadMoveDestination,
+) {
+  if (typeof direction !== "string") return null;
+  const inGroup = (id: string) => (row: OrderRow) => row.group?.id === id;
+  const from = ordered.findIndex(inGroup(groupId));
+  if (from < 0) return null;
+  const others = ordered.filter(
+    (row) => row.group?.id !== groupId && (section === "pinned" || row.group),
+  );
+  const neighbor = others[direction === "up" ? from - 1 : from];
+  if (!neighbor) return null;
+  const width = neighbor.group ? others.filter(inGroup(neighbor.group.id)).length : 1;
+  const to = direction === "up" ? from - width : from + width;
+  return {
+    before: others.slice(0, to).map(rowId),
+    members: ordered.filter(inGroup(groupId)).map(rowId),
+    after: others.slice(to).map(rowId),
+    /** The ungrouped rows that Active lists last. */
+    rest: section === "active" ? ordered.filter((row) => !row.group).map(rowId) : [],
+  };
+}
+
 export function createThreadMovePlanner(input: {
   readonly ordered: readonly OrderRow[];
   readonly allThreads?: readonly OrderRow[];
@@ -168,8 +198,33 @@ export function createThreadMovePlanner(input: {
       .filter((row) => input.reorderableEnvironmentIds.has(row.environmentId))
       .map(rowId),
   );
-  return (movedId: string, direction: ThreadMoveDestination) => {
+  // oxlint-disable-next-line effecttsgo/global-date -- Use the wall clock at drop time, as the web sidebar does.
+  const topKey = () => (input.section === "active" ? activeOrderKeyAt(Date.now()) : null);
+  const planGroup = (groupId: string, direction: ThreadMoveDestination) => {
+    const step = resolveGroupStep(input.ordered, input.section, groupId, direction);
+    if (step === null) return null;
+    const keys = new Map(keysById);
+    const writes = new Map<string, string>();
+    step.members.forEach((id, index) => {
+      const placed = [...step.before, ...step.members.slice(0, index + 1), ...step.after];
+      for (const write of planPinnedReorder({
+        orderedIds: placed,
+        keysById: keys,
+        movedId: id,
+        topKey: topKey(),
+      })) {
+        keys.set(write.id, write.orderKey);
+        writes.set(write.id, write.orderKey);
+      }
+    });
+    return [...writes.keys()].every((id) => writableIds.has(id))
+      ? Array.from(writes, ([id, orderKey]) => ({ id, orderKey }))
+      : null;
+  };
+  /** With `groupId`, the whole group moves and `movedId` is one of its threads. */
+  return (movedId: string, direction: ThreadMoveDestination, groupId?: string) => {
     if (!writableIds.has(movedId)) return null;
+    if (groupId !== undefined) return planGroup(groupId, direction);
     const step = resolveStep(input.ordered, movedId, direction);
     if (step === null) return null;
     const nextIds = threadOrderAfterMove(orderedIds, step.movedId, step.destination);
@@ -178,8 +233,7 @@ export function createThreadMovePlanner(input: {
       orderedIds: nextIds,
       keysById,
       movedId: step.movedId,
-      // oxlint-disable-next-line effecttsgo/global-date -- Use the wall clock at drop time, as the web sidebar does.
-      topKey: input.section === "active" ? activeOrderKeyAt(Date.now()) : null,
+      topKey: topKey(),
     });
     return assignments === null ||
       assignments.length === 0 ||
@@ -194,6 +248,11 @@ export interface ThreadMoveAvailability {
   readonly canMoveDown: boolean;
 }
 
+/** The `computeThreadMoveAvailability` entry of a whole group, which is its heading's key. */
+export function threadGroupMoveKey(section: string, groupId: string) {
+  return `group:${section}:${groupId}`;
+}
+
 /** Compute per section; per-card planner probes make minute ticks quadratic. */
 export function computeThreadMoveAvailability(input: {
   readonly ordered: readonly OrderRow[];
@@ -205,6 +264,19 @@ export function computeThreadMoveAvailability(input: {
   const result = new Map<string, ThreadMoveAvailability>();
   if (input.pendingOrder != null) return result;
   const rows = input.ordered;
+  const leads = new Map<string, string>();
+  for (const row of rows) {
+    if (row.group && !leads.has(row.group.id)) leads.set(row.group.id, rowId(row));
+  }
+  if (leads.size > 0) {
+    const plan = createThreadMovePlanner(input);
+    for (const [groupId, lead] of leads) {
+      result.set(threadGroupMoveKey(input.section, groupId), {
+        canMoveUp: plan(lead, "up", groupId) !== null,
+        canMoveDown: plan(lead, "down", groupId) !== null,
+      });
+    }
+  }
   if (rows.length < 2) {
     for (const row of rows) result.set(rowId(row), { canMoveUp: false, canMoveDown: false });
     return result;
@@ -314,11 +386,18 @@ export function createPendingThreadOrder(input: {
   readonly ordered: readonly OrderRow[];
   readonly movedId: string;
   readonly direction: ThreadMoveDestination;
+  readonly groupId?: string | undefined;
   readonly assignments: readonly { readonly id: string; readonly orderKey: string }[];
 }): PendingThreadOrder {
-  const step = resolveStep(input.ordered, input.movedId, input.direction);
-  const orderedIds =
-    step && threadOrderAfterMove(input.ordered.map(rowId), step.movedId, step.destination);
+  const orderedIds = (() => {
+    if (input.groupId !== undefined) {
+      const { ordered, section, groupId, direction } = input;
+      const group = resolveGroupStep(ordered, section, groupId, direction);
+      return group && [...group.before, ...group.members, ...group.after, ...group.rest];
+    }
+    const step = resolveStep(input.ordered, input.movedId, input.direction);
+    return step && threadOrderAfterMove(input.ordered.map(rowId), step.movedId, step.destination);
+  })();
   if (!orderedIds) throw new Error("Cannot begin an invalid thread move");
   return {
     section: input.section,

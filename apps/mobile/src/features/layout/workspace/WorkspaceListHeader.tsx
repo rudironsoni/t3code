@@ -4,6 +4,7 @@ import type { SearchBarCommands } from "react-native-screens";
 
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
 import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
+import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 import { getConnectionAwareBrandHeaderOptions } from "./brand-header-options";
 import { createWorkspaceListHeaderItems } from "./workspace-list-header-items";
 import { useRememberThreadSearch } from "../../home/useThreadSearchHistory";
@@ -24,16 +25,22 @@ function SidebarColumnHeader(
   const gt = useGT();
   const m = useMessages();
   const { search, sidebar } = props;
+  const { layout } = useAdaptiveWorkspaceLayout();
   const searchBarRef = useRef<SearchBarCommands>(null);
   const lastNativeQueryRef = useRef(search.value);
   const rememberSearch = useRememberThreadSearch();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pushes externally selected recent searches into the native UISearchBar
+  const { value: searchValue, onActiveChange: onSearchActiveChange } = search;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pushes a recent search, or one changed on Home before a rotation, into the native UISearchBar
   useEffect(() => {
-    if (search.value === lastNativeQueryRef.current) return;
-    lastNativeQueryRef.current = search.value;
-    searchBarRef.current?.setText(search.value);
-  }, [search.value]);
+    // A hidden sidebar has no search of its own; keep the field's text for when it returns.
+    if (!sidebar.visible || searchValue === lastNativeQueryRef.current) return;
+    lastNativeQueryRef.current = searchValue;
+    searchBarRef.current?.setText(searchValue);
+    if (searchValue === "") onSearchActiveChange?.(false);
+  }, [searchValue, sidebar.visible, onSearchActiveChange]);
   useHardwareKeyboardCommand("focusSearch", () => {
+    // An iPhone in portrait keeps this sidebar mounted off screen; Home has the search there.
+    if (!layout.usesSplitView) return false;
     const focus = () => searchBarRef.current?.focus();
     if (!sidebar.visible) {
       sidebar.onRequestVisibility();

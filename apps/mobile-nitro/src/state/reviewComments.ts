@@ -239,6 +239,26 @@ export function addPullRequestContext(
   return true;
 }
 
+/**
+ * Adds `records`, each replacing the chip it was already attached as; false, adding none, when the
+ * draft would hold more than a message can.
+ */
+export function upsertReviewContexts(
+  ref: ScopedThreadRef,
+  records: ReadonlyArray<ReviewCommentContextRecord>,
+): boolean {
+  const key = threadKey(ref);
+  const byId = new Map(readPending(key).map((item) => [item.record.contextId, item]));
+  const before = byId.size;
+  for (const record of records) {
+    byId.set(record.contextId, { reference: formatComposerContextReference(record), record });
+  }
+  const full = byId.size + (inFlight.get(key)?.count ?? 0) > COMPOSER_CONTEXT_MAX_RECORDS;
+  if (full && byId.size > before) return false;
+  if (records.length > 0) setPending(key, [...byId.values()]);
+  return true;
+}
+
 /** Moves pending comments on `sectionId` onto the lines they quote in refreshed `files`. */
 export function relocateReviewComments(
   ref: ScopedThreadRef,

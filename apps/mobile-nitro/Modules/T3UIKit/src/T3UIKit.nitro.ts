@@ -179,7 +179,7 @@ export declare class T3UIKit extends HybridObject {
 
   /**
    * Saves an image or video URL (remote HTTP(S) or local file) to Photos on iOS, or to
-   * Pictures/T3 Code or Movies/T3 Code on Android 10+. Shows `toastMessage` on Android when non-empty.
+   * Pictures/R3 Code or Movies/R3 Code on Android 10+. Shows `toastMessage` on Android when non-empty.
    */
   saveToMediaLibrary(
     url: string,
@@ -321,6 +321,12 @@ export declare class T3UIKit extends HybridObject {
    * Nitro UI's TextInput keeps its selection across `setText`, so an insertion moves it here.
    */
   setFocusedTextSelection(start: number, end: number): void;
+
+  /**
+   * Turns off autocorrection, capitalization, spell checking, smart punctuation and
+   * suggestions on a TextInput, so typed source code is kept as typed. Other views are ignored.
+   */
+  makePlainTextInput(input: View): void;
 
   /** Whether any native List is currently being dragged or decelerating. */
   isListScrolling(): boolean;

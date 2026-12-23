@@ -8,6 +8,7 @@ import {
   type ThreadListGroupHeading,
 } from "@t3tools/client-runtime/state/thread-list";
 import { threadGroupPinnable } from "@t3tools/client-runtime/state/thread-groups";
+import type { ThreadMoveAvailability } from "@t3tools/client-runtime/state/thread-order";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { flattenThemeColor, themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { msg, plural, part } from "gt-i18n";
@@ -27,9 +28,14 @@ import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme, type Theme } from "../../ui/theme.ts";
+import { STACKED_TEXT_SCALE, useTextScale } from "../../ui/typography.ts";
 import { alert } from "../../ui/uikit.ts";
 import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet.tsx";
-import { runThreadGroupHeadingAction, ungroupThreadGroup } from "./threadGroupActions.ts";
+import {
+  moveThreadGroup,
+  runThreadGroupHeadingAction,
+  ungroupThreadGroup,
+} from "./threadGroupActions.ts";
 import { chooseCustomSnooze } from "./threadListActions.ts";
 
 const SHELF_LABELS = {
@@ -53,6 +59,7 @@ export function ShelfHeader(props: {
 }) {
   const theme = useTheme();
   const m = useMessages();
+  const textScale = useTextScale();
   const color = props.sidebarPane === true ? theme.drawerForegroundMuted : theme.muted;
   return (
     <Pressable
@@ -79,7 +86,11 @@ export function ShelfHeader(props: {
       <Text fontSize={13} color={color}>
         {String(props.count)}
       </Text>
-      <Icon name={props.expanded ? "chevron.down" : "chevron.right"} size={12} color={color} />
+      <Icon
+        name={props.expanded ? "chevron.down" : "chevron.right"}
+        size={12 * textScale}
+        color={color}
+      />
     </Pressable>
   );
 }
@@ -94,6 +105,8 @@ const FOLDER_DOT_COLOR: Record<ProjectFolderDot, (theme: Theme) => string> = {
 const GROUP_MENU_ACTION_IDS = {
   edit: "group:edit",
   ungroup: "group:ungroup",
+  moveUp: "group:move-up",
+  moveDown: "group:move-down",
   pin: "group:pin",
   settle: "group:settle",
   wake: "group:wake",
@@ -101,7 +114,17 @@ const GROUP_MENU_ACTION_IDS = {
   snoozeCustom: "snooze:custom",
 } as const;
 const GROUP_HEADER_MIN_HEIGHT = Platform.OS === "android" ? 48 : 44;
-const GROUP_CHEVRON_LAYOUT = { width: 20, alignItems: "flex-start" as const };
+const groupChevronLayouts = new Map<number, { width: number; alignItems: "flex-start" }>();
+
+/** As wide as a row's 20 pt project icon at the text `scale`, which the icon draws at. */
+function groupChevronLayout(scale: number) {
+  let layout = groupChevronLayouts.get(scale);
+  if (layout === undefined) {
+    layout = { width: 20 * scale, alignItems: "flex-start" };
+    groupChevronLayouts.set(scale, layout);
+  }
+  return layout;
+}
 const GROUP_TITLE_LAYOUT = { flex: 1 } as const;
 const GROUP_DOT_LAYOUT = { width: 6, height: 6 } as const;
 const GROUP_WAKE_LAYOUT = { flexDirection: "row" as const, alignItems: "center" as const, gap: 4 };
@@ -122,14 +145,16 @@ const GROUP_PRESSABLE_LAYOUT = {
 };
 
 /**
- * apps/mobile's ThreadListGroupHeader: toggles a group's rows, and long press or ⋯ pins, settles,
- * snoozes or edits it.
+ * apps/mobile's ThreadListGroupHeader: toggles a group's rows, and long press or ⋯ moves, pins,
+ * settles, snoozes or edits it.
  */
 export function ThreadGroupHeader(props: {
   readonly heading: ThreadListGroupHeading;
   readonly sharedWakeLabelText: string | undefined;
   /** Every machine under the heading lets this connection change its threads. */
   readonly canEdit: boolean;
+  /** The whole group's place in Pinned or Active. Unset where it cannot be reordered. */
+  readonly move: ThreadMoveAvailability | undefined;
   /** Every machine under the heading supports pinning and lets this connection change threads. */
   readonly canPin: boolean;
   /** Every machine under the heading supports settling and lets this connection triage. */
@@ -143,6 +168,7 @@ export function ThreadGroupHeader(props: {
 }) {
   const theme = useTheme();
   const m = useMessages();
+  const textScale = useTextScale();
   const { heading } = props;
   const sidebarPane = props.sidebarPane === true;
   const titleColor = sidebarPane ? theme.drawerForeground : theme.foreground;
@@ -159,6 +185,22 @@ export function ThreadGroupHeader(props: {
   // Resolved when the long-press menu opens, so the presets' times are current there.
   const shownSnoozePresets = useRef<ReturnType<typeof resolveThreadListSnoozePresets>>([]);
   const leadingEntries: ReadonlyArray<MenuEntry> = [
+    ...(props.move
+      ? [
+          {
+            id: GROUP_MENU_ACTION_IDS.moveUp,
+            title: m(msg("Move up")),
+            systemImage: "arrow.up",
+            disabled: !props.canEdit || !props.move.canMoveUp,
+          },
+          {
+            id: GROUP_MENU_ACTION_IDS.moveDown,
+            title: m(msg("Move down")),
+            systemImage: "arrow.down",
+            disabled: !props.canEdit || !props.move.canMoveDown,
+          },
+        ]
+      : []),
     ...(threadGroupPinnable(heading.section)
       ? [
           {
@@ -254,6 +296,8 @@ export function ThreadGroupHeader(props: {
   const handleMenuAction = (id: string) => {
     if (id === GROUP_MENU_ACTION_IDS.edit) navigation.push("ThreadGroupEdit", heading.group);
     if (id === GROUP_MENU_ACTION_IDS.ungroup) void ungroupThreadGroup(heading.group);
+    if (id === GROUP_MENU_ACTION_IDS.moveUp) void moveThreadGroup(heading, "up");
+    if (id === GROUP_MENU_ACTION_IDS.moveDown) void moveThreadGroup(heading, "down");
     if (id === GROUP_MENU_ACTION_IDS.pin && props.canPin) {
       void runThreadGroupHeadingAction(heading, "pin");
     }
@@ -306,24 +350,39 @@ export function ThreadGroupHeader(props: {
       <ContextMenu items={contextMenuItems} onSelect={handleMenuAction} layout={GROUP_TITLE_LAYOUT}>
         <Pressable onPress={props.onToggle} layout={GROUP_PRESSABLE_LAYOUT}>
           {/* As wide as a row's project icon, so the name starts where row titles do. */}
-          <View layout={GROUP_CHEVRON_LAYOUT}>
+          <View layout={groupChevronLayout(textScale)}>
             <Icon
               name={heading.collapsed ? "chevron.right" : "chevron.down"}
-              size={12}
+              size={12 * textScale}
               color={mutedColor}
             />
           </View>
           {heading.group.icon ? <ThreadGroupIcon icon={heading.group.icon} size={18} /> : null}
-          <Text
-            fontSize={14}
-            fontWeight="medium"
-            color={heading.active ? titleColor : inactiveNameColor}
-            numberOfLines={1}
-            iosRenderer="core-text"
-            layout={GROUP_TITLE_LAYOUT}
-          >
-            {heading.group.name}
-          </Text>
+          {textScale >= STACKED_TEXT_SCALE ? (
+            // core-text draws one line, and a Text keeps the renderer it was created with.
+            <Text
+              key="wrapped"
+              fontSize={14}
+              fontWeight="medium"
+              color={heading.active ? titleColor : inactiveNameColor}
+              numberOfLines={2}
+              layout={GROUP_TITLE_LAYOUT}
+            >
+              {heading.group.name}
+            </Text>
+          ) : (
+            <Text
+              key="line"
+              fontSize={14}
+              fontWeight="medium"
+              color={heading.active ? titleColor : inactiveNameColor}
+              numberOfLines={1}
+              iosRenderer="core-text"
+              layout={GROUP_TITLE_LAYOUT}
+            >
+              {heading.group.name}
+            </Text>
+          )}
           {heading.dot !== null ? (
             <View
               layout={GROUP_DOT_LAYOUT}
@@ -332,7 +391,7 @@ export function ThreadGroupHeader(props: {
           ) : null}
           {props.sharedWakeLabelText !== undefined ? (
             <View layout={GROUP_WAKE_LAYOUT}>
-              <Icon name="clock" size={11} color={theme.working} />
+              <Icon name="clock" size={11 * textScale} color={theme.working} />
               <Text fontSize={12} color={theme.working} numberOfLines={1} iosRenderer="core-text">
                 {props.sharedWakeLabelText}
               </Text>
@@ -340,7 +399,7 @@ export function ThreadGroupHeader(props: {
           ) : null}
           {heading.pullRequestCount > 0 ? (
             <View layout={GROUP_PR_LAYOUT}>
-              <Icon name="pull-request" size={11} color={mutedColor} />
+              <Icon name="pull-request" size={11 * textScale} color={mutedColor} />
               <Text fontSize={12} color={mutedColor} numberOfLines={1} iosRenderer="core-text">
                 {pullRequestLabel}
               </Text>
@@ -359,7 +418,7 @@ export function ThreadGroupHeader(props: {
         </Pressable>
       </ContextMenu>
       <View layout={GROUP_OVERFLOW_LAYOUT}>
-        <Icon name="ellipsis" size={14} color={mutedColor} />
+        <Icon name="ellipsis" size={14 * Math.min(textScale, 2)} color={mutedColor} />
         <MenuOverlay
           items={overflowMenuItems}
           onSelect={handleMenuAction}
@@ -380,6 +439,8 @@ export function ProjectFolderHeader(props: {
   readonly sidebarPane?: boolean;
 }) {
   const theme = useTheme();
+  const textScale = useTextScale();
+  const chromeScale = Math.min(textScale, 2);
   const project = props.scope.representative;
   const sidebarPane = props.sidebarPane === true;
   const titleColor = sidebarPane ? theme.drawerForeground : theme.foreground;
@@ -418,7 +479,7 @@ export function ProjectFolderHeader(props: {
           fontSize={16}
           fontWeight="medium"
           color={titleColor}
-          numberOfLines={1}
+          numberOfLines={textScale >= STACKED_TEXT_SCALE ? 2 : 1}
           iosRenderer="label"
           layout={{ flex: 1 }}
         >
@@ -441,7 +502,7 @@ export function ProjectFolderHeader(props: {
           onPress={props.onNewThread}
           layout={{ width: 32, height: 40, alignItems: "center", justifyContent: "center" }}
         >
-          <Icon name="plus" size={14} color={mutedColor} />
+          <Icon name="plus" size={14 * chromeScale} color={mutedColor} />
         </Pressable>
       )}
       <Pressable
@@ -450,7 +511,7 @@ export function ProjectFolderHeader(props: {
       >
         <Icon
           name={props.collapsed ? "chevron.right" : "chevron.down"}
-          size={12}
+          size={12 * chromeScale}
           color={mutedColor}
         />
       </Pressable>
@@ -465,6 +526,7 @@ export function ProjectFolderMoreRow(props: {
 }) {
   const theme = useTheme();
   const m = useMessages();
+  const textScale = useTextScale();
   const sidebarPane = props.sidebarPane === true;
   const color = sidebarPane ? theme.drawerForegroundMuted : theme.muted;
   const count = props.hiddenCount;
@@ -480,7 +542,11 @@ export function ProjectFolderMoreRow(props: {
         paddingRight: sidebarPane ? SIDEBAR_EDGE_INSET : 20,
       }}
     >
-      <Icon name={count === 0 ? "chevron.up" : "chevron.down"} size={13} color={color} />
+      <Icon
+        name={count === 0 ? "chevron.up" : "chevron.down"}
+        size={13 * textScale}
+        color={color}
+      />
       <Text fontSize={14} color={color} layout={{ flex: 1 }}>
         {count > 0
           ? m(
@@ -502,6 +568,7 @@ export function ShowMoreRow(props: {
 }) {
   const theme = useTheme();
   const m = useMessages();
+  const textScale = useTextScale();
   const color = props.sidebarPane === true ? theme.drawerForegroundMuted : theme.muted;
   const count = Math.min(props.hiddenCount, THREAD_LIST_SETTLED_PAGE_COUNT);
   return (
@@ -518,7 +585,7 @@ export function ShowMoreRow(props: {
         paddingRight: props.sidebarPane === true ? SIDEBAR_EDGE_INSET : 20,
       }}
     >
-      <Icon name="chevron.down" size={14} color={color} />
+      <Icon name="chevron.down" size={14 * textScale} color={color} />
       <Text fontSize={14} color={color} layout={{ flex: 1 }}>
         {props.state === "loading"
           ? m(msg({ context: "older threads are loading" })`Loading`)

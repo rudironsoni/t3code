@@ -20,8 +20,15 @@ screen never asks which platform or window width it is on.
    and widths, from the width class in [`layout.ts`](../../apps/mobile/src/lib/layout.ts):
    - _Expanded_: sidebar, content and inspector columns.
    - _Medium_ (600–720pt wide): the sidebar sits beside a list and floats over a page.
-   - _Compact_ (under 600pt either way): the sidebar is the root, and pages push.
-   - Where the inspector column does not fit, the inspector is a sheet.
+   - _Compact_ (under 600pt wide, or under 600pt tall with less than 720pt of safe width; iPad
+     keeps the 600pt height floor): the sidebar is the root, and pages push.
+   - Where the inspector column does not fit, the inspector is a sheet. A phone of any width class
+     gets the column once the page keeps `INSPECTOR_MIN_MAIN_WIDTH` and the column
+     `AUXILIARY_PANE_MIN_WIDTH` (in practice, held sideways); the sidebar steps aside for it.
+   - A thread's surfaces (terminal, files, diffs, links, previews) open as panel tabs, from the
+     header's panel button or its More actions menu. The tab strip replaces the pane's title so
+     the panel keeps one bar. Where the column is supported the panel sits beside the chat;
+     elsewhere the same tabs fill the window over the chat, which keeps them while hidden.
 
    The workspace tabs, dock and toolbars live in `features/layout/workspace`. Stacks nested in a
    sheet or popover, and screens rendered under a route of their own, also come from here.
@@ -38,16 +45,17 @@ screen never asks which platform or window width it is on.
    comes from [`useBarInset`](../../apps/mobile/src/components/ui/useBarInset.ts). Chrome
    branches by platform only here.
 5. **Native.** On iOS 26, the columns are `UISplitViewController` columns with a navigation bar
-   each. On Android and on iPadOS 18–25, the shell draws the same columns in JS from the window
-   and hinge metrics. Android never shows the native stack header; every bar is drawn in-tree.
+   each. On Android, iPhone (except the unfolded Duo) and iPadOS 18–25, the shell draws the same
+   columns in JS from the window and hinge metrics. On iPhone the sidebar stays mounted and wraps
+   out of view below 720pt, so a rotation shows it in the same native resize. Android never shows the native stack header; every bar is drawn in-tree.
 
 Platform splits live in layers 1, 2 and 4, as `.ios` and `.android` files.
 
 ## Traps
 
-- iPadOS 18–25 runs the JS columns, and the iOS deployment target is 18. Code that looks
-  Android-only in the JS column path is still live on those iPads.
-- Android renders `Home` twice: in the sidebar column and as the root of the content stack. The
+- iPhone and iPadOS 18–25 run the JS columns, and the iOS deployment target is 18. Code that
+  looks Android-only in the JS column path is still live there.
+- Android and iPhone render `Home` twice: in the sidebar column and as the root of the content stack. The
   sidebar copy is never the focused route, so hooks that gate on focus (such as Back handling)
   must also accept `usePaneRole() === "sidebar"`.
 - Modals and full-screen pages are presented over the columns and render with no pane role, so

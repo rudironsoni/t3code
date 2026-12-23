@@ -19,6 +19,7 @@ import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { ProjectFavicon, type ProjectFaviconSource } from "../../ui/ProjectFavicon.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
+import { STACKED_TEXT_SCALE, useTextScale } from "../../ui/typography.ts";
 import { ProviderIcon, ProviderInstanceIcon } from "../modelPicker/ProviderIcon.tsx";
 
 const TITLE_LINE_HEIGHT = 23;
@@ -35,14 +36,16 @@ const MACHINE_SYMBOLS: Record<EnvironmentMachineKind, string> = {
   "mac-studio": "macstudio",
 };
 
-// One object per shape, so a re-rendered row hands the native view the layout it already has.
-const lineLayouts = new Map<number, ReturnType<typeof makeLineLayout>>();
+// One object per shape and text scale, so a re-rendered row hands the native view the layout it
+// already has.
+const lineLayouts = new Map<string, ReturnType<typeof makeLineLayout>>();
 
 function makeLineLayout(
   isTitleLine: boolean,
   reservesWrappedTitle: boolean,
   first: boolean,
   inset: boolean,
+  scale: number,
 ) {
   return {
     flexDirection: "row" as const,
@@ -50,12 +53,14 @@ function makeLineLayout(
     gap: 8,
     marginTop: first ? 0 : 4,
     // A kept line holds its height even when it has nothing to show.
-    minHeight: isTitleLine
-      ? reservesWrappedTitle
-        ? TITLE_LINE_HEIGHT * 2
-        : TITLE_LINE_HEIGHT
-      : METADATA_LINE_HEIGHT,
-    paddingLeft: inset ? PROJECT_ICON_SIZE + 8 : 0,
+    minHeight:
+      (isTitleLine
+        ? reservesWrappedTitle
+          ? TITLE_LINE_HEIGHT * 2
+          : TITLE_LINE_HEIGHT
+        : METADATA_LINE_HEIGHT) * scale,
+    // Under the title, past the project icon, which scales with the text.
+    paddingLeft: inset ? PROJECT_ICON_SIZE * scale + 8 : 0,
   };
 }
 
@@ -64,35 +69,22 @@ function lineLayout(
   reservesWrappedTitle: boolean,
   first: boolean,
   inset: boolean,
+  scale: number,
 ) {
-  const key =
-    (isTitleLine ? 8 : 0) + (reservesWrappedTitle ? 4 : 0) + (first ? 2 : 0) + (inset ? 1 : 0);
+  const key = `${(isTitleLine ? 8 : 0) + (reservesWrappedTitle ? 4 : 0) + (first ? 2 : 0) + (inset ? 1 : 0)}:${scale}`;
   let layout = lineLayouts.get(key);
   if (layout === undefined) {
-    layout = makeLineLayout(isTitleLine, reservesWrappedTitle, first, inset);
+    layout = makeLineLayout(isTitleLine, reservesWrappedTitle, first, inset, scale);
     lineLayouts.set(key, layout);
   }
   return layout;
 }
 
-const TITLE_TRAILING_LAYOUT = {
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  gap: 6,
-  minHeight: TITLE_LINE_HEIGHT,
-  // apps/mobile's 17 pt label line sits 1 pt above the title line's center.
-  paddingBottom: 2,
-};
 // UIKit puts a tall line's extra leading above its text and apps/mobile splits it, so the title
 // drew 2 pt lower than there. The margins cancel, so the row keeps its height.
 export const TITLE_TEXT_LAYOUT =
   Platform.OS === "ios" ? ({ marginTop: -2, marginBottom: 2 } as const) : undefined;
-const METADATA_TRAILING_LAYOUT = {
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  gap: 6,
-  minHeight: METADATA_LINE_HEIGHT,
-};
+
 const INLINE_ROW_LAYOUT = {
   flexDirection: "row" as const,
   alignItems: "center" as const,
@@ -102,22 +94,46 @@ const PROVIDER_ROW_LAYOUT = {
   flexDirection: "row" as const,
   alignItems: "center" as const,
 };
-const HISTORY_ICON_LAYOUT = { marginRight: -4 } as const;
 const PROVIDER_NAME_LAYOUT = { marginLeft: 6, maxWidth: 140 } as const;
 const FLEX_GROW_LAYOUT = { flex: 1 } as const;
 const FLEX_SHRINK_LAYOUT = { flexShrink: 1 } as const;
 const FLEX_NONE_LAYOUT = { flexShrink: 0 } as const;
-// Title lines use flex-start so wrapped titles stay anchored; center sibling items on line 1.
-const TITLE_LINE_SHRINK_LAYOUT = {
-  flexShrink: 1,
-  minHeight: TITLE_LINE_HEIGHT,
-  justifyContent: "center",
-} as const;
-const TITLE_LINE_NONE_LAYOUT = {
-  flexShrink: 0,
-  minHeight: TITLE_LINE_HEIGHT,
-  justifyContent: "center",
-} as const;
+const scaledLayoutsByScale = new Map<number, ReturnType<typeof makeScaledLayouts>>();
+
+function makeScaledLayouts(scale: number) {
+  const title = TITLE_LINE_HEIGHT * scale;
+  return {
+    titleTrailing: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      gap: 6,
+      minHeight: title,
+      // apps/mobile's 17 pt label line sits 1 pt above the title line's center.
+      paddingBottom: 2,
+    },
+    metadataTrailing: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      gap: 6,
+      minHeight: METADATA_LINE_HEIGHT * scale,
+    },
+    // Title lines use flex-start so wrapped titles stay anchored; center sibling items on line 1.
+    titleLineShrink: { flexShrink: 1, minHeight: title, justifyContent: "center" as const },
+    titleLineNone: { flexShrink: 0, minHeight: title, justifyContent: "center" as const },
+    // Provider logos scale with the row's text, and overlap by as much of themselves.
+    historyIcon: { marginRight: -4 * scale },
+  };
+}
+
+/** Layouts sized to a line of text at `scale`, shared by every row at that scale. */
+function scaledLayouts(scale: number) {
+  let layouts = scaledLayoutsByScale.get(scale);
+  if (layouts === undefined) {
+    layouts = makeScaledLayouts(scale);
+    scaledLayoutsByScale.set(scale, layouts);
+  }
+  return layouts;
+}
 // The title keeps room for a few letters beside badges that do not shrink.
 const TITLE_GROW_LAYOUT = { flex: 1, minWidth: 48 } as const;
 const TITLE_SHRINK_LAYOUT = { flexShrink: 1, minWidth: 48 } as const;
@@ -233,6 +249,16 @@ function isTextItem(token: SidebarRowToken): boolean {
   );
 }
 
+const worktreeLayoutsBySize = new Map<number, ReturnType<typeof makeWorktreeLayouts>>();
+
+function makeWorktreeLayouts(size: number) {
+  const offset = -Math.round(size / 6);
+  return {
+    box: { width: size, height: size },
+    badge: { position: "absolute" as const, right: offset, bottom: offset },
+  };
+}
+
 /** apps/mobile's ThreadWorktreeSymbol: a folder with a branch badge, for a thread in a worktree. */
 function WorktreeIcon(props: {
   readonly size: number;
@@ -240,11 +266,15 @@ function WorktreeIcon(props: {
   readonly opacity: number;
 }) {
   const badgeSize = Math.max(7, Math.round((9 * props.size) / 16));
-  const offset = -Math.round(props.size / 6);
+  let layouts = worktreeLayoutsBySize.get(props.size);
+  if (layouts === undefined) {
+    layouts = makeWorktreeLayouts(props.size);
+    worktreeLayoutsBySize.set(props.size, layouts);
+  }
   return (
-    <View layout={{ width: props.size, height: props.size }}>
+    <View layout={layouts.box}>
       <Icon name="folder" size={props.size} color={props.color} opacity={props.opacity} />
-      <View layout={{ position: "absolute", right: offset, bottom: offset }}>
+      <View layout={layouts.badge}>
         <Icon
           name="arrow.triangle.branch"
           size={badgeSize}
@@ -261,6 +291,7 @@ export function renderThreadRowToken(
   token: SidebarRowToken,
   content: ThreadRowItemContent,
   theme: Theme,
+  textScale = 1,
 ): ReactNode {
   const fade = content.fade === true;
   const opacity = fade ? FADE_OPACITY : 1;
@@ -331,11 +362,11 @@ export function renderThreadRowToken(
         ? MACHINE_SYMBOLS[content.environmentMachine]
         : "desktopcomputer";
       if (token.form === "compact") {
-        return <Icon name={iconName} size={13} color={tertiary} opacity={opacity} />;
+        return <Icon name={iconName} size={13 * textScale} color={tertiary} opacity={opacity} />;
       }
       return (
         <View layout={INLINE_ROW_LAYOUT}>
-          <Icon name={iconName} size={13} color={tertiary} opacity={opacity} />
+          <Icon name={iconName} size={13 * textScale} color={tertiary} opacity={opacity} />
           <Text
             fontSize={13}
             lineHeight={METADATA_LINE_HEIGHT}
@@ -354,9 +385,14 @@ export function renderThreadRowToken(
     case "branch": {
       if (!content.branch) return null;
       const branchIcon = content.isWorktree ? (
-        <WorktreeIcon size={13} color={tertiary} opacity={opacity} />
+        <WorktreeIcon size={13 * textScale} color={tertiary} opacity={opacity} />
       ) : (
-        <Icon name="arrow.triangle.branch" size={13} color={tertiary} opacity={opacity} />
+        <Icon
+          name="arrow.triangle.branch"
+          size={13 * textScale}
+          color={tertiary}
+          opacity={opacity}
+        />
       );
       if (token.form === "compact") return branchIcon;
       return (
@@ -382,7 +418,7 @@ export function renderThreadRowToken(
       const pr = content.pr;
       const badge = (
         <View layout={INLINE_ROW_LAYOUT}>
-          <Icon name={pr.icon} size={12} color={pr.color} opacity={opacity} />
+          <Icon name={pr.icon} size={12 * textScale} color={pr.color} opacity={opacity} />
           <Text fontSize={13} lineHeight={METADATA_LINE_HEIGHT} color={pr.color} style={dimStyle}>
             {pr.label}
           </Text>
@@ -396,7 +432,7 @@ export function renderThreadRowToken(
       if (!issues || !first) return null;
       const badge = (
         <View layout={INLINE_ROW_LAYOUT}>
-          <Icon name="git.issue" size={12} color={tertiary} opacity={opacity} />
+          <Icon name="git.issue" size={12 * textScale} color={tertiary} opacity={opacity} />
           <Text
             fontSize={13}
             lineHeight={METADATA_LINE_HEIGHT}
@@ -424,8 +460,8 @@ export function renderThreadRowToken(
         <View layout={PROVIDER_ROW_LAYOUT}>
           {historyDrivers.map((driver, index) => (
             // oxlint-disable-next-line react/no-array-index-key -- positional history slots
-            <View key={index} layout={HISTORY_ICON_LAYOUT}>
-              <ProviderIcon driver={driver} size={12} opacity={0.3 * opacity} />
+            <View key={index} layout={scaledLayouts(textScale).historyIcon}>
+              <ProviderIcon driver={driver} size={12} opacity={0.3 * opacity} scale={textScale} />
             </View>
           ))}
           <ProviderInstanceIcon
@@ -436,6 +472,7 @@ export function renderThreadRowToken(
             accentColor={instance.accentColor}
             showBadge={instance.showBadge}
             opacity={opacity}
+            scale={textScale}
           />
           {nameLabel === null ? null : (
             <Text
@@ -457,7 +494,7 @@ export function renderThreadRowToken(
       if (content.subagents <= 0) return null;
       return (
         <View layout={INLINE_ROW_LAYOUT}>
-          <Icon name="robot" size={12} color={tertiary} opacity={opacity} />
+          <Icon name="robot" size={12 * textScale} color={tertiary} opacity={opacity} />
           <Text fontSize={13} lineHeight={METADATA_LINE_HEIGHT} color={tertiary} style={dimStyle}>
             {String(content.subagents)}
           </Text>
@@ -495,6 +532,9 @@ export function ThreadRowLines(props: {
   readonly belowTitle?: ReactNode;
 }) {
   const theme = useTheme();
+  const textScale = useTextScale();
+  const scaled = scaledLayouts(textScale);
+  const stacked = textScale >= STACKED_TEXT_SCALE;
   const { content, layout } = props;
   const status = props.status ?? null;
   const titleLine =
@@ -514,7 +554,7 @@ export function ThreadRowLines(props: {
             props.projectIconReplacement !== undefined &&
             content.project !== null
           ? props.projectIconReplacement
-          : renderThreadRowToken(token, content, theme);
+          : renderThreadRowToken(token, content, theme, textScale);
     nodes.set(token, node);
     return node;
   };
@@ -567,8 +607,8 @@ export function ThreadRowLines(props: {
                 ? FLEX_GROW_LAYOUT
                 : onTitleLine
                   ? isTextItem(token)
-                    ? TITLE_LINE_SHRINK_LAYOUT
-                    : TITLE_LINE_NONE_LAYOUT
+                    ? scaled.titleLineShrink
+                    : scaled.titleLineNone
                   : isTextItem(token)
                     ? FLEX_SHRINK_LAYOUT
                     : FLEX_NONE_LAYOUT
@@ -589,6 +629,20 @@ export function ThreadRowLines(props: {
         const isTitleLine = line === titleLine;
         const shown =
           line === "top" && slotTime ? tokens.filter((token) => token !== slotTime) : tokens;
+        const showsTrailing = line === "top" && showsTopTrailing;
+        // At large text the items after the title take a line of their own under it.
+        const titleAt =
+          stacked && isTitleLine ? shown.findIndex((token) => token.id === "title") : -1;
+        const head = titleAt === -1 ? shown : shown.slice(0, titleAt + 1);
+        const tail = titleAt === -1 ? [] : shown.slice(titleAt + 1);
+        const trailingNode = showsTrailing ? (
+          <View
+            layout={isTitleLine && titleAt === -1 ? scaled.titleTrailing : scaled.metadataTrailing}
+          >
+            {props.topTrailing}
+            {trailing}
+          </View>
+        ) : null;
         return (
           <View key={line}>
             <View
@@ -597,6 +651,7 @@ export function ThreadRowLines(props: {
                 isTitleLine && reservesWrappedTitle,
                 first,
                 hasLeadingProjectIcon && lineIndex > titleLineIndex,
+                textScale,
               )}
             >
               {line === errorLine && props.error ? (
@@ -618,15 +673,21 @@ export function ThreadRowLines(props: {
                   )}
                 </>
               ) : (
-                renderItems(shown, isTitleLine)
+                renderItems(head, isTitleLine)
               )}
-              {line === "top" && showsTopTrailing ? (
-                <View layout={isTitleLine ? TITLE_TRAILING_LAYOUT : METADATA_TRAILING_LAYOUT}>
-                  {props.topTrailing}
-                  {trailing}
-                </View>
-              ) : null}
+              {titleAt === -1 ? trailingNode : null}
             </View>
+            {titleAt === -1 ||
+            (!showsTrailing &&
+              !tail.some((token) => token.id !== "spacer" && itemNode(token) !== null)) ? null : (
+              <View layout={lineLayout(false, false, false, hasLeadingProjectIcon, textScale)}>
+                {renderItems(tail, false)}
+                {showsTrailing && !tail.some((token) => token.id === "spacer") ? (
+                  <View layout={FLEX_GROW_LAYOUT} />
+                ) : null}
+                {trailingNode}
+              </View>
+            )}
             {isTitleLine && props.belowTitle ? props.belowTitle : null}
           </View>
         );

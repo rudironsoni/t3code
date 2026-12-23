@@ -1,6 +1,7 @@
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
 import { ComponentCatalogScreen } from "./features/development/ComponentCatalogScreen";
 import { PullRequestGuideStopScreen } from "./features/pull-requests/guide/PullRequestGuideScreen";
+import { PullRequestAskAgentScreen } from "./features/pull-requests/PullRequestAskAgentScreen";
 import { PullRequestInlineCommentScreen } from "./features/pull-requests/PullRequestInlineCommentScreen";
 import { PullRequestDiscussionScreen } from "./features/pull-requests/PullRequestDiscussionScreen";
 import { createWorkspaceStackNavigator } from "./features/layout/createWorkspaceStackNavigator";
@@ -30,14 +31,13 @@ import {
   recordHomeTransitionStart,
 } from "./features/home/home-route-visibility";
 import { AndroidWorkspaceTabsProvider } from "./features/layout/workspace/AndroidWorkspaceTabsProvider";
-import {
-  PullRequestRouteScreen,
-  PullRequestFileRouteScreen,
-} from "./features/pull-requests/PullRequestRouteScreen";
+import { PullRequestRouteScreen } from "./features/pull-requests/PullRequestRouteScreen";
+import { PullRequestFileRouteScreen } from "./features/pull-requests/PullRequestFileScreen";
 import { PullRequestFilesSheet } from "./features/pull-requests/PullRequestFiles";
 import { PullRequestReviewSheet } from "./features/pull-requests/PullRequestReviewSheet";
 import { PullRequestReviewersScreen } from "./features/pull-requests/PullRequestReviewersScreen";
 import { PullRequestLabelsScreen } from "./features/pull-requests/PullRequestLabelsScreen";
+import { PullRequestThreadsScreen } from "./features/pull-requests/PullRequestThreadsScreen";
 import { PullRequestEditScreen } from "./features/pull-requests/PullRequestEditScreen";
 import { PullRequestFilterSearchScreen } from "./features/pull-requests/PullRequestFilterSearchScreen";
 import { IssueAssigneesScreen } from "./features/issues/IssueAssigneesScreen";
@@ -54,6 +54,7 @@ import { ArchivedThreadsRouteScreen } from "./features/archive/ArchivedThreadsRo
 import { ConnectOnboardingRouteScreen } from "./features/cloud/ConnectOnboardingRouteScreen";
 import { AttachmentFileScreen } from "./features/files/AttachmentFileScreen";
 import { ThreadFilesTreeScreen, ThreadFileScreen } from "./features/files/ThreadFilesRouteScreen";
+import { FileEditorRouteScreen } from "./features/files/FileEditorRouteScreen";
 import { AdaptiveWorkspaceLayout } from "./features/layout/AdaptiveWorkspaceLayout";
 import {
   HardwareKeyboardCommandOverlay,
@@ -154,6 +155,11 @@ import { SettingsProjectOverviewRouteScreen } from "./features/settings/Settings
 import { UsageLimitAccountScreen } from "./features/usage/UsageLimitsPooled";
 import { UsageRouteScreen } from "./features/usage/UsageRouteScreen";
 import { WorkflowRunRouteScreen } from "./features/workflows/WorkflowRunRouteScreen";
+import { SettingsWorkflowsRouteScreen } from "./features/workflows/WorkflowsScreen";
+import {
+  WorkflowDefinitionsScreen,
+  WorkflowDefinitionEditorScreen,
+} from "./features/workflows/WorkflowDefinitionsScreen";
 import { WorkflowStepSheet } from "./features/workflows/WorkflowStepSheet";
 import { SettingsAboutRouteScreen } from "./features/settings/SettingsAboutRouteScreen";
 import { SettingsNotificationsRouteScreen } from "./features/settings/SettingsNotificationsRouteScreen";
@@ -261,6 +267,10 @@ const SETTINGS_SCREENS = {
       ...pageRoute({ itemStyle: "standard", root: true }),
       ...(Platform.OS === "android" ? { animation: "none" as const } : {}),
     },
+  }),
+  SettingsWorkflows: createNativeStackScreen({
+    screen: SettingsWorkflowsRouteScreen,
+    options: settingsPage(),
   }),
   SettingsEnvironments: createNativeStackScreen({
     screen: SettingsEnvironmentsRouteScreen,
@@ -649,6 +659,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: PullRequestLabelsScreen,
       options: SEARCH_SHEET_ROUTE,
     }),
+    PullRequestThreads: createNativeStackScreen({
+      screen: PullRequestThreadsScreen,
+      options: SEARCH_SHEET_ROUTE,
+    }),
     PullRequestFilterSearch: createNativeStackScreen({
       screen: PullRequestFilterSearchScreen,
       options: SEARCH_SHEET_ROUTE,
@@ -660,6 +674,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     PullRequestInlineComment: createNativeStackScreen({
       screen: PullRequestInlineCommentScreen,
       options: sheetRoute({ detent: 0.75, android: "fullScreen" }),
+    }),
+    PullRequestAskAgent: createNativeStackScreen({
+      screen: PullRequestAskAgentScreen,
+      options: sheetRoute({ detent: 0.75, androidFit: true }),
     }),
     PullRequestReview: createNativeStackScreen({
       screen: PullRequestReviewSheet,
@@ -805,6 +823,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
       linking: `${THREAD_LINKING_PREFIX}/files/${FILE_PATH_LINK_PARAM}`,
       options: pageRoute(),
     }),
+    FileEditor: createNativeStackScreen({
+      screen: FileEditorRouteScreen,
+      options: { ...modalRoute({ header: "solid" }), gestureEnabled: false },
+    }),
     ThreadMcpApp: createNativeStackScreen({
       screen: McpAppFullscreenScreen,
       linking: `${THREAD_LINKING_PREFIX}/apps/:itemId`,
@@ -822,6 +844,14 @@ const RootStackConfig = createWorkspaceStackNavigator({
     ThreadQueue: createNativeStackScreen({
       screen: ThreadQueueSheet,
       options: sheetRoute({ detent: 0.65, androidMaxDetent: 0.95 }),
+    }),
+    WorkflowDefinitions: createNativeStackScreen({
+      screen: WorkflowDefinitionsScreen,
+      options: pageRoute(),
+    }),
+    WorkflowDefinition: createNativeStackScreen({
+      screen: WorkflowDefinitionEditorScreen,
+      options: modalRoute({ header: "solid" }),
     }),
     WorkflowRun: createNativeStackScreen({
       screen: WorkflowRunRouteScreen,
@@ -842,7 +872,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     ThreadAgents: createNativeStackScreen({
       screen: ThreadAgentsSheet,
-      options: sheetRoute({ detent: 0.5, androidMaxDetent: 0.9 }),
+      options: sheetRoute({ detent: "full" }),
     }),
     LinkedThread: createNativeStackScreen({
       screen: LinkedThreadSheet,
@@ -872,12 +902,12 @@ const RootStackConfig = createWorkspaceStackNavigator({
     GitOverview: createNativeStackScreen({
       screen: GitOverviewSheet,
       linking: `${THREAD_LINKING_PREFIX}/git`,
-      options: sheetRoute({ detent: 0.55 }),
+      options: sheetRoute({ detent: "full" }),
     }),
     ThreadPullRequests: createNativeStackScreen({
       screen: ThreadPullRequestsSheet,
       linking: `${THREAD_LINKING_PREFIX}/pull-requests`,
-      options: sheetRoute({ detent: 0.55 }),
+      options: sheetRoute({ detent: "full" }),
     }),
     GitCommit: createNativeStackScreen({
       screen: GitCommitSheet,

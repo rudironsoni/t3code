@@ -4,6 +4,7 @@ import { useKeyboardState } from "react-native-keyboard-controller";
 import { Platform, View } from "react-native";
 import { part, plural, useGT } from "gt-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { PaneContext } from "../../components/ui/Pane";
 import { Toast } from "../../components/ui/Toast";
 import {
   useDeviceType,
@@ -11,7 +12,10 @@ import {
   useNativeLayoutMetrics,
   useNativeColumnLayoutMetrics,
 } from "../../native/native-layout-metrics";
-import { workspaceSearchBottomClearance } from "../layout/workspace/workspace-tabs-state";
+import {
+  WORKSPACE_DOCK,
+  workspaceSearchBottomClearance,
+} from "../layout/workspace/workspace-tabs-state";
 import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
@@ -23,6 +27,8 @@ import {
   readThreadUndoNotice,
   useThreadUndoNotice,
 } from "./thread-undo-notice";
+
+const PHONE_SIDEBAR_BAR_OVERHANG = 28;
 
 /**
  * The bottom notice slot: an undo while one is offered, otherwise the machine load pill.
@@ -45,19 +51,31 @@ export function ThreadUndoNotice(props: {
   const workspace = useWorkspaceTabControls();
   const threadsTab = useWorkspaceTabsSelector((state) => state.tabs.threads);
   const deviceType = useDeviceType();
-  const keyboardHeight = useKeyboardState((keyboard) => keyboard.height);
+  const windowKeyboardHeight = useKeyboardState((keyboard) => keyboard.height);
   const fabTop = use(FabTopContext);
+  const hasSelectionBar = props.selectionBar !== undefined && props.selectionBar !== null;
+  const phoneSidebar =
+    Platform.OS === "ios" &&
+    use(PaneContext) === "sidebar" &&
+    deviceType === "phone" &&
+    workspace !== null;
+  // The phone's landscape sidebar reserves less than UIKit's floating tab bar covers.
+  const sidebarBarOverhang = phoneSidebar ? PHONE_SIDEBAR_BAR_OVERHANG : 0;
+  const keyboardHeight = phoneSidebar ? 0 : windowKeyboardHeight;
+  const showsPill = notice === null && !hasSelectionBar;
   const horizontalInsets =
     Platform.OS === "ios"
       ? deviceType === "phone"
         ? { left: 29, right: 23 }
         : { left: 20, right: 20 }
       : { left: 12, right: 12 };
+  const safeBottom = Math.max(insets.bottom, columnMetrics?.safeArea.bottom ?? 0);
   // The Duo's native tab pill extends above the 48-point toolbar reservation.
   const workspacePadding =
     useDuoBottomBarInset() === undefined
       ? deviceType === "phone" && keyboardHeight === 0
-        ? Math.min(32, insets.bottom)
+        ? // A native tab reports no bottom inset, but the clearance above its bar includes one.
+          Math.min(32, safeBottom)
         : 16
       : 8;
   // Replacing a notice must also cancel the native gesture tracking the old one.
@@ -66,11 +84,12 @@ export function ThreadUndoNotice(props: {
   const pillHeight = useRef<number | null>(null);
   if (instance.notice !== notice) setInstance({ notice, key: instance.key + 1 });
   if (!props.visible) return null;
-  const hasSelectionBar = props.selectionBar !== undefined && props.selectionBar !== null;
   const foldedResting =
     rootMetrics?.hasHinge &&
     rootMetrics.horizontalSizeClass === "compact" &&
     threadsTab?.searchMode === "resting";
+  // The workspace reserves its tab bar on top of the keyboard, but the keyboard covers that bar.
+  const coveredBar = rootMetrics?.hasHinge ? 0 : keyboardHeight;
   const bottom =
     Platform.OS === "ios"
       ? foldedResting
@@ -89,16 +108,29 @@ export function ThreadUndoNotice(props: {
             16 +
             8
           : Math.max(
-              insets.bottom,
-              columnMetrics?.safeArea.bottom ?? 0,
-              (workspace?.bottomClearance ?? 0) - workspacePadding,
+              safeBottom,
+              coveredBar,
+              (workspace?.bottomClearance ?? 0) - workspacePadding - coveredBar,
+              sidebarBarOverhang,
             ) + 8
       : floatingTabsEnabled && keyboardHeight === 0
         ? Math.max(insets.bottom + 12, workspace?.bottomClearance ?? 0)
         : Math.max(insets.bottom, fabTop ?? 0) + 12;
+  // The phone's sidebar ends above its tab dock, so the keyboard covers less of it. Barely a row of
+  // results is left there, so the keyboard lifts the undo and the selection bar but hides the pill.
+  const slotBottom =
+    phoneSidebar && !showsPill
+      ? Math.max(
+          bottom,
+          windowKeyboardHeight - WORKSPACE_DOCK.height - WORKSPACE_DOCK.bottomGap + 8,
+        )
+      : bottom;
+  const pillHidden = phoneSidebar && showsPill && windowKeyboardHeight > 0;
   const reportClearance = (measuredHeight?: number) => {
     const height = measuredHeight ?? pillHeight.current;
-    props.onClearanceChange(height === null ? 0 : bottom + height + 8);
+    props.onClearanceChange(
+      height === null ? 0 : (hasSelectionBar ? slotBottom : bottom) + height + 8,
+    );
   };
   const noticeCount = notice?.count ?? 1;
   const undoMessage =
@@ -138,8 +170,8 @@ export function ThreadUndoNotice(props: {
       key={hasSelectionBar ? "selection-bar" : instance.key}
       collapsable={false}
       className="absolute z-[100]"
-      style={{ bottom, ...horizontalInsets }}
-      pointerEvents="box-none"
+      style={{ bottom: slotBottom, opacity: pillHidden ? 0 : 1, ...horizontalInsets }}
+      pointerEvents={pillHidden ? "none" : "box-none"}
       // Also fires when the slot moves, such as above the keyboard, so the clearance follows it.
       onLayout={(event) => {
         const height = event.nativeEvent.layout.height;

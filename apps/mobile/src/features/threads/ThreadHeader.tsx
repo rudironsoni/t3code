@@ -53,6 +53,13 @@ export function ThreadHeader(props: {
   readonly cwd: string | null;
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
+  readonly onFindInThread?: () => void;
+  /** The thread's panel of surface tabs; its button replaces the Files button. */
+  readonly panel?: { readonly open: boolean; readonly onToggle: () => void };
+  /** The panel's Diffs tab replaces the Git menu. */
+  readonly gitInDock?: boolean;
+  /** The panel's Terminal tab replaces the Terminal menu. */
+  readonly terminalInDock?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -127,7 +134,20 @@ export function ThreadHeader(props: {
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const actions: AppBarAction[] = [];
-  if (props.hasThreadCwd) {
+  // Beside the chat the open panel draws its own close button at its bar's end, so the chat's
+  // would be a second identical icon.
+  const panelBeside = props.panel?.open === true && panes.auxiliaryPaneVisible;
+  if (props.panel) {
+    if (!panelBeside) {
+      actions.push({
+        accessibilityLabel: props.panel.open ? gt`Close panel` : gt`Open panel`,
+        icon: "sidebar.right",
+        selected: props.panel.open,
+        separateBackground: false,
+        onPress: props.panel.onToggle,
+      });
+    }
+  } else if (props.hasThreadCwd) {
     actions.push({
       accessibilityLabel: filesVisible ? gt`Close files` : gt`Open files`,
       icon: "folder",
@@ -157,11 +177,34 @@ export function ThreadHeader(props: {
       },
     });
   }
+  const headerGitMenu = props.gitInDock ? null : gitMenu;
+  // Merge back lives only in the Git menu, so it stays in the header when the panel replaces that menu.
+  const mergeBack = props.gitInDock
+    ? gitMenu?.items.filter((item) => item.id === "git-merge-back")
+    : undefined;
+  const activityMenu = mergeBack?.length
+    ? {
+        title: gt`More actions`,
+        icon: "ellipsis",
+        ...props.activityMenu,
+        items: [...(props.activityMenu?.items ?? []), ...mergeBack],
+      }
+    : props.activityMenu;
   const threadMenu =
-    gitMenu && props.activityMenu
-      ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
-      : (gitMenu ?? props.activityMenu);
-  const menus = [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null);
+    headerGitMenu && activityMenu
+      ? { ...headerGitMenu, items: [...activityMenu.items, ...headerGitMenu.items] }
+      : (headerGitMenu ?? activityMenu);
+  const menus = [threadMenu, props.terminalInDock ? null : terminalMenu].filter(
+    (menu): menu is AppBarMenu => menu != null,
+  );
+  if (props.onFindInThread) {
+    actions.push({
+      accessibilityLabel: gt`Find in thread`,
+      icon: "magnifyingglass",
+      separateBackground: false,
+      onPress: props.onFindInThread,
+    });
+  }
 
   const bar = (
     <AppBar
@@ -181,6 +224,7 @@ export function ThreadHeader(props: {
       }
       actions={actions}
       menus={menus}
+      groupTrailing={false}
       hideBottomBorder
     />
   );

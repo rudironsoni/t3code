@@ -1,7 +1,7 @@
 import { Platform } from "nitro-ui-core";
 
-import { DEFAULT_BASE_FONT_SIZE, normalizeBaseFontSize } from "../state/preferences.logic.ts";
-import { useAppearanceTypography } from "./fonts.ts";
+import { DEFAULT_BASE_FONT_SIZE } from "../state/preferences.logic.ts";
+import { useAppearanceTypography, useSystemTextScale } from "./fonts.ts";
 
 /** apps/mobile's MOBILE_TYPOGRAPHY: the text roles at the default 16 pt base size. */
 const TEXT_ROLES = {
@@ -16,16 +16,32 @@ const TEXT_ROLES = {
 
 export type TextRole = keyof typeof TEXT_ROLES;
 
-/** A role's size at `baseFontSize`, scaled and rounded like apps/mobile's text variables. */
-export function textRoleSize(role: TextRole, baseFontSize: number): number {
-  const scale = normalizeBaseFontSize(baseFontSize) / DEFAULT_BASE_FONT_SIZE;
-  return Math.max(8, Math.round(TEXT_ROLES[role] * scale));
+/** A role's size at the default text size; the renderer scales every Text to the reader's. */
+export function useTextRoles(): (role: TextRole) => number {
+  return (role) => TEXT_ROLES[role];
 }
 
-/** Text role sizes for the reader's Appearance text size, as apps/mobile scales its text. */
-export function useTextRoles(): (role: TextRole) => number {
+/**
+ * How much larger than its given size text draws: the reader's text size times the system's. Views
+ * sized to a line of text, like a row's minimum line height, scale with it.
+ */
+export function useTextScale(): number {
   const { appearance } = useAppearanceTypography();
-  return (role) => textRoleSize(role, appearance.baseFontSize);
+  return (appearance.baseFontSize / DEFAULT_BASE_FONT_SIZE) * useSystemTextScale();
+}
+
+/** From this text scale a row's title takes a line of its own; iOS's largest non-accessibility size is 1.35. */
+export const STACKED_TEXT_SCALE = 1.5;
+
+/**
+ * The text scale for a native text view the renderer does not size, like the composer's editor.
+ * Android's sp sizes apply the system text size themselves; iOS needs it applied here.
+ */
+export function useNativeTextScale(): number {
+  const { appearance } = useAppearanceTypography();
+  const system = useSystemTextScale();
+  const app = appearance.baseFontSize / DEFAULT_BASE_FONT_SIZE;
+  return Platform.OS === "ios" ? app * system : app;
 }
 
 /**

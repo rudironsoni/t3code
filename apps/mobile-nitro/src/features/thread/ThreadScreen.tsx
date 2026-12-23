@@ -1,4 +1,10 @@
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
+import {
+  closeThreadPanelTab,
+  emptyThreadPanelTabs,
+  openThreadPanelTab,
+  type ThreadPanelTabs,
+} from "@t3tools/client-runtime/thread-panel-tabs";
 import { hasPendingMergeBack } from "@t3tools/client-runtime/state/thread-workflows";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
@@ -51,6 +57,7 @@ import {
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
   type WorkRowCopyCoordinator,
+  threadFeedEntryMatchesSource,
   threadFeedRunIsUnsettled,
 } from "@t3tools/client-runtime/work-log/thread-feed";
 import {
@@ -68,7 +75,18 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import { msg, part, plural } from "gt-i18n";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  Activity,
+  memo,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Platform } from "nitro-ui-core";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
 import {
@@ -77,11 +95,14 @@ import {
   type ListItem,
   type ListRenderers,
   Text,
+  type TextInputRef,
   View,
 } from "nitro-ui-renderer";
 
 import { type MessageResolver, m as mNow, useLocale, useMessages } from "../../i18n/messages.ts";
+import { useIsFocused } from "../../lib/screenState.ts";
 import {
+  InspectorPaneContext,
   SplitInspector,
   type SplitInspectorConfig,
   useCanUseInspectorSheet,
@@ -103,7 +124,12 @@ import {
   useEnvironmentScope,
 } from "../../state/server.ts";
 import { shellEnvironment } from "../../state/shell.ts";
-import { resumeThreadRun, stopThread, useThreadRunControls } from "../../state/threadRun.ts";
+import {
+  resumeThreadRun,
+  stopThread,
+  useQueuedRunEdit,
+  useThreadRunControls,
+} from "../../state/threadRun.ts";
 import { type PendingThreadMessage, threadPendingMessageAtom } from "../../state/threadOutbox.ts";
 import {
   composerSettingsAtom,
@@ -122,13 +148,19 @@ import { notifyClipboardWriteStart, subscribeClipboardWriteStart } from "../../p
 import { useIOSChromePosture } from "../../ui/chromePosture.ts";
 import { appearanceTypographyAtom } from "../../ui/fonts.ts";
 import { KeyboardInset } from "../../ui/KeyboardInset.tsx";
+import { Icon } from "../../ui/Icon.tsx";
+import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
+import { PanelBarContext } from "../../ui/PanelBar.tsx";
+import { Pressable } from "../../ui/Pressable.tsx";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
-import { useSafeArea } from "../../ui/safeArea.ts";
+import { FloatingBarInsetContext } from "../../ui/floatingBarInset.ts";
+import { ClearedEdgesContext, useSafeArea } from "../../ui/safeArea.ts";
 import { type Theme, useTheme } from "../../ui/theme.ts";
 import {
   confirm,
   copyText,
+  dismissKeyboard,
   isListScrolling,
   showAlert,
   waitForScrollIdle,
@@ -137,6 +169,7 @@ import { BrowserPreviewScreen, useOpenBrowserPreview } from "../browser/BrowserP
 import { LocalPreviewScreen } from "../browser/LocalPreviewScreen.tsx";
 import { ThreadBrowserFloat } from "../browser/ThreadBrowserFloat.tsx";
 import { DevicePreviewScreen } from "../devices/DevicePreviewScreen.tsx";
+import { PullRequestPane } from "../pull-requests/PullRequestPane.tsx";
 import { ThreadFilesInspectorPane } from "../files/FilesScreen.tsx";
 import { useThreadWorkspace } from "../files/threadWorkspace.ts";
 import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands.ts";
@@ -147,8 +180,19 @@ import { settingsTargetsAtom } from "../settings/EnvironmentPicker.tsx";
 import { ThreadTerminalScreen } from "../terminal/ThreadTerminalScreen.tsx";
 import { useThreadTerminalMenu } from "../terminal/useThreadTerminalMenu.ts";
 import { ChildThreadApprovals } from "./ChildThreadApprovals.tsx";
-import { Composer, insertComposerCitation, useComposerQuoteLocked } from "./Composer.tsx";
-import { useThreadContentInsets, useTimelineEmbedWidth } from "./embedWidth.ts";
+import {
+  Composer,
+  insertComposerCitation,
+  useComposerDictating,
+  useComposerQuoteLocked,
+} from "./Composer.tsx";
+import { replyToResponse, rewindThreadMessage, threadRewindBusyAtom } from "./threadRewind.ts";
+import {
+  ThreadPanelWidthContext,
+  useScreenSize,
+  useThreadContentInsets,
+  useTimelineEmbedWidth,
+} from "./embedWidth.ts";
 import { GitOverviewScreen } from "./git/GitOverviewScreen.tsx";
 import { useThreadGitMenu } from "./git/useThreadGitMenu.ts";
 import { useThreadTitleMenu } from "./useThreadTitleMenu.ts";
@@ -166,7 +210,9 @@ import {
   ThreadInspectorPreviewContext,
   type ThreadInspectorPreviewTarget,
 } from "./threadInspectorContext.ts";
-import { BackgroundWorkLines } from "./ThreadBackgroundWorkScreen.tsx";
+import { BackgroundWorkLines, ThreadBackgroundWorkScreen } from "./ThreadBackgroundWorkScreen.tsx";
+import { ThreadSideChatsPane } from "./ThreadSideChatsPane.tsx";
+import { registerPullRequestPanel } from "./threadPullRequestPanel.ts";
 import { ThreadGuestShareBar, useThreadGuestShare } from "./ThreadGuestShareBar.tsx";
 import { useCanShareWithGuest } from "./ThreadGuestShareScreen.tsx";
 import { ThreadHandoffCard } from "./ThreadHandoffCard.tsx";
@@ -183,6 +229,8 @@ import {
   INITIAL_RUN_FOLD_EXPANSION_STATE,
   isRunFoldLoadFailed,
 } from "./runFoldExpansion.ts";
+import { resolveThreadFindTarget } from "./threadFind.logic.ts";
+import { ThreadFindBar, useThreadFind } from "./ThreadFindBar.tsx";
 import { threadStreamHaptics } from "./threadStreamHaptics.ts";
 import {
   automationRowId,
@@ -191,6 +239,7 @@ import {
   PendingGuestMessageRow,
   type TimelineActions,
   TimelineContext,
+  TimelineRewindContext,
   TimelineEntry,
   type TimelineRow,
 } from "./Timeline.tsx";
@@ -204,6 +253,20 @@ import {
   worktreeSetupHandedOff,
 } from "./WorktreeSetupCard.tsx";
 import { resolveWorktreeSetupAnchorIndex } from "./worktreeSetupState.ts";
+import {
+  isThreadPreviewTabId,
+  THREAD_PREVIEW_TAB_ICONS,
+  THREAD_SURFACE_DOCK_SPACE,
+  threadPreviewTabId,
+  threadSurfaceDockBottom,
+  ThreadSurfaceDock,
+  type ThreadPanelTabId,
+  type ThreadPreviewTabId,
+  type ThreadSurfaceDockEntries,
+  type ThreadSurfaceId,
+} from "./ThreadSurfaceDock.tsx";
+import { ThreadPanelTabStrip, type ThreadPreviewTab } from "./ThreadPanelTabStrip.tsx";
+import { ThreadPullRequestsScreen } from "./ThreadPullRequestsScreen.tsx";
 
 // UIKit reuses a cell only for items of its type. One type per entry kind hands a scrolled-in
 // message a cell that already holds a message tree, so React updates it instead of rebuilding
@@ -265,6 +328,7 @@ const sameEntryRow = (
   left.data.worktreeSetupFold?.snapshot === right.data.worktreeSetupFold?.snapshot &&
   left.data.worktreeSetupFold?.turnStarted === right.data.worktreeSetupFold?.turnStarted &&
   left.data.dimmed === right.data.dimmed &&
+  left.data.findMatch === right.data.findMatch &&
   sameIds(left.data.expandedRowIds, right.data.expandedRowIds);
 
 const sameHistoryRow = (
@@ -403,7 +467,10 @@ type ThreadInspectorMode =
   | "agents"
   | "browser"
   | "device"
-  | "preview";
+  | "preview"
+  | "links"
+  | "side-chats"
+  | "background";
 
 export type ThreadInspectorPreviewProps = DetailRoutes["Thread"] & {
   readonly onMaximize: () => void;
@@ -439,22 +506,88 @@ function useSyncingMessages(threadRef: ScopedThreadRef, hasDetail: boolean) {
   return checkingIn && shown;
 }
 
+// iOS scrolls these lists under the floating dock, like the home tabs. The others stop above it.
+const DOCK_SCROLL_TABS: ReadonlySet<ThreadSurfaceId> = new Set([
+  "agents",
+  "side-chats",
+  "background",
+  "links",
+  "diffs",
+  "files",
+]);
+
+// Phones reach these as dock tabs instead.
+const DOCK_TAB_MENU_IDS: ReadonlySet<string> = new Set([
+  "thread-agents",
+  "thread-side-chats",
+  "thread-background-work",
+]);
+
+/** apps/mobile's INSPECTOR_MIN_MAIN_WIDTH and AUXILIARY_PANE_MIN_WIDTH: what each side keeps. */
+const THREAD_CHAT_MIN_WIDTH = 320;
+const THREAD_PANEL_MIN_WIDTH = 260;
+
+/** The inspector pane each tab shows, in place on phones and in the inspector column when wide. */
+const DOCK_TAB_PANES: Record<Exclude<ThreadSurfaceId, "chat">, ThreadInspectorMode> = {
+  agents: "agents",
+  "side-chats": "side-chats",
+  background: "background",
+  links: "links",
+  diffs: "git",
+  files: "files",
+  browser: "browser",
+  devices: "device",
+  terminal: "terminal",
+};
+
 export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspectorPreviewProps }) {
   const theme = useTheme();
   const bottomInset = useBottomInset();
-  const contentSides = useThreadContentInsets();
+  const screenSides = useThreadContentInsets();
+  const screenSize = useScreenSize();
   const posture = useIOSChromePosture();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const routeParams = useRoute().params as DetailRoutes["Thread"];
   const inspectorPreview = props?.inspectorPreview;
   const params = inspectorPreview ?? routeParams;
   const { environmentId, threadId } = params;
-  const canUseInspectorColumn = useCanUseSplitInspector() && inspectorPreview === undefined;
+  // A short window has no height for the column's bar plus its tab strip, so it keeps the
+  // in-screen panel, whose one row holds both, even with the split expanded. Same cut as the
+  // composer's short window (a phone held landscape), so the two never disagree.
+  const shortWindow = screenSize.height > 0 && screenSize.height < 500;
+  const canUseInspectorColumn =
+    useCanUseSplitInspector() && inspectorPreview === undefined && !shortWindow;
   const canUseInspector = useCanUseInspectorSheet() && inspectorPreview === undefined;
   const split = useOptionalSplitView();
+  // A phone's in-screen panel also shows preview targets as tabs of their own.
+  const [dockTab, setDockTab] = useState<ThreadPanelTabId>("chat");
+  // The side panel's tabs: each surface opened in the inspector column stays a tab until closed.
+  const [panelTabs, setPanelTabs] =
+    useState<ThreadPanelTabs<ThreadPanelTabId>>(emptyThreadPanelTabs);
+  const [openedDockTabs, setOpenedDockTabs] = useState<ReadonlySet<ThreadPanelTabId>>(
+    () => new Set(),
+  );
+  const selectDockTab = useCallback(
+    (tab: ThreadPanelTabId) => {
+      // Hidden tabs stay mounted, so a terminal left behind would keep its keyboard up.
+      if (tab !== dockTab) dismissKeyboard();
+      setDockTab(tab);
+      if (tab === "chat") return;
+      setOpenedDockTabs((opened) => (opened.has(tab) ? opened : new Set([...opened, tab])));
+    },
+    [dockTab],
+  );
+  const hideInspectorSurface = () => {
+    if (usesDockTabs) selectDockTab("chat");
+    else split?.hideInspector();
+  };
   const [chosenInspectorMode, setChosenInspectorMode] = useState<ThreadInspectorMode | null>(null);
   const [inspectorTerminalId, setInspectorTerminalId] = useState<string | undefined>(undefined);
   const [previewTarget, setPreviewTarget] = useState<ThreadInspectorPreviewTarget | null>(null);
+  // A preview that names itself keeps its tab, and its pane, while other tabs are on screen.
+  const [previewTabs, setPreviewTabs] = useState<
+    ReadonlyMap<ThreadPreviewTabId, ThreadInspectorPreviewTarget>
+  >(() => new Map());
   const environmentLabel = useAtomValue(
     settingsTargetsAtom,
     (targets) => targets.find((entry) => entry.environmentId === environmentId)?.label,
@@ -504,6 +637,22 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     );
   };
 
+  const canFindInThread =
+    useAtomValue(
+      serverEnvironment.configValueAtom(environmentId),
+      (config) => config?.threadFind === true,
+    ) && inspectorPreview === undefined;
+  const [findOpen, setFindOpen] = useState(false);
+  const findVisible = canFindInThread && findOpen;
+  const find = useThreadFind(findVisible ? threadRef : null);
+  const [findField, setFindField] = useState<TextInputRef | null>(null);
+  const [findBarHeight, setFindBarHeight] = useState(0);
+  // The one way to close find. Whatever hides the chat calls it, as find shows only over the chat.
+  const closeFind = () => {
+    if (!findOpen) return;
+    dismissKeyboard();
+    setFindOpen(false);
+  };
   const projectId = shell?.projectId ?? thread?.projection.thread.projectId ?? null;
   const project = useAtomValue(projectAtomOrNone(environmentId, projectId));
   const projectGroupingMode = useAtomValue(preferencesAtom, (p) => p.projectGroupingMode);
@@ -550,6 +699,69 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const promptSuggestion = usePromptSuggestion(environmentId, shell, projection?.runs ?? []);
   const isProviderSubagent = shell !== null && isProviderNativeSubagentThread(shell.source);
   const handoffClosesComposer = shell !== null && threadHandoffClosesComposer(shell.handoff);
+  // The dock rides the composer, so threads without one (provider subagents, closing handoffs) don't
+  // get it. Phones show its panes as the thread's tabs, in place over the conversation; wide layouts
+  // show them in the inspector column beside it.
+  const hasSurfaceDock =
+    inspectorPreview === undefined && !isProviderSubagent && !handoffClosesComposer;
+  const usesDockTabs = hasSurfaceDock && !canUseInspectorColumn;
+  // A collapsed split with room for the chat and a pane opens the dock's tabs in a panel at the
+  // right, beside the chat, as the inspector column does on wider screens.
+  // An expanded split folds its sidebar while the panel is open, so the panel is sized as if it had.
+  const splitExpanded = split !== null && !split.isCollapsed;
+  const sidePanelWidth = usesDockTabs
+    ? threadSidePanelWidth(
+        splitExpanded
+          ? Math.max(screenSides.contentWidth, THREAD_CHAT_MIN_WIDTH + THREAD_PANEL_MIN_WIDTH)
+          : screenSides.contentWidth,
+      )
+    : 0;
+  const inScreenPanel = sidePanelWidth > 0;
+  const inScreenPanelOpen = inScreenPanel && dockTab !== "chat";
+  // A side panel beside the chat leaves it visible; only a tab that replaces it hides it.
+  const chatShown = dockTab === "chat" || inScreenPanel;
+  // Find searches the chat, so it closes with it.
+  if (!chatShown && findOpen) setFindOpen(false);
+  const foldsSidebar = inScreenPanelOpen && splitExpanded;
+  const foldedSidebar = useRef(false);
+  const focused = useIsFocused();
+  // The native split owns the sidebar: the panel folds it while open and gives it back after.
+  // A collapsed split can't show it, so the fold is kept until it expands again. A screen pushed
+  // over the thread (a maximized pane) owns the sidebar toggle until the thread is back.
+  useEffect(() => {
+    if (split === null || split.isCollapsed || !focused) return;
+    if (foldsSidebar && split.displayMode !== "detailOnly") {
+      foldedSidebar.current = true;
+      split.hideSidebar();
+    } else if (!foldsSidebar && foldedSidebar.current) {
+      foldedSidebar.current = false;
+      split.showSidebar();
+    }
+  }, [focused, foldsSidebar, split]);
+  // A phone has room for the chat and one panel: the in-screen panel and the split's inspector
+  // column never show together. Whichever opened last stays; another screen can open the column.
+  const inspectorColumnShown = split?.isInspectorVisible === true;
+  const columnShownBefore = useRef(false);
+  useEffect(() => {
+    const columnWasShown = columnShownBefore.current;
+    columnShownBefore.current = inspectorColumnShown;
+    if (!inScreenPanelOpen || !inspectorColumnShown || split === null) return;
+    if (columnWasShown) split.hideInspector();
+    else selectDockTab("chat");
+  }, [inScreenPanelOpen, inspectorColumnShown, selectDockTab, split]);
+  // The panel's tabs take the title's row, so the chat column draws its own bar beside them.
+  useEffect(() => {
+    if (!inScreenPanelOpen) return;
+    navigation.setOptions({ headerShown: false });
+    return () => navigation.setOptions({ headerShown: true });
+  }, [inScreenPanelOpen, navigation]);
+  const contentSides = inScreenPanelOpen
+    ? {
+        ...screenSides,
+        right: screenSides.right + sidePanelWidth,
+        contentWidth: screenSides.contentWidth - sidePanelWidth,
+      }
+    : screenSides;
   const canMoveThreads = useCanMoveThreads(environmentId);
   const canMoveWorkspace =
     useCanMoveThreadWorkspace(environmentId) &&
@@ -573,10 +785,12 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const openInspectorMode = useCallback(
     (mode: ThreadInspectorMode) => {
       if (!canUseInspector || split === null) return;
+      // Like leaving a dock tab: the pane being left takes its keyboard with it.
+      if (mode !== activeInspectorMode) dismissKeyboard();
       setChosenInspectorMode(mode);
       split.showInspector();
     },
-    [canUseInspector, split],
+    [activeInspectorMode, canUseInspector, split],
   );
   const toggleInspectorMode = useCallback(
     (mode: ThreadInspectorMode) => {
@@ -584,20 +798,35 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       if (split.isInspectorVisible && activeInspectorMode === mode) {
         split.hideInspector();
       } else {
+        if (mode !== activeInspectorMode) dismissKeyboard();
         setChosenInspectorMode(mode);
         split.showInspector();
       }
     },
     [activeInspectorMode, canUseInspector, split],
   );
+  // Whether a preview opens beside the chat, in the inspector column or the in-screen panel; where
+  // neither fits (a phone held upright) the opener is withheld and callers push a screen instead.
+  const canOpenPanel = canUseInspectorColumn || inScreenPanel;
   const openInspectorPreview = useCallback(
     (target: ThreadInspectorPreviewTarget) => {
-      if (!canUseInspectorColumn || split === null) return;
-      if (
+      const ownThread =
         target.type === "thread" &&
         target.environmentId === environmentId &&
-        target.threadId === threadId
-      ) {
+        target.threadId === threadId;
+      if (inScreenPanel) {
+        if (ownThread) {
+          selectDockTab("chat");
+          return;
+        }
+        // The same target keeps one tab, whichever pane opened it.
+        const tab = threadPreviewTabId(target);
+        setPreviewTabs((tabs) => new Map(tabs).set(tab, target));
+        selectDockTab(tab);
+        return;
+      }
+      if (!canUseInspectorColumn || split === null) return;
+      if (ownThread) {
         split.hideInspector();
         return;
       }
@@ -605,7 +834,26 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       setChosenInspectorMode("preview");
       split.showInspector();
     },
-    [canUseInspectorColumn, environmentId, split, threadId],
+    [canUseInspectorColumn, environmentId, inScreenPanel, selectDockTab, split, threadId],
+  );
+
+  const openPullRequestPreview = useEffectEvent((pullRequest: DetailRoutes["PullRequest"]) => {
+    if (!navigation.isFocused() || !canOpenPanel) return false;
+    openInspectorPreview({
+      type: "pullRequest",
+      // Marks each opening, so the same pull request opened again returns to its start.
+      pullRequest: { ...pullRequest, navigationId: pullRequest.navigationId ?? Date.now() },
+      tab: { label: `#${pullRequest.number}`, icon: "pullRequest" },
+    });
+    return true;
+  });
+  const isPreview = inspectorPreview !== undefined;
+  useEffect(
+    () =>
+      isPreview
+        ? undefined
+        : registerPullRequestPanel(threadRef, (pullRequest) => openPullRequestPreview(pullRequest)),
+    [isPreview, threadRef],
   );
 
   const threadInspectorShortcuts = useMemo(
@@ -664,8 +912,16 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const hasSubagents = useThreadHasSubagents(threadRef);
   const openAgents = useCallback(() => {
     if (canUseInspectorColumn) toggleInspectorMode("agents");
+    else if (usesDockTabs) selectDockTab("agents");
     else navigation.push("ThreadAgents", threadRef);
-  }, [canUseInspectorColumn, navigation, threadRef, toggleInspectorMode]);
+  }, [
+    canUseInspectorColumn,
+    navigation,
+    selectDockTab,
+    threadRef,
+    toggleInspectorMode,
+    usesDockTabs,
+  ]);
   const hasDevin = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
     (config) => config?.availableEditors.includes("devin") === true,
@@ -709,6 +965,25 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const pendingSideChats = sideChats.filter(resolveThreadRequest);
   const backgroundTasks = shell?.pendingBackgroundTasks ?? [];
   const hasComposer = !isProviderSubagent && !handoffClosesComposer;
+  const rewinding = useAtomValue(threadRewindBusyAtom(threadRef));
+  const dictating = useComposerDictating(threadRef);
+  const queuedEdit = useQueuedRunEdit(threadRef);
+  // The provider the conversation runs on now, as desktop picks it for rollback support.
+  const conversationProvider =
+    shell === null
+      ? undefined
+      : providers?.find(
+          (provider) =>
+            provider.instanceId ===
+            (shell.runtime?.providerInstanceId ?? shell.modelSelection.instanceId),
+        );
+  const rewindAvailable =
+    !dictating &&
+    !runControls.busy &&
+    runControls.queuedCount === 0 &&
+    queuedEdit === null &&
+    conversationProvider !== undefined &&
+    conversationProvider.supportsConversationRollback !== false;
   // Work waiting on the user always shows its own line; the toggle is for the rest.
   const canShowBackground =
     hasComposer && backgroundTasks.some((task) => task.needsUserAction !== true);
@@ -780,7 +1055,11 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             subtitle: m(
               msg`${plural({ count: linkedPullRequests }, { other: part`${{ count: linkedPullRequests }} linked` })}`,
             ),
-            onPress: () => navigation.push("ThreadPullRequests", threadRef),
+            // Where a panel fits, the list is its Links tab, so a pull request opens beside it.
+            onPress: () =>
+              canOpenPanel
+                ? openSurface("links")
+                : navigation.push("ThreadPullRequests", threadRef),
           },
         ]
       : []),
@@ -843,234 +1122,424 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       ? ""
       : previewTarget.type === "localPreview"
         ? `local:${previewTarget.environmentId}:${previewTarget.url}`
-        : previewTarget.type === "linkedThread"
-          ? `linked:${previewTarget.viaEnvironmentId}:${previewTarget.environmentId}:${previewTarget.threadId}:${previewTarget.fromAgents ? "agents" : ""}`
-          : `thread:${previewTarget.environmentId}:${previewTarget.threadId}:${previewTarget.fromAgents ? "agents" : ""}`;
+        : previewTarget.type === "pullRequest"
+          ? `pull-request:${previewTarget.pullRequest.navigationId}`
+          : previewTarget.type === "linkedThread"
+            ? `linked:${previewTarget.viaEnvironmentId}:${previewTarget.environmentId}:${previewTarget.threadId}:${previewTarget.fromAgents ? "agents" : ""}`
+            : `thread:${previewTarget.environmentId}:${previewTarget.threadId}:${previewTarget.fromAgents ? "agents" : ""}`;
   const shouldMountInspector =
     canUseInspector &&
     (canUseInspectorColumn || chosenInspectorMode !== null || split?.isInspectorVisible === true);
+  const previewPaneKey =
+    activeInspectorMode === "preview" && previewTarget?.tab !== undefined
+      ? threadPreviewTabId(previewTarget)
+      : null;
+  // In the in-screen panel a preview is a tab: it closes as one, and goes back to the Agents tab.
+  const backToAgents = () =>
+    inScreenPanel ? selectDockTab("agents") : openInspectorMode("agents");
+  const previewPane = (
+    key: "preview" | ThreadPreviewTabId,
+    previewTarget: ThreadInspectorPreviewTarget,
+  ) => ({
+    key,
+    title:
+      previewTarget.type === "localPreview"
+        ? m(msg({ context: "screen title" })`Browser`)
+        : previewTarget.type === "pullRequest"
+          ? `#${previewTarget.pullRequest.number}`
+          : (previewTarget.title ?? m(msg("Thread"))),
+    headerShown: previewTarget.type !== "localPreview",
+    render: () => {
+      if (previewTarget.type === "pullRequest") {
+        return <PullRequestPane target={previewTarget.pullRequest} />;
+      }
+      if (previewTarget.type === "localPreview") {
+        return (
+          <LocalPreviewScreen
+            key={`${previewTarget.environmentId}:${previewTarget.url}`}
+            inspector={{
+              environmentId: previewTarget.environmentId,
+              url: previewTarget.url,
+              onClose: () =>
+                inScreenPanel && key !== "preview" ? closePanelTab(key) : split?.hideInspector(),
+              onMaximize: (url) => {
+                navigation.push("ThreadLocalPreview", {
+                  environmentId: previewTarget.environmentId,
+                  url,
+                });
+              },
+            }}
+          />
+        );
+      }
+      if (previewTarget.type === "linkedThread") {
+        return (
+          <LinkedThreadScreen
+            key={`${previewTarget.viaEnvironmentId}:${previewTarget.environmentId}:${previewTarget.threadId}`}
+            inspector={{
+              viaEnvironmentId: previewTarget.viaEnvironmentId,
+              environmentId: previewTarget.environmentId,
+              threadId: previewTarget.threadId,
+              label: previewTarget.label,
+              ...(previewTarget.title === undefined ? {} : { title: previewTarget.title }),
+              ...(previewTarget.fromAgents ? { onBackToAgents: backToAgents } : {}),
+              onMaximize: () => {
+                navigation.push("LinkedThread", {
+                  viaEnvironmentId: previewTarget.viaEnvironmentId,
+                  environmentId: previewTarget.environmentId,
+                  threadId: previewTarget.threadId,
+                  label: previewTarget.label,
+                  ...(previewTarget.title === undefined ? {} : { title: previewTarget.title }),
+                });
+              },
+            }}
+          />
+        );
+      }
+      return (
+        <ThreadScreen
+          key={`${previewTarget.environmentId}:${previewTarget.threadId}`}
+          inspectorPreview={{
+            environmentId: previewTarget.environmentId,
+            threadId: previewTarget.threadId,
+            title: previewTarget.title,
+            subtitle: "",
+            ...(previewTarget.fromAgents ? { onBackToAgents: backToAgents } : {}),
+            onMaximize: () => {
+              navigation.push("Thread", {
+                environmentId: previewTarget.environmentId,
+                threadId: previewTarget.threadId,
+                title: previewTarget.title,
+                subtitle: "",
+              });
+            },
+          }}
+        />
+      );
+    },
+  });
+  const inspectorPanes: SplitInspectorConfig["panes"] = [
+    ...(cwd === null
+      ? []
+      : [
+          {
+            key: "files",
+            title: m(msg({ context: "screen title, workspace files" })`Files`),
+            render: () => (
+              <ThreadFilesInspectorPane
+                environmentId={environmentId}
+                threadId={threadId}
+                onSelectFile={(path) =>
+                  navigation.push("ThreadFile", { environmentId, threadId, path })
+                }
+              />
+            ),
+          },
+        ]),
+    {
+      key: "git",
+      title: m(msg({ context: "screen title" })`Git`),
+      render: () => (
+        <GitOverviewScreen
+          inspector={{
+            environmentId,
+            threadId,
+            onReviewChanges: () => {
+              if (canUseInspectorColumn) {
+                openInspectorMode("review");
+              } else {
+                navigation.push("ThreadReview", { environmentId, threadId });
+              }
+            },
+          }}
+        />
+      ),
+    },
+    {
+      key: "review",
+      title: m(msg({ context: "screen title, thread code review" })`Review`),
+      render: () => (
+        <ThreadReviewScreen
+          inspector={{
+            environmentId,
+            threadId,
+            onMaximize: () => {
+              navigation.push("ThreadReview", { environmentId, threadId });
+            },
+          }}
+        />
+      ),
+    },
+    {
+      key: "terminal",
+      title: m(msg({ context: "screen title" })`Terminal`),
+      render: () => (
+        <ThreadTerminalScreen
+          inspector={{
+            environmentId,
+            threadId,
+            terminalId: inspectorTerminalId,
+            onSelectTerminalId: setInspectorTerminalId,
+            onMaximize: (activeTerminalId) => {
+              navigation.push("ThreadTerminal", {
+                environmentId,
+                threadId,
+                terminalId: activeTerminalId,
+              });
+            },
+            onClose: hideInspectorSurface,
+          }}
+        />
+      ),
+    },
+    {
+      key: "agents",
+      title: m(msg("Agents")),
+      render: () => (
+        <ThreadInspectorPreviewContext.Provider value={canOpenPanel ? openInspectorPreview : null}>
+          <ThreadAgentsScreen
+            key={`${environmentId}:${threadId}`}
+            inspector={{ environmentId, threadId }}
+          />
+        </ThreadInspectorPreviewContext.Provider>
+      ),
+    },
+    {
+      key: "browser",
+      title: m(msg({ context: "screen title" })`Browser`),
+      headerShown: false,
+      render: () => (
+        <BrowserPreviewScreen
+          inspector={{
+            environmentId,
+            threadId,
+            onClose: hideInspectorSurface,
+            onMaximize: (tabId) => {
+              navigation.push("ThreadBrowserPreview", {
+                environmentId,
+                threadId,
+                ...(tabId === null ? {} : { tabId }),
+              });
+            },
+          }}
+        />
+      ),
+    },
+    {
+      key: "device",
+      title: m(msg({ context: "screen title" })`Devices`),
+      headerShown: false,
+      render: () => (
+        <DevicePreviewScreen
+          inspector={{
+            environmentId,
+            threadId,
+            onClose: hideInspectorSurface,
+            onMaximize: (deviceKey) => {
+              navigation.push("ThreadDevicePreview", {
+                environmentId,
+                threadId,
+                ...(deviceKey === null ? {} : { deviceKey }),
+              });
+            },
+          }}
+        />
+      ),
+    },
+    {
+      key: "links",
+      title: m(msg("Links")),
+      render: () => <ThreadPullRequestsScreen inspector={threadRef} />,
+    },
+    {
+      key: "side-chats",
+      title: m(msg("Side chats")),
+      render: () => <ThreadSideChatsPane threadRef={threadRef} />,
+    },
+    {
+      key: "background",
+      title: m(msg("Background work")),
+      render: () => <ThreadBackgroundWorkScreen inspector={threadRef} />,
+    },
+    ...(previewTarget === null || previewPaneKey !== null
+      ? []
+      : [previewPane("preview", previewTarget)]),
+    ...[
+      ...(previewTarget === null || previewPaneKey === null
+        ? previewTabs
+        : new Map(previewTabs).set(previewPaneKey, previewTarget)),
+    ].map(([key, target]) => previewPane(key, target)),
+  ];
+
+  const openSurface = (tab: ThreadSurfaceId) => {
+    if (usesDockTabs) selectDockTab(tab);
+    else if (tab === "chat") split?.hideInspector();
+    else openInspectorMode(DOCK_TAB_PANES[tab]);
+  };
+  const columnSurface: ThreadPanelTabId =
+    usesDockTabs || split?.isInspectorVisible !== true
+      ? "chat"
+      : activeInspectorMode === "review"
+        ? "diffs"
+        : activeInspectorMode === "preview"
+          ? (previewPaneKey ?? (previewTarget?.type === "localPreview" ? "browser" : "agents"))
+          : ((Object.keys(DOCK_TAB_PANES) as Array<Exclude<ThreadSurfaceId, "chat">>).find(
+              (tab) => DOCK_TAB_PANES[tab] === activeInspectorMode,
+            ) ?? "chat");
+  const surfaceDock: ThreadSurfaceDockEntries | null =
+    !hasSurfaceDock || shell === null
+      ? null
+      : (() => {
+          const linkCount = (shell.pullRequests?.length ?? 0) + (shell.issues?.length ?? 0);
+          return {
+            chat: { onPress: () => openSurface("chat") },
+            agents: { onPress: () => openSurface("agents") },
+            ...(sideChats.length > 0
+              ? {
+                  "side-chats": {
+                    badge: pendingSideChats.length,
+                    onPress: () => openSurface("side-chats"),
+                  },
+                }
+              : {}),
+            ...(backgroundTasks.length > 0
+              ? {
+                  background: {
+                    badge: backgroundTasks.length,
+                    onPress: () => openSurface("background"),
+                  },
+                }
+              : {}),
+            ...(linkCount > 0
+              ? {
+                  links: { badge: linkCount, onPress: () => openSurface("links") },
+                }
+              : {}),
+            ...(cwd === null
+              ? {}
+              : {
+                  diffs: {
+                    badge: gitMenu.changedFileCount,
+                    onPress: () => openSurface("diffs"),
+                  },
+                  files: { onPress: () => openSurface("files") },
+                }),
+            // The browser closes itself with no tabs, so the dock offers it only once one is open.
+            ...(serverBrowserEnabled && browserTabCount > 0
+              ? { browser: { badge: browserTabCount, onPress: () => openSurface("browser") } }
+              : {}),
+            ...(deviceSupportEnabled
+              ? {
+                  devices: { badge: devicePreviewCount, onPress: () => openSurface("devices") },
+                }
+              : {}),
+            ...(terminalMenuItems.length > 0
+              ? {
+                  terminal: { onPress: () => openSurface("terminal") },
+                }
+              : {}),
+          };
+        })();
+  const panelSurface = inScreenPanel ? dockTab : columnSurface;
+  const columnPanelOpen =
+    canUseInspectorColumn &&
+    surfaceDock !== null &&
+    split?.isInspectorVisible === true &&
+    columnSurface !== "chat";
+  const panelOpen = columnPanelOpen || (inScreenPanelOpen && surfaceDock !== null);
+  if (panelOpen) {
+    const next = openThreadPanelTab(panelTabs, panelSurface);
+    if (next !== panelTabs) setPanelTabs(next);
+  }
+  if (
+    columnPanelOpen &&
+    previewTarget !== null &&
+    previewPaneKey !== null &&
+    previewTabs.get(previewPaneKey) !== previewTarget
+  ) {
+    setPreviewTabs(new Map(previewTabs).set(previewPaneKey, previewTarget));
+  }
+  const panelPreviews = new Map<ThreadPreviewTabId, ThreadPreviewTab>();
+  for (const [key, target] of previewTabs) {
+    panelPreviews.set(key, {
+      ...(target.tab === undefined
+        ? untabbedPreviewTab(target, m)
+        : { label: target.tab.label, icon: THREAD_PREVIEW_TAB_ICONS[target.tab.icon] }),
+      onPress: () => openInspectorPreview(target),
+    });
+  }
+  // A surface the thread can no longer use drops out of the strip, unless it is on screen.
+  const panelStripTabs = panelTabs.tabs.filter(
+    (tab) =>
+      tab === panelSurface ||
+      (isThreadPreviewTabId(tab) ? panelPreviews.has(tab) : surfaceDock?.[tab] !== undefined),
+  );
+  const closePanelTab = (tab: ThreadPanelTabId) => {
+    const next = closeThreadPanelTab(
+      { ...panelTabs, tabs: panelStripTabs, active: panelSurface },
+      tab,
+    );
+    setPanelTabs(next);
+    if (isThreadPreviewTabId(tab)) {
+      const remaining = new Map(previewTabs);
+      remaining.delete(tab);
+      setPreviewTabs(remaining);
+      if (tab === panelSurface) setPreviewTarget(null);
+      // A closed preview's pane goes away; a surface's stays mounted for its next opening.
+      setOpenedDockTabs((opened) => new Set([...opened].filter((open) => open !== tab)));
+    }
+    if (next.active === null) {
+      if (inScreenPanel) selectDockTab("chat");
+      else split?.hideInspector();
+    } else if (next.active !== panelSurface) {
+      if (isThreadPreviewTabId(next.active)) panelPreviews.get(next.active)?.onPress();
+      else surfaceDock?.[next.active]?.onPress();
+    }
+  };
+  const panelStrip =
+    panelOpen && surfaceDock !== null ? (
+      <ThreadPanelTabStrip
+        tabs={panelStripTabs}
+        active={panelSurface}
+        entries={surfaceDock}
+        previews={panelPreviews}
+        onClose={closePanelTab}
+      />
+    ) : null;
   const inspectorConfig: SplitInspectorConfig | null = !shouldMountInspector
     ? null
     : {
-        active: activeInspectorMode,
-        revision: `${cwd ?? ""}|${inspectorTerminalId ?? ""}|${previewRevision}`,
-        panes: [
-          ...(cwd === null
-            ? []
-            : [
-                {
-                  key: "files",
-                  title: m(msg({ context: "screen title, workspace files" })`Files`),
-                  render: () => (
-                    <ThreadFilesInspectorPane
-                      environmentId={environmentId}
-                      threadId={threadId}
-                      onSelectFile={(path) =>
-                        navigation.push("ThreadFile", { environmentId, threadId, path })
-                      }
-                    />
-                  ),
-                },
-              ]),
-          {
-            key: "git",
-            title: m(msg({ context: "screen title" })`Git`),
-            render: () => (
-              <GitOverviewScreen
-                inspector={{
-                  environmentId,
-                  threadId,
-                  onReviewChanges: () => {
-                    if (canUseInspectorColumn) {
-                      openInspectorMode("review");
-                    } else {
-                      navigation.push("ThreadReview", { environmentId, threadId });
-                    }
-                  },
-                }}
-              />
-            ),
-          },
-          {
-            key: "review",
-            title: m(msg({ context: "screen title, thread code review" })`Review`),
-            render: () => (
-              <ThreadReviewScreen
-                inspector={{
-                  environmentId,
-                  threadId,
-                  onMaximize: () => {
-                    navigation.push("ThreadReview", { environmentId, threadId });
-                  },
-                }}
-              />
-            ),
-          },
-          {
-            key: "terminal",
-            title: m(msg({ context: "screen title" })`Terminal`),
-            render: () => (
-              <ThreadTerminalScreen
-                inspector={{
-                  environmentId,
-                  threadId,
-                  terminalId: inspectorTerminalId,
-                  onSelectTerminalId: setInspectorTerminalId,
-                  onMaximize: (activeTerminalId) => {
-                    navigation.push("ThreadTerminal", {
-                      environmentId,
-                      threadId,
-                      terminalId: activeTerminalId,
-                    });
-                  },
-                  onClose: () => split?.hideInspector(),
-                }}
-              />
-            ),
-          },
-          {
-            key: "agents",
-            title: m(msg("Agents")),
-            render: () => (
-              <ThreadInspectorPreviewContext.Provider
-                value={canUseInspectorColumn ? openInspectorPreview : null}
-              >
-                <ThreadAgentsScreen
-                  key={`${environmentId}:${threadId}`}
-                  inspector={{ environmentId, threadId }}
-                />
-              </ThreadInspectorPreviewContext.Provider>
-            ),
-          },
-          {
-            key: "browser",
-            title: m(msg({ context: "screen title" })`Browser`),
-            headerShown: false,
-            render: () => (
-              <BrowserPreviewScreen
-                inspector={{
-                  environmentId,
-                  threadId,
-                  onClose: () => split?.hideInspector(),
-                  onMaximize: (tabId) => {
-                    navigation.push("ThreadBrowserPreview", {
-                      environmentId,
-                      threadId,
-                      ...(tabId === null ? {} : { tabId }),
-                    });
-                  },
-                }}
-              />
-            ),
-          },
-          {
-            key: "device",
-            title: m(msg({ context: "screen title" })`Devices`),
-            headerShown: false,
-            render: () => (
-              <DevicePreviewScreen
-                inspector={{
-                  environmentId,
-                  threadId,
-                  onClose: () => split?.hideInspector(),
-                  onMaximize: (deviceKey) => {
-                    navigation.push("ThreadDevicePreview", {
-                      environmentId,
-                      threadId,
-                      ...(deviceKey === null ? {} : { deviceKey }),
-                    });
-                  },
-                }}
-              />
-            ),
-          },
-          ...(previewTarget === null
-            ? []
-            : [
-                {
-                  key: "preview",
-                  title:
-                    previewTarget.type === "localPreview"
-                      ? m(msg({ context: "screen title" })`Browser`)
-                      : (previewTarget.title ?? m(msg("Thread"))),
-                  headerShown: previewTarget.type !== "localPreview",
-                  render: () => {
-                    if (previewTarget.type === "localPreview") {
-                      return (
-                        <LocalPreviewScreen
-                          key={`${previewTarget.environmentId}:${previewTarget.url}`}
-                          inspector={{
-                            environmentId: previewTarget.environmentId,
-                            url: previewTarget.url,
-                            onClose: () => split?.hideInspector(),
-                            onMaximize: (url) => {
-                              navigation.push("ThreadLocalPreview", {
-                                environmentId: previewTarget.environmentId,
-                                url,
-                              });
-                            },
-                          }}
-                        />
-                      );
-                    }
-                    if (previewTarget.type === "linkedThread") {
-                      return (
-                        <LinkedThreadScreen
-                          key={`${previewTarget.viaEnvironmentId}:${previewTarget.environmentId}:${previewTarget.threadId}`}
-                          inspector={{
-                            viaEnvironmentId: previewTarget.viaEnvironmentId,
-                            environmentId: previewTarget.environmentId,
-                            threadId: previewTarget.threadId,
-                            label: previewTarget.label,
-                            ...(previewTarget.title === undefined
-                              ? {}
-                              : { title: previewTarget.title }),
-                            ...(previewTarget.fromAgents
-                              ? { onBackToAgents: () => openInspectorMode("agents") }
-                              : {}),
-                            onMaximize: () => {
-                              navigation.push("LinkedThread", {
-                                viaEnvironmentId: previewTarget.viaEnvironmentId,
-                                environmentId: previewTarget.environmentId,
-                                threadId: previewTarget.threadId,
-                                label: previewTarget.label,
-                                ...(previewTarget.title === undefined
-                                  ? {}
-                                  : { title: previewTarget.title }),
-                              });
-                            },
-                          }}
-                        />
-                      );
-                    }
-                    return (
-                      <ThreadScreen
-                        key={`${previewTarget.environmentId}:${previewTarget.threadId}`}
-                        inspectorPreview={{
-                          environmentId: previewTarget.environmentId,
-                          threadId: previewTarget.threadId,
-                          title: previewTarget.title,
-                          subtitle: "",
-                          ...(previewTarget.fromAgents
-                            ? { onBackToAgents: () => openInspectorMode("agents") }
-                            : {}),
-                          onMaximize: () => {
-                            navigation.push("Thread", {
-                              environmentId: previewTarget.environmentId,
-                              threadId: previewTarget.threadId,
-                              title: previewTarget.title,
-                              subtitle: "",
-                            });
-                          },
-                        }}
-                      />
-                    );
-                  },
-                },
-              ]),
-        ],
+        active: previewPaneKey ?? activeInspectorMode,
+        revision: [
+          cwd ?? "",
+          inspectorTerminalId ?? "",
+          previewRevision,
+          !columnPanelOpen
+            ? ""
+            : `${panelStripTabs.join(",")}:${Object.keys(surfaceDock ?? {}).join(",")}`,
+        ].join("|"),
+        panes: !columnPanelOpen
+          ? inspectorPanes
+          : inspectorPanes.map((pane) => ({
+              ...pane,
+              render: () => (
+                <ThreadPanelColumnPane strip={panelStrip}>{pane.render()}</ThreadPanelColumnPane>
+              ),
+            })),
       };
-
+  // A tab whose surface went away (its last side chat or task ended), or whose dock did (a widened
+  // window), returns to the chat.
+  if (
+    dockTab !== "chat" &&
+    (!usesDockTabs ||
+      (isThreadPreviewTabId(dockTab)
+        ? !inScreenPanel || !previewTabs.has(dockTab)
+        : surfaceDock !== null && surfaceDock[dockTab] === undefined))
+  ) {
+    setDockTab("chat");
+  }
+  const dockedActionIds: ReadonlySet<string> =
+    surfaceDock === null ? new Set() : new Set(["devices", "browser", "files", "git", "terminal"]);
   // apps/mobile shows these beside its floating working control; here they are header buttons.
   const headerActions = [
     ...(inspectorPreview?.onBackToAgents === undefined
@@ -1122,6 +1591,9 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           },
         ]
       : []),
+    ...(canFindInThread && chatShown
+      ? [{ id: "find", title: m(msg("Find in thread")), systemImage: "magnifyingglass" }]
+      : []),
     ...(cwd === null || inspectorPreview !== undefined
       ? []
       : [
@@ -1144,7 +1616,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     ...(canUseInspectorColumn && cwd === null
       ? [{ id: "inspector", title: m(msg("Toggle inspector")), systemImage: "sidebar.right" }]
       : []),
-  ];
+  ].filter((action) => !dockedActionIds.has(action.id));
 
   // Held while equal, so a tool call's start and finish renders the timeline pane alone.
   const selectActivity = useMemo(
@@ -1194,13 +1666,24 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       : environmentLabel !== undefined
         ? `${projectTitle} · ${environmentLabel}`
         : projectTitle);
+  // Merge back lives only in the Git menu, so it stays in the header when the dock replaces that menu.
+  const dockMenuItems = [
+    ...threadMenuItems.filter((item) => !DOCK_TAB_MENU_IDS.has(item.id)),
+    ...gitMenu.items.filter((item) => item.id === "git-merge-back"),
+  ];
+  const headerMenuCount =
+    inspectorPreview !== undefined
+      ? 1
+      : surfaceDock !== null
+        ? Number(dockMenuItems.length > 0)
+        : 1 + Number(terminalMenuItems.length > 0);
   const header =
     titleMenu && Platform.OS === "ios" && !posture.startsWith("duo")
       ? iosThreadMenuTitle(
           title,
           subtitle,
           contentSides.contentWidth,
-          headerActions.length + 1 + Number(terminalMenuItems.length > 0),
+          headerActions.length + headerMenuCount,
         )
       : { title, subtitle };
 
@@ -1220,8 +1703,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   useLayoutEffect(() => {
     runHandlersRef.current = { stop, resume };
   });
-  const stableStop = useCallback(() => runHandlersRef.current.stop(), []);
-  const stableResume = useCallback(() => runHandlersRef.current.resume(), []);
+  const stableStop = useCallback(() => runHandlersRef.current.stop(), [runHandlersRef]);
+  const stableResume = useCallback(() => runHandlersRef.current.resume(), [runHandlersRef]);
   const composerApprovals =
     userInput === null ? (requests?.approvals ?? NO_APPROVALS) : NO_APPROVALS;
   const composerRun = useMemo(
@@ -1313,74 +1796,115 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     ],
   );
 
-  return (
-    <ThreadInspectorPreviewContext.Provider
-      value={canUseInspectorColumn ? openInspectorPreview : null}
-    >
-      {shouldMountInspector ? <SplitInspector config={inspectorConfig} /> : null}
-      {/* Native keyboard avoidance: the composer (last child) rides the keyboard, the list gains inset. */}
-      <KeyboardInset anchorsToEnd layout={{ flex: 1 }} style={{ background: theme.screen }}>
-        <NavigationBar
-          minimization="automatic"
-          title={{
-            text: header.title,
-            subtitle: header.subtitle,
-            ...(titleMenu ? { menu: titleMenu } : {}),
-          }}
-          {...(inspectorPreview !== undefined
-            ? { menu: { title: m(msg("More actions")), items: activityMenuItems } }
-            : {
-                menus: [
-                  {
-                    id: "git",
-                    title: gitMenu.title,
-                    icon: "point.topleft.down.curvedto.point.bottomright.up",
-                    items: [...gitMenu.items, ...threadMenuItems],
-                  },
-                  ...(terminalMenuItems.length === 0
-                    ? []
-                    : [
-                        {
-                          id: "terminal",
-                          title: m(msg("Terminal")),
-                          icon: "terminal",
-                          items: terminalMenuItems,
-                        },
-                      ]),
-                ],
-              })}
-          {...(headerActions.length === 0
+  const dockReserve = threadSurfaceDockBottom(bottomInset) + THREAD_SURFACE_DOCK_SPACE;
+  // Browser and Devices panes hide their header, so the thread's bar stays for them.
+  const dockPaneDrawsBar =
+    usesDockTabs &&
+    !inScreenPanel &&
+    dockTab !== "chat" &&
+    !isThreadPreviewTabId(dockTab) &&
+    inspectorPanes.find((pane) => pane.key === DOCK_TAB_PANES[dockTab])?.headerShown !== false;
+
+  const navigationBar = (
+    <NavigationBar
+      minimization="automatic"
+      title={{
+        text: header.title,
+        subtitle: header.subtitle,
+        ...(titleMenu ? { menu: titleMenu } : {}),
+      }}
+      {...(inspectorPreview !== undefined
+        ? { menu: { title: m(msg("More actions")), items: activityMenuItems } }
+        : surfaceDock !== null
+          ? dockMenuItems.length === 0
             ? {}
-            : {
-                actions: {
-                  items: headerActions,
-                  onSelect: (id) => {
-                    if (id === "back-to-agents") {
-                      inspectorPreview?.onBackToAgents?.();
-                    } else if (id === "maximize") {
-                      inspectorPreview?.onMaximize();
-                    } else if (id === "host-pressure" && hostPressure !== null) {
-                      showThreadHostPressureNote(hostPressure);
-                    } else if (id === "devices") {
-                      openDevicePreview();
-                    } else if (id === "browser") {
-                      openBrowserPreview();
-                    } else if (id === "git") {
-                      if (canUseInspector) toggleInspectorMode("git");
-                      else navigation.push("GitOverview", { environmentId, threadId });
-                    } else if (id === "terminal") {
-                      if (canUseInspectorColumn) toggleInspectorMode("terminal");
-                      else navigation.push("ThreadTerminal", { environmentId, threadId });
-                    } else if (id === "inspector") {
-                      toggleInspectorMode(activeInspectorMode);
-                    } else if (id === "files") {
-                      if (canUseInspector) toggleInspectorMode("files");
-                      else navigation.push("ThreadFiles", { environmentId, threadId });
-                    }
-                  },
+            : { menu: { title: m(msg("More actions")), items: dockMenuItems } }
+          : {
+              menus: [
+                {
+                  id: "git",
+                  title: gitMenu.title,
+                  icon: "point.topleft.down.curvedto.point.bottomright.up",
+                  items: [...gitMenu.items, ...threadMenuItems],
                 },
-              })}
-        />
+                ...(terminalMenuItems.length === 0
+                  ? []
+                  : [
+                      {
+                        id: "terminal",
+                        title: m(msg("Terminal")),
+                        icon: "terminal",
+                        items: terminalMenuItems,
+                      },
+                    ]),
+              ],
+            })}
+      {...(headerActions.length === 0
+        ? {}
+        : {
+            actions: {
+              items: headerActions,
+              onSelect: (id) => {
+                if (id === "back-to-agents") {
+                  inspectorPreview?.onBackToAgents?.();
+                } else if (id === "maximize") {
+                  inspectorPreview?.onMaximize();
+                } else if (id === "host-pressure" && hostPressure !== null) {
+                  showThreadHostPressureNote(hostPressure);
+                } else if (id === "devices") {
+                  openDevicePreview();
+                } else if (id === "browser") {
+                  openBrowserPreview();
+                } else if (id === "find") {
+                  setFindOpen(true);
+                } else if (id === "git") {
+                  if (canUseInspector) toggleInspectorMode("git");
+                  else navigation.push("GitOverview", { environmentId, threadId });
+                } else if (id === "terminal") {
+                  if (canUseInspectorColumn) toggleInspectorMode("terminal");
+                  else navigation.push("ThreadTerminal", { environmentId, threadId });
+                } else if (id === "inspector") {
+                  toggleInspectorMode(activeInspectorMode);
+                } else if (id === "files") {
+                  if (canUseInspector) toggleInspectorMode("files");
+                  else navigation.push("ThreadFiles", { environmentId, threadId });
+                }
+              },
+            },
+          })}
+    />
+  );
+
+  return (
+    <ThreadInspectorPreviewContext.Provider value={canOpenPanel ? openInspectorPreview : null}>
+      {shouldMountInspector ? <SplitInspector config={inspectorConfig} /> : null}
+      {/* Native keyboard avoidance: the composer (last child) rides the keyboard, the list gains inset.
+          While find has the keyboard, the composer and scroll-to-latest step aside for the match. */}
+      <KeyboardInset
+        anchorsToEnd
+        yieldsTo={findField ?? undefined}
+        layout={{ flex: 1 }}
+        style={{ background: theme.screen }}
+      >
+        {/* A tab's pane draws the bar while it is on screen; two bars would both claim it. */}
+        {dockPaneDrawsBar ? null : inScreenPanelOpen ? (
+          <ThreadChatColumnBar
+            title={title}
+            subtitle={subtitle}
+            titleMenu={titleMenu}
+            sides={contentSides}
+            // The sidebar was folded to fit the panel, so it comes back in the panel's place.
+            leading={
+              splitExpanded
+                ? { icon: "sidebar.left", onPress: hideInspectorSurface }
+                : { icon: "chevron.left", onPress: () => navigation.goBack() }
+            }
+          >
+            {navigationBar}
+          </ThreadChatColumnBar>
+        ) : (
+          navigationBar
+        )}
         <ThreadTimelinePane
           threadRef={threadRef}
           guestShare={guestShare}
@@ -1391,11 +1915,16 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           runlessWorkStartedAt={runlessWorkStartedAt}
           activeWorkStartedAt={activeWorkStartedAt}
           hasSubagents={hasSubagents}
+          // The panel's frame also covers the screen's right safe area.
+          listEnd={inScreenPanelOpen ? sidePanelWidth + screenSides.safeRight : 0}
           cwd={cwd}
-          canQuoteBase={hasComposer && canOperate}
+          canQuoteBase={hasComposer && canOperate && !rewinding}
+          rewindAvailable={rewindAvailable}
           openAgents={openAgents}
           contentSidesLeft={contentSides.left}
           contentSidesRight={contentSides.right}
+          findResult={find.result}
+          findBarHeight={findVisible ? findBarHeight : 0}
         />
         {inspectorPreview === undefined && serverBrowserEnabled ? (
           <ThreadBrowserFloat
@@ -1403,6 +1932,70 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             threadId={threadId}
             enabled={serverBrowserEnabled}
             onOpen={openBrowserPreview}
+          />
+        ) : null}
+        {surfaceDock !== null && openedDockTabs.size > 0 ? (
+          <Activity mode={dockTab === "chat" ? "hidden" : "visible"}>
+            <ThreadDockTabsFrame
+              panelWidth={inScreenPanel ? sidePanelWidth : null}
+              bottom={Platform.OS === "ios" ? 0 : dockReserve}
+            >
+              {[...openedDockTabs].map((tab) => {
+                const paneKey = isThreadPreviewTabId(tab)
+                  ? tab
+                  : tab === "chat"
+                    ? undefined
+                    : DOCK_TAB_PANES[tab];
+                const pane = inspectorPanes.find((candidate) => candidate.key === paneKey);
+                if (pane === undefined) return null;
+                const active = tab === dockTab;
+                return (
+                  <Activity key={tab} mode={active ? "visible" : "hidden"}>
+                    <InspectorPaneContext.Provider
+                      value={{
+                        active,
+                        presentedInSheet: false,
+                        overBottomBar: !inScreenPanel,
+                        close: hideInspectorSurface,
+                        closeAndRun: (then) => {
+                          selectDockTab("chat");
+                          then();
+                        },
+                      }}
+                    >
+                      {inScreenPanel ? (
+                        <PanelBarContext.Provider value={{ strip: panelStrip }}>
+                          {pane.headerShown === false ? panelStrip : null}
+                          <View layout={{ flex: 1 }}>{pane.render()}</View>
+                        </PanelBarContext.Provider>
+                      ) : Platform.OS !== "ios" ? (
+                        <View layout={{ flex: 1 }}>{pane.render()}</View>
+                      ) : !isThreadPreviewTabId(tab) && DOCK_SCROLL_TABS.has(tab) ? (
+                        <FloatingBarInsetContext.Provider value={dockReserve - bottomInset}>
+                          <View layout={{ flex: 1 }}>{pane.render()}</View>
+                        </FloatingBarInsetContext.Provider>
+                      ) : (
+                        <View layout={{ flex: 1, paddingBottom: dockReserve }}>
+                          {pane.render()}
+                        </View>
+                      )}
+                    </InspectorPaneContext.Provider>
+                  </Activity>
+                );
+              })}
+            </ThreadDockTabsFrame>
+          </Activity>
+        ) : null}
+        {/* After the other overlays, so they never take the bar's taps. */}
+        {findVisible ? (
+          <ThreadFindBar
+            find={find}
+            left={contentSides.left}
+            right={contentSides.right}
+            field={findField}
+            fieldRef={setFindField}
+            onHeightChange={setFindBarHeight}
+            onClose={closeFind}
           />
         ) : null}
         {isProviderSubagent && shell ? (
@@ -1463,16 +2056,193 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             <ThreadHandoffCard thread={shell} />
           </View>
         ) : (
-          <Composer
-            threadRef={threadRef}
-            bottomInset={bottomInset}
-            workspaceMissing={missingWorkspace !== null}
-            run={composerRun}
-            accessory={composerAccessory}
-          />
+          <>
+            <Activity mode={chatShown ? "visible" : "hidden"}>
+              <ThreadPanelWidthContext.Provider value={inScreenPanelOpen ? sidePanelWidth : 0}>
+                <Composer
+                  threadRef={threadRef}
+                  bottomInset={bottomInset}
+                  footerBottom={threadSurfaceDockBottom(bottomInset)}
+                  workspaceMissing={missingWorkspace !== null}
+                  rewinding={rewinding}
+                  run={composerRun}
+                  accessory={composerAccessory}
+                  footer={
+                    surfaceDock === null ? undefined : (
+                      <ThreadSurfaceDock
+                        // A preview of its own has no dock button, so the dock shows the chat's.
+                        active={isThreadPreviewTabId(panelSurface) ? "chat" : panelSurface}
+                        entries={surfaceDock}
+                      />
+                    )
+                  }
+                />
+              </ThreadPanelWidthContext.Provider>
+            </Activity>
+            {surfaceDock !== null && dockTab !== "chat" && !inScreenPanel ? (
+              <>
+                <View
+                  layout={{
+                    position: "absolute",
+                    left: 0,
+                    right: 0,
+                    bottom: threadSurfaceDockBottom(bottomInset),
+                  }}
+                >
+                  <ThreadSurfaceDock
+                    active={isThreadPreviewTabId(dockTab) ? "chat" : dockTab}
+                    entries={surfaceDock}
+                  />
+                </View>
+                {/* iOS lifts the last child onto the keyboard, where the dock would sit half under
+                    a tab's keyboard and its key row. This empty one rides instead, and the dock
+                    stays at the bottom, wholly under the keyboard while it is up. */}
+                {Platform.OS === "ios" ? (
+                  <View
+                    layout={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 0 }}
+                  />
+                ) : null}
+              </>
+            ) : null}
+          </>
         )}
       </KeyboardInset>
     </ThreadInspectorPreviewContext.Provider>
+  );
+}
+
+const PANEL_CLEARED_EDGES = ["top", "left", "right"] as const;
+
+/**
+ * The column gives a tab only to targets that name themselves; the in-screen panel shows every
+ * preview as a tab, so one without a name is called after what it shows.
+ */
+function untabbedPreviewTab(target: ThreadInspectorPreviewTarget, m: MessageResolver) {
+  if (target.type === "localPreview") {
+    return { label: m(msg({ context: "screen title" })`Browser`), icon: "globe" };
+  }
+  if (target.type === "linkedThread") {
+    return { label: target.title ?? target.label, icon: "arrow.triangle.pull" };
+  }
+  const title = target.type === "thread" ? target.title : "";
+  return { label: title || m(msg("Thread")), icon: "bubble.left.and.bubble.right" };
+}
+
+/** The side panel's width in a collapsed split, or 0 where the chat and a pane don't both fit. */
+function threadSidePanelWidth(usableWidth: number) {
+  if (usableWidth < THREAD_CHAT_MIN_WIDTH + THREAD_PANEL_MIN_WIDTH) return 0;
+  return Math.min(Math.round(usableWidth / 2), usableWidth - THREAD_CHAT_MIN_WIDTH, 480);
+}
+
+/** The thread's bar over the chat column alone, level with the side panel's tabs. */
+function ThreadChatColumnBar(props: {
+  readonly title: string;
+  readonly subtitle: string;
+  readonly titleMenu: ReturnType<typeof useThreadTitleMenu>;
+  readonly sides: { readonly left: number; readonly right: number };
+  readonly leading: { readonly icon: string; readonly onPress: () => void };
+  /** The screen's NavigationBar, which draws its buttons after the title here. */
+  readonly children: ReactNode;
+}) {
+  const theme = useTheme();
+  const { top } = useSafeArea("top");
+  const { titleMenu } = props;
+  const strip = (
+    <View layout={{ flexDirection: "row", alignItems: "center", height: 44 }}>
+      <Pressable
+        onPress={props.leading.onPress}
+        layout={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+      >
+        <Icon name={props.leading.icon} size={18} color={theme.icon} />
+      </Pressable>
+      <View layout={{ flexShrink: 1 }}>
+        <View layout={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+          <Text
+            fontSize={15}
+            fontWeight="semibold"
+            color={theme.foreground}
+            numberOfLines={1}
+            layout={{ flexShrink: 1 }}
+          >
+            {props.title}
+          </Text>
+          {titleMenu ? <Icon name="chevron.down" size={10} color={theme.iconMuted} /> : null}
+        </View>
+        {props.subtitle === "" ? null : (
+          <Text fontSize={11} color={theme.secondary} numberOfLines={1}>
+            {props.subtitle}
+          </Text>
+        )}
+        {titleMenu ? <MenuOverlay items={titleMenu.items} onSelect={titleMenu.onSelect} /> : null}
+      </View>
+    </View>
+  );
+  return (
+    <View
+      layout={{ paddingTop: top, paddingLeft: props.sides.left, paddingRight: props.sides.right }}
+      style={{ background: theme.screen }}
+    >
+      <PanelBarContext.Provider value={{ strip }}>{props.children}</PanelBarContext.Provider>
+    </View>
+  );
+}
+
+/**
+ * Where the dock's tabs show: over the whole thread on a phone, or in the side panel at the right,
+ * beside the chat column's bar and out to the screen edge.
+ */
+function ThreadDockTabsFrame(props: {
+  readonly panelWidth: number | null;
+  readonly bottom: number;
+  readonly children: ReactNode;
+}) {
+  const theme = useTheme();
+  const { top, right } = useSafeArea("top", "right");
+  if (props.panelWidth === null) {
+    return (
+      <View
+        layout={{ position: "absolute", top: 0, left: 0, right: 0, bottom: props.bottom }}
+        style={{ background: theme.screen }}
+      >
+        {props.children}
+      </View>
+    );
+  }
+  return (
+    <View
+      layout={{
+        position: "absolute",
+        top,
+        right: 0,
+        bottom: 0,
+        width: props.panelWidth + right,
+        paddingRight: right,
+      }}
+      style={{ background: theme.screen }}
+    >
+      {/* Its panes sit under the panel's own bar, so nothing in them insets for the top. */}
+      <ClearedEdgesContext.Provider value={PANEL_CLEARED_EDGES}>
+        {props.children}
+      </ClearedEdgesContext.Provider>
+      <View
+        layout={{ position: "absolute", top: 0, left: 0, bottom: 0, width: 1 }}
+        style={{ background: theme.border }}
+      />
+    </View>
+  );
+}
+
+/** A pane in the side panel's column: its tabs sit under the column's own bar, above the pane. */
+function ThreadPanelColumnPane(props: { readonly strip: ReactNode; readonly children: ReactNode }) {
+  const theme = useTheme();
+  const { top } = useSafeArea("top");
+  return (
+    <View layout={{ flex: 1 }}>
+      <View layout={{ paddingTop: top }} style={{ background: theme.screen }}>
+        {props.strip}
+      </View>
+      <View layout={{ flex: 1 }}>{props.children}</View>
+    </View>
   );
 }
 
@@ -1486,11 +2256,18 @@ interface ThreadTimelinePaneProps {
   readonly runlessWorkStartedAt: string | null;
   readonly activeWorkStartedAt: string | null;
   readonly hasSubagents: boolean;
+  /** Where the in-screen side panel starts, from the right edge; 0 while it is closed. */
+  readonly listEnd: number;
   readonly cwd: string | null;
   readonly canQuoteBase: boolean;
+  /** Rewind is possible now apart from quoting and the pending send, which the pane knows. */
+  readonly rewindAvailable: boolean;
   readonly openAgents: () => void;
   readonly contentSidesLeft: number;
   readonly contentSidesRight: number;
+  readonly findResult: ReturnType<typeof useThreadFind>["result"];
+  /** The open find bar's height, or 0, which pads the list so a match lands below the bar. */
+  readonly findBarHeight: number;
 }
 
 /**
@@ -1510,11 +2287,15 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     runlessWorkStartedAt,
     activeWorkStartedAt,
     hasSubagents,
+    listEnd,
     cwd,
     canQuoteBase,
+    rewindAvailable,
     openAgents,
     contentSidesLeft,
     contentSidesRight,
+    findResult,
+    findBarHeight,
   } = props;
   const projection =
     useAtomValue(environmentThreadDetails.quietThreadAtom(threadRef))?.projection ?? null;
@@ -1581,6 +2362,22 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   const [openAnchorKey, setOpenAnchorKey] = useState<string | null | undefined>(() =>
     openAtLastUserMessage ? undefined : null,
   );
+  const findMatch = findResult?.match ?? null;
+  const findEntryId = findMatch?.entryId ?? null;
+  const [findAnchor, setFindAnchor] = useState<{
+    readonly type: EntryCellType;
+    readonly key: string;
+    readonly alignment: number;
+  } | null>(null);
+  // An explicit jump owns the position. The anchor outlives its match: without one, a list the user
+  // has not scrolled returns to its end, so typing on or closing find would lose the place.
+  if (findAnchor !== null && typeof openAnchorKey === "string") setOpenAnchorKey(null);
+  // The match, not its result: a reconnect refetches the result and must not scroll back to it.
+  const landedFindMatch = useRef<typeof findMatch>(null);
+  // Like apps/mobile, a message find revealed stays revealed until the next match.
+  const [findRevealedId, setFindRevealedId] = useState<string | null>(null);
+  if (findEntryId !== null && findEntryId !== findRevealedId) setFindRevealedId(findEntryId);
+  const lastUserMessageKey = useRef<string | undefined>(undefined);
   const [rows] = useState(
     () =>
       new ListDataSource<Rows>({
@@ -1684,6 +2481,10 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       resolve: m,
       locale,
     });
+    const findMessage =
+      findRevealedId === null
+        ? undefined
+        : feed.find((entry) => entry.type === "message" && entry.id === findRevealedId);
     const presented = deriveThreadFeedPresentation(
       feed,
       latestRun,
@@ -1694,7 +2495,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       feedCache,
       {
         toolCallVisibility,
-        revealedMessageId: null,
+        revealedMessageId: findMessage?.type === "message" ? findMessage.message.id : null,
         windowsHost,
         hasSubagents,
         environmentId,
@@ -1704,6 +2505,43 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       locale,
     );
     foldExpansion.syncPresentedFolds(presented);
+    // Until the match lands; after that a fold the user closes stays closed.
+    if (findEntryId !== null && landedFindMatch.current !== findMatch) {
+      const findTarget = resolveThreadFindTarget(
+        feed,
+        presented,
+        findEntryId,
+        latestRun,
+        foldExpansion.getState().expandedRuns,
+      );
+      if (findTarget.kind === "fold") {
+        foldExpansion.toggle(findTarget.runId, findTarget.deferredWorkItemIds);
+      } else if (
+        findTarget.kind === "history" &&
+        (hasMoreHistory || items.some((row) => row.item.deferredWork?.deferredTurn === true)) &&
+        !historyLoading &&
+        historyError === null
+      ) {
+        // Each load reruns this until the match is in the feed or nothing is left to load.
+        // The feed draws no gaps, so history loads contiguously down to the match.
+        void runAtomCommand(appAtomRegistry, threadEnvironment.loadEarlierHistory, {
+          environmentId,
+          input: { threadId, throughEntryId: findEntryId },
+        });
+      } else if (findTarget.kind === "row") {
+        landedFindMatch.current = findMatch;
+        const type = entryCellType(findTarget.entry);
+        const key = findTarget.entry.id;
+        // The list ignores a repeated anchor, the opening one's 0 included, so each step nudges the
+        // alignment to land again.
+        // oxlint-disable-next-line react/set-state-in-effect -- The feed is built here for the native List; its rows decide the opening and find anchors.
+        setFindAnchor((previous) => ({
+          type,
+          key,
+          alignment: previous?.alignment === 0.0001 ? 0 : 0.0001,
+        }));
+      }
+    }
     const unsettledRunId = threadFeedRunIsUnsettled(latestRun) ? latestRun.runId : null;
     const failedRunIds = failedFeedRunIds(feed, latestRun, feedCache);
     const lastAnswerByRun = new Map<RunId, string>();
@@ -1756,6 +2594,9 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
           compactionActive,
           foldLoadFailed: isRunFoldLoadFailed(entry, failedAnchorsByRun),
           dimmed: syncingMessages,
+          ...(findEntryId !== null && threadFeedEntryMatchesSource(entry, findEntryId)
+            ? { findMatch: true }
+            : {}),
           ...(entry.id === setupFoldRowId ? { worktreeSetupFold: worktreeSetupProps } : {}),
         },
       };
@@ -1820,18 +2661,19 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     // Setup and pending rows can arrive before the feed; only its own rows decide the anchor.
     if (openAnchorKey === undefined && presented.length > 0) {
       const anchor = openAtLastUserMessage ? lastUserMessage : undefined;
-      // oxlint-disable-next-line react/set-state-in-effect -- The feed is built here for the native List; its first rows decide the opening anchor once.
       setOpenAnchorKey(anchor?.key ?? null);
       // The anchor reaches the list before its first rows, so it never paints the end first.
       if (anchor) return;
     } else if (
-      typeof openAnchorKey === "string" &&
       lastUserMessage !== undefined &&
-      lastUserMessage.key !== openAnchorKey
+      lastUserMessageKey.current !== undefined &&
+      lastUserMessage.key !== lastUserMessageKey.current
     ) {
-      // A message sent after opening takes the anchor, so its turn comes into view.
-      setOpenAnchorKey(lastUserMessage.key);
+      // A message sent after opening, or after a find jump, takes the anchor so its turn shows.
+      if (findAnchor !== null) setFindAnchor(null);
+      if (openAtLastUserMessage) setOpenAnchorKey(lastUserMessage.key);
     }
+    lastUserMessageKey.current = lastUserMessage?.key;
     // Retaining row versions alone still queues a UIKit snapshot.
     let cancelled = false;
     let prewarmTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1946,6 +2788,10 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     expandedRuns,
     failedAnchorsByRun,
     feedCache,
+    findAnchor,
+    findEntryId,
+    findMatch,
+    findRevealedId,
     foldExpansion,
     guestShare?.guestName,
     hasMoreHistory,
@@ -1986,6 +2832,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
 
   const quoteLocked = useComposerQuoteLocked(threadRef);
   const canQuote = canQuoteBase && !quoteLocked;
+  const canRewind = canQuote && rewindAvailable && pendingEntry === null;
 
   const actions = useMemo<TimelineActions>(
     () => ({
@@ -1993,6 +2840,8 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       workspaceRoot: cwd,
       canQuote,
       onQuote: (citation) => insertComposerCitation(threadRef, citation),
+      onReply: (message) => replyToResponse(threadRef, message),
+      onRewind: (message) => void rewindThreadMessage(threadRef, message),
       copyWorkRow: (request, onCopied) => {
         let coordinator = workRowCopyRef.current;
         if (coordinator === null) {
@@ -2040,18 +2889,23 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         dataSource={rows}
         renderers={renderers}
         estimatedItemSize={140}
-        {...(openAnchorKey ? { anchorItem: { type: "user-message", key: openAnchorKey } } : {})}
+        {...(findAnchor
+          ? { anchorItem: findAnchor }
+          : openAnchorKey
+            ? { anchorItem: { type: "user-message", key: openAnchorKey } }
+            : {})}
         // UIKit insets top/bottom safe area; KeyboardInset covers the composer up to its top edge.
         contentPadding={{
           left: contentSidesLeft,
-          right: contentSidesRight,
-          top: 8,
+          right: Math.max(0, contentSidesRight - listEnd),
+          top: 8 + findBarHeight,
           bottom: 12,
         }}
-        layout={{ flex: 1 }}
+        // The list ends where the panel starts, so its scroll-to-latest button centres in the chat.
+        layout={{ flex: 1, marginRight: listEnd }}
       />
     ),
-    [rows, openAnchorKey, contentSidesLeft, contentSidesRight],
+    [rows, findAnchor, openAnchorKey, findBarHeight, contentSidesLeft, contentSidesRight, listEnd],
   );
 
   const showEmptyPlaceholder =
@@ -2067,10 +2921,12 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
 
   return (
     <TimelineContext.Provider value={actions}>
-      {timeline}
-      {showEmptyPlaceholder ? (
-        <EmptyThreadPlaceholder left={contentSidesLeft} right={contentSidesRight} />
-      ) : null}
+      <TimelineRewindContext.Provider value={canRewind}>
+        {timeline}
+        {showEmptyPlaceholder ? (
+          <EmptyThreadPlaceholder left={contentSidesLeft} right={contentSidesRight} />
+        ) : null}
+      </TimelineRewindContext.Provider>
     </TimelineContext.Provider>
   );
 });

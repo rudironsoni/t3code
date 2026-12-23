@@ -11,8 +11,9 @@ import {
 import { msg } from "gt-i18n";
 import { memo, useMemo, useState } from "react";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
+import { View } from "nitro-ui-renderer";
 
-import { m as mNow } from "../../i18n/messages.ts";
+import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { randomUUID } from "../../platform/native.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -22,10 +23,12 @@ import {
   threadEnvironment,
 } from "../../state/threads.ts";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
-import { Icon } from "../../ui/Icon.tsx";
-import { Pressable } from "../../ui/Pressable.tsx";
-import { useTheme } from "../../ui/theme.ts";
 import { impactHaptic, showAlert } from "../../ui/uikit.ts";
+import {
+  LabeledIconButton,
+  messageActionLayout,
+  useMessageActionScale,
+} from "./LabeledIconButton.tsx";
 
 const SHELL_WAIT_MS = 2_000;
 
@@ -46,31 +49,39 @@ function waitForThreadShell(ref: ScopedThreadRef): Promise<boolean> {
   });
 }
 
-const FORK_BUTTON_LAYOUT = {
-  width: 30,
-  height: 30,
-  alignItems: "center",
-  justifyContent: "center",
-} as const;
 const SPINNER_LAYOUT = { width: 16, height: 16 } as const;
 
 /** apps/mobile's AssistantForkButton: a new thread that starts from this response. */
 export const ForkButton = memo(function ForkButton(props: {
   readonly threadRef: ScopedThreadRef;
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
+  readonly size: number;
   /** Precomputed from the current thread's projection to avoid per-row threadAtom subscriptions. */
   readonly canFork?: boolean | undefined;
 }) {
   if (props.canFork !== undefined) {
     if (!props.canFork || props.projectedItem.item.runId === null) return null;
-    return <ForkButtonAction threadRef={props.threadRef} projectedItem={props.projectedItem} />;
+    return (
+      <ForkButtonAction
+        threadRef={props.threadRef}
+        projectedItem={props.projectedItem}
+        size={props.size}
+      />
+    );
   }
-  return <SubscribedForkButton threadRef={props.threadRef} projectedItem={props.projectedItem} />;
+  return (
+    <SubscribedForkButton
+      threadRef={props.threadRef}
+      projectedItem={props.projectedItem}
+      size={props.size}
+    />
+  );
 });
 
 function SubscribedForkButton(props: {
   readonly threadRef: ScopedThreadRef;
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
+  readonly size: number;
 }) {
   const { projectedItem, threadRef } = props;
   const sourceRef = useMemo(
@@ -91,33 +102,34 @@ function SubscribedForkButton(props: {
     }),
   );
   if (!canFork || projectedItem.item.runId === null) return null;
-  return <ForkButtonAction threadRef={threadRef} projectedItem={projectedItem} />;
+  return <ForkButtonAction threadRef={threadRef} projectedItem={projectedItem} size={props.size} />;
 }
 
 function ForkButtonAction(props: {
   readonly threadRef: ScopedThreadRef;
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
+  readonly size: number;
 }) {
-  const theme = useTheme();
+  const m = useMessages();
+  const scale = useMessageActionScale();
   const { projectedItem } = props;
   const { fork, busy } = useForkFromRun(props.threadRef);
   const runId = projectedItem.item.runId;
   if (runId === null) return null;
 
-  return (
-    <Pressable
+  return busy ? (
+    <View layout={messageActionLayout(props.size, scale)}>
+      <ActivityIndicator layout={SPINNER_LAYOUT} />
+    </View>
+  ) : (
+    <LabeledIconButton
+      icon="arrow.triangle.branch"
+      label={m(msg("Fork from this response"))}
+      size={props.size}
       onPress={() => {
         void fork({ sourceThreadId: projectedItem.sourceThreadId, runId });
       }}
-      disabled={busy}
-      layout={FORK_BUTTON_LAYOUT}
-    >
-      {busy ? (
-        <ActivityIndicator layout={SPINNER_LAYOUT} />
-      ) : (
-        <Icon name="arrow.triangle.branch" size={13} color={theme.iconSubtle} />
-      )}
-    </Pressable>
+    />
   );
 }
 

@@ -1,3 +1,4 @@
+import type { ReviewCommentContext } from "@t3tools/client-runtime/review-comment-context";
 import type { ScheduledTaskTemplate } from "@t3tools/client-runtime/scheduled-task-templates";
 import type { IssueCandidatesTarget } from "@t3tools/client-runtime/state/issues";
 import type { DefaultBranchConfirmableAction } from "@t3tools/client-runtime/state/vcs";
@@ -6,6 +7,8 @@ import type {
   EnvironmentId,
   MessageId,
   ProjectId,
+  ProviderDriverKind,
+  ProviderInstanceId,
   PullRequestActor,
   PullRequestListEntry,
   PullRequestReviewPosition,
@@ -80,11 +83,19 @@ export type DetailRoutes = AddProjectRoutes & {
     readonly number: number;
     readonly title: string;
     readonly initialSummary?: PullRequestListEntry | PullRequestSummary;
+    /** The thread this was opened from; what is sent to an agent goes to its composer. */
+    readonly originThreadId?: ThreadId;
+    /** The comment, commit or lines a followed link names. */
+    readonly navigationUrl?: string;
+    /** Tells apart two presses on the same link. */
+    readonly navigationId?: number;
   };
   /** A pull request's changed files; `PullRequestDiff` shows them, opened at `path`. */
   PullRequestFiles: DetailRoutes["PullRequest"];
   PullRequestDiff: DetailRoutes["PullRequest"] & {
     readonly path?: string;
+    /** Shows this commit's changes instead of the whole pull request's. */
+    readonly commit?: string;
     /** A draft line comment written on an older head; the next line pressed moves it there. */
     readonly replacingDraftId?: string;
     /** Lines of `path` drawn selected, as a review guide excerpt opens them. */
@@ -106,8 +117,16 @@ export type DetailRoutes = AddProjectRoutes & {
     readonly path: string;
     readonly oldPath?: string;
     readonly position: PullRequestReviewPosition;
+    /** The first line of a comment on several; `position` is the last. */
+    readonly startPosition?: PullRequestReviewPosition;
     readonly headSha: string;
     readonly code: string;
+  };
+  /** Asks an agent about diff lines selected in `PullRequestDiff`. */
+  PullRequestAskAgent: DetailRoutes["PullRequest"] & {
+    readonly comment: ReviewCommentContext;
+    /** Opened from the panel beside the chat, which the reader stays on afterwards. */
+    readonly besideChat?: true;
   };
   /** apps/mobile's review sheet: a verdict and summary, or one conversation comment. */
   PullRequestReview: DetailRoutes["PullRequest"] & {
@@ -133,6 +152,8 @@ export type DetailRoutes = AddProjectRoutes & {
     );
   PullRequestLabels: DetailRoutes["PullRequest"];
   PullRequestReviewers: DetailRoutes["PullRequest"];
+  /** Picks the threads the pull request is linked to. */
+  PullRequestLinkThread: DetailRoutes["PullRequest"];
   /** A shell of the thread's workspace; without `terminalId`, its running one or the default. */
   ThreadTerminal: {
     readonly environmentId: EnvironmentId;
@@ -201,6 +222,12 @@ export type DetailRoutes = AddProjectRoutes & {
     readonly path: string;
     /** A 1-based line the source opens at, selected, as a markdown file link names it. */
     readonly line?: number;
+  };
+  /** apps/mobile's FileEditor: a workspace file, relative to `cwd`, open for editing. */
+  ThreadFileEditor: {
+    readonly environmentId: EnvironmentId;
+    readonly cwd: string;
+    readonly path: string;
   };
   /** A file attached to one of the thread's messages. */
   ThreadAttachment: {
@@ -299,6 +326,16 @@ export type DetailRoutes = AddProjectRoutes & {
     readonly environmentId: EnvironmentId;
     readonly runId: string;
     readonly title: string;
+    /** apps/mobile's WorkflowRelatedPane: what the run's inspector column shows beside it. */
+    readonly related?: WorkflowRelatedTarget;
+  };
+  /** apps/mobile's WorkflowDefinitions: the workflow files of one environment. */
+  WorkflowDefinitions: { readonly environmentId?: EnvironmentId } | undefined;
+  /** apps/mobile's WorkflowDefinition editor; `create` opens a name that has no file yet. */
+  WorkflowDefinition: {
+    readonly environmentId: EnvironmentId;
+    readonly name: string;
+    readonly create?: true;
   };
   /** apps/mobile's WorkflowStep sheet: one step of a run, named by `title`. */
   WorkflowStep: {
@@ -317,6 +354,12 @@ export type DetailRoutes = AddProjectRoutes & {
     readonly labelColors: Readonly<Record<string, string>>;
   };
 };
+
+export type WorkflowRelatedTarget =
+  | { readonly kind: "thread"; readonly params: DetailRoutes["Thread"] }
+  | { readonly kind: "linkedThread"; readonly params: DetailRoutes["LinkedThread"] }
+  | { readonly kind: "issue"; readonly params: DetailRoutes["Issue"] }
+  | { readonly kind: "pullRequest"; readonly params: DetailRoutes["PullRequest"] };
 
 export type ServerSettingsPage = "threads" | "source-control" | "worktrees" | "maintenance";
 
@@ -339,6 +382,12 @@ export type SettingsRoutes = {
   VoiceModels: { readonly environmentId: EnvironmentId };
   CloudVoice: { readonly environmentId: EnvironmentId };
   Providers: undefined;
+  Provider: { readonly environmentId: EnvironmentId; readonly instanceId: ProviderInstanceId };
+  AddProvider: { readonly environmentId: EnvironmentId };
+  NewProvider: { readonly environmentId: EnvironmentId; readonly driver: ProviderDriverKind };
+  AcpRegistry: { readonly environmentId: EnvironmentId };
+  /** `id` null adds a text generator. */
+  TextGenerator: { readonly environmentId: EnvironmentId; readonly id: ProviderInstanceId | null };
   ServerSettings: { readonly page: ServerSettingsPage };
   SourceControlProvider: {
     readonly environmentId: EnvironmentId;
@@ -371,7 +420,8 @@ export type SettingsRoutes = {
   Licenses: undefined;
   LicenseDetail: { readonly entryKey: string };
   Legal: undefined;
-  Labs: undefined;
+  /** `focus: "workflows"` leads with the Workflows sections, for Workflow settings. */
+  Labs: { readonly focus?: "workflows" } | undefined;
   Archive: undefined;
   /** apps/mobile's ConnectOnboarding: the account's environments, after a T3 Connect sign-in. */
   ConnectOnboarding: undefined;

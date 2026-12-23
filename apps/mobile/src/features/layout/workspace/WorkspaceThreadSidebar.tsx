@@ -5,6 +5,8 @@ import type {
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useNavigation, useNavigationState } from "@react-navigation/native";
 import { use } from "react";
+import { Platform } from "react-native";
+import { KeyboardController } from "react-native-keyboard-controller";
 
 import { scopedThreadKey } from "../../../lib/scopedEntities";
 import { uuidv4 } from "../../../lib/uuid";
@@ -15,6 +17,7 @@ import { openSettings } from "../../settings/settings-navigation";
 import { ThreadNavigationSidebar } from "../../threads/ThreadNavigationSidebar";
 import { useOpenThreadPullRequests } from "../../threads/use-open-thread-pull-requests";
 import { useSelectWorkspaceDetail } from "./useSelectWorkspaceDetail";
+import { useSidebarThreadSearch } from "./useSidebarThreadSearch";
 import { readNewThreadProject } from "../../../state/new-thread-project";
 
 type Route = { readonly name: string; readonly params?: object };
@@ -43,22 +46,25 @@ function selectedThreadKey(state: { readonly index: number; readonly routes: rea
 }
 
 /** The thread list in the workspace's sidebar column. */
-export function WorkspaceThreadSidebar() {
+export function WorkspaceThreadSidebar(props: { readonly width?: number }) {
   const navigation = useNavigation();
-  const { layout, setPrimarySidebarSearchQuery, revealPrimarySidebar, openWorkspaceTab } =
-    useAdaptiveWorkspaceLayout();
-  const { panes, primarySidebarSearchQuery } = useWorkspacePaneState();
+  const { layout, revealPrimarySidebar, openWorkspaceTab } = useAdaptiveWorkspaceLayout();
+  const { panes } = useWorkspacePaneState();
+  const search = useSidebarThreadSearch();
   const selectDetail = useSelectWorkspaceDetail();
   const openThreadPullRequests = useOpenThreadPullRequests();
   const selectedThread = useNavigationState(selectedThreadKey);
-  const selectThreadRoute = (params: ReactNavigation.RootParamList["Thread"]) =>
+  const selectThreadRoute = (params: ReactNavigation.RootParamList["Thread"]) => {
+    // The search's keyboard would cover the composer of the thread it found; Android closes it itself.
+    if (Platform.OS === "ios") void KeyboardController.dismiss();
     selectDetail({ name: "Thread", params });
+  };
   const { openPendingTask } = usePendingTaskListActions(selectThreadRoute);
   // A retained Android tab pane keeps this list mounted while another tab is shown.
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
   return (
     <ThreadNavigationSidebar
-      width={layout.listPaneWidth ?? 0}
+      width={props.width ?? layout.listPaneWidth ?? 0}
       visible={panes.primarySidebarVisible && tabActive}
       onRequestVisibility={revealPrimarySidebar}
       selectedThreadKey={selectedThread}
@@ -95,8 +101,8 @@ export function WorkspaceThreadSidebar() {
       }
       onOpenThread={selectThreadRoute}
       onOpenThreadPullRequests={openThreadPullRequests}
-      onSearchQueryChange={setPrimarySidebarSearchQuery}
-      searchQuery={primarySidebarSearchQuery}
+      onSearchQueryChange={search.setQuery}
+      searchQuery={search.query}
     />
   );
 }

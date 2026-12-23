@@ -145,8 +145,8 @@ const clientApps = {
     name: "expo",
     directory: "apps/mobile",
     packageName: "@t3tools/mobile",
-    bundleId: { ios: "com.t3tools.t3code.dev", android: "com.t3tools.t3code.dev" },
-    artifactNames: { ios: "T3CodeDev.app", android: "app-debug.apk" },
+    bundleId: { ios: "tech.ronsoni.r3code.dev", android: "tech.ronsoni.r3code.dev" },
+    artifactNames: { ios: "R3CodeDev.app", android: "app-debug.apk" },
     variant: "development",
     install: "vp run mobile:install",
     next: "start Metro with vp run dev:client",
@@ -155,7 +155,7 @@ const clientApps = {
     name: "nitro",
     directory: "apps/mobile-nitro",
     packageName: "@t3tools/mobile-nitro",
-    bundleId: { ios: "com.t3tools.nitrotrial.dev", android: "com.t3tools.nitrotrial" },
+    bundleId: { ios: "tech.ronsoni.r3code.nitro.dev", android: "tech.ronsoni.r3code.nitro" },
     artifactNames: { ios: "ReactNitro.app", android: "app-debug.apk" },
     variant: "nitro-development",
     install: "vp run mobile:install --app nitro",
@@ -803,9 +803,9 @@ const buildExpo = Effect.fn("nativeClient.buildExpo")(function* (
     [
       "xcodebuild",
       "-workspace",
-      path.join(app, "ios/T3CodeDev.xcworkspace"),
+      path.join(app, "ios/R3CodeDev.xcworkspace"),
       "-scheme",
-      "T3CodeDev",
+      "R3CodeDev",
       ...simulatorBuild,
       "-derivedDataPath",
       output,
@@ -1024,7 +1024,10 @@ const buildOnBlacksmith = Effect.fn("nativeClient.buildOnBlacksmith")(
       yield* Console.error("gh is not installed, so Blacksmith cannot build this client.");
       return false;
     }
-    const repository = environment.T3_NATIVE_CLIENT_REPOSITORY ?? "pingdotgg/t3code";
+    const app = (yield* ClientApp).name;
+    const repository =
+      environment.T3_NATIVE_CLIENT_REPOSITORY ??
+      (app === "expo" ? "rudironsoni/t3code" : "pingdotgg/t3code");
     const { repo } = yield* roots;
     const sha = yield* command("git", ["rev-parse", "HEAD"], false, repo);
     const pushed = yield* command(
@@ -1042,7 +1045,6 @@ const buildOnBlacksmith = Effect.fn("nativeClient.buildOnBlacksmith")(
       );
       return false;
     }
-    const app = (yield* ClientApp).name;
     const title = buildRunTitle(platform, abi, fingerprint, app);
     const state = (sinceMs: number) =>
       command(
@@ -1390,7 +1392,7 @@ const installIntoSession = Effect.fn("nativeClient.installIntoSession")(function
         ...(app.name === "nitro"
           ? ["--relaunch", ...server.flatMap((argument) => ["--launch-args", argument])]
           : [
-              `t3code-dev://expo-development-client/?url=${url}&disableOnboarding=1&disableFab=1&disableAutoLaunch=1`,
+              `r3code-dev://expo-development-client/?url=${url}&disableOnboarding=1&disableFab=1&disableAutoLaunch=1`,
             ]),
         ...target,
       ],

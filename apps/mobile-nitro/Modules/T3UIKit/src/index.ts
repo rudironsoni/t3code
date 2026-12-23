@@ -25,6 +25,7 @@ export { QrScannerView } from "./QrScannerView.nitro";
 export { ContextMenuView, type MenuItem } from "./ContextMenuView.nitro";
 export { SecureTextFieldView } from "./SecureTextFieldView.nitro";
 export { SegmentedControlView } from "./SegmentedControlView.nitro";
+export { SurfaceTabBarView } from "./SurfaceTabBarView.nitro";
 export { SwipeActionsView, type SwipeAction } from "./SwipeActionsView.nitro";
 export { SymbolIconView } from "./SymbolIconView.nitro";
 export { WebView, type WebViewSource } from "./WebView.nitro";

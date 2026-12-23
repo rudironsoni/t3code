@@ -49,6 +49,7 @@ import {
   environmentThreadShells,
   threadFamilies,
 } from "../../state/threads";
+import { InspectorTabWindowContext } from "../layout/inspector-bar-store";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import {
   buildSubagentProviderLookup,
@@ -308,6 +309,8 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   const openInspector = useOpenThreadInspector();
   const openLinkedRead = useOpenLinkedThreadRead();
   const closeInspectorSheet = use(InspectorSheetContext);
+  // A phone's tab window shows what its lists open in place; only a sheet closes before it opens.
+  const sheetToClose = use(InspectorTabWindowContext) ? null : closeInspectorSheet;
   const insets = useSafeAreaInsets();
   const gt = useGT();
   const messages = useMessages();
@@ -355,12 +358,12 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   const openChildThread = (child: SubagentThreadTarget, title: string | null = null) => {
     void Haptics.selectionAsync();
     if (child.linked !== undefined) {
-      if (closeInspectorSheet !== null) {
-        closeInspectorSheet(() =>
+      if (sheetToClose !== null) {
+        sheetToClose(() =>
           openLinkedRead(child, child.linked!, title, {
             source: target,
             replace: false,
-            fromAgents: true,
+            from: "agents",
           }),
         );
         return;
@@ -368,17 +371,17 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
       openLinkedRead(child, child.linked, title, {
         source: target,
         replace: !isInspector,
-        fromAgents: true,
+        from: "agents",
       });
       return;
     }
     if (
-      closeInspectorSheet === null &&
+      sheetToClose === null &&
       openInspector(target, {
         type: "thread",
         environmentId: child.environmentId,
         threadId: child.threadId,
-        fromAgents: true,
+        from: "agents",
       })
     ) {
       return;

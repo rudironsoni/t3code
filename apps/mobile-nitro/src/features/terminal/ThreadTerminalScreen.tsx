@@ -1,3 +1,4 @@
+import { useInspectorPane } from "../../navigation/splitView.ts";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
   createTerminalPasteSession,
@@ -227,6 +228,8 @@ function ThreadTerminal(props: {
 }) {
   const { environmentId, threadId, terminalId, access } = props;
   const { canOperate, canRead } = access;
+  // A hidden panel tab stays mounted; rotating re-attaches its view, which would refocus it.
+  const paneHidden = useInspectorPane()?.active === false;
   const {
     sessions: knownSessions,
     isPending: sessionsPending,
@@ -625,6 +628,29 @@ function ThreadTerminal(props: {
         },
       ]
     : [];
+  // In a panel the bar keeps only this menu, so the panel's tab strip keeps its width.
+  const panelItems: ReadonlyArray<MenuItem> =
+    props.inspector === undefined
+      ? []
+      : [
+          ...(showsSurface && canOperate
+            ? [
+                {
+                  id: "terminal-keyboard",
+                  title: m(msg("Show keyboard")),
+                  icon: "keyboard",
+                  onPress: () => setKeyboardFocusRequest((current) => current + 1),
+                },
+              ]
+            : []),
+          {
+            id: "terminal-maximize",
+            title: m(msg("Expand")),
+            icon: "arrow.up.left.and.arrow.down.right",
+            onPress: () => props.inspector?.onMaximize(terminalId),
+          },
+        ];
+  const optionItems = [...panelItems, ...menuItems];
 
   const content = (() => {
     if (workspaceRoot === null) {
@@ -721,7 +747,7 @@ function ThreadTerminal(props: {
         theme={terminalTheme}
         appearance={appearance}
         readOnly={!canOperate}
-        autoFocus={canOperate}
+        autoFocus={canOperate && !paneHidden}
         focusRequest={isRunning && canOperate ? keyboardFocusRequest : 0}
         captureRequest={captureRequest}
         accessory={accessory}
@@ -769,35 +795,26 @@ function ThreadTerminal(props: {
               )} · ${project?.title ?? terminalLabel}`
             : (project?.title ?? ""),
         }}
-        {...((showsSurface && canOperate) || props.inspector !== undefined
+        {...(showsSurface && canOperate && props.inspector === undefined
           ? {
               actions: {
                 items: [
-                  ...(showsSurface && canOperate
-                    ? [{ id: "keyboard", title: m(msg("Show keyboard")), systemImage: "keyboard" }]
-                    : []),
-                  ...(props.inspector !== undefined
-                    ? [
-                        {
-                          id: "maximize",
-                          title: m(msg("Expand")),
-                          systemImage: "arrow.up.left.and.arrow.down.right",
-                        },
-                      ]
-                    : []),
+                  { id: "keyboard", title: m(msg("Show keyboard")), systemImage: "keyboard" },
                 ],
-                onSelect: (id) => {
-                  if (id === "maximize") props.inspector?.onMaximize(terminalId);
-                  else setKeyboardFocusRequest((current) => current + 1);
-                },
+                onSelect: () => setKeyboardFocusRequest((current) => current + 1),
               },
             }
           : {})}
-        {...(menuItems.length === 0
+        {...(optionItems.length === 0
           ? {}
-          : { menu: { title: m(msg("Terminal options")), items: menuItems } })}
+          : { menu: { title: m(msg("Terminal options")), items: optionItems } })}
       />
-      {content}
+      {props.inspector === undefined ? (
+        content
+      ) : (
+        // In a pane the glyphs would otherwise touch the divider beside it.
+        <View layout={{ flex: 1, paddingLeft: 8 }}>{content}</View>
+      )}
     </View>
   );
 }

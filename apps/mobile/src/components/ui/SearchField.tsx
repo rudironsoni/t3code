@@ -1,5 +1,5 @@
 import { useState, type RefObject } from "react";
-import { Pressable, TextInput, type TextInputInstance, View } from "react-native";
+import { Platform, Pressable, TextInput, type TextInputInstance, View } from "react-native";
 
 import { SymbolView } from "./AppSymbol";
 import { useAndroidControlSizing } from "./useAndroidControlSizing";
@@ -9,11 +9,13 @@ export interface SearchFieldProps {
   readonly inputRef: RefObject<TextInputInstance | null>;
   readonly accessibilityLabel: string;
   readonly clearAccessibilityLabel: string;
+  readonly clearButtonMinimumSize?: number;
   readonly placeholder: string;
   readonly value: string;
   readonly onChangeText: (value: string) => void;
   readonly onSubmit?: () => void;
   readonly onClear?: () => void;
+  readonly onFocusChange?: (focused: boolean) => void;
 }
 
 export function SearchField({
@@ -21,11 +23,13 @@ export function SearchField({
   autoFocus = true,
   accessibilityLabel,
   clearAccessibilityLabel,
+  clearButtonMinimumSize,
   placeholder,
   value,
   onChangeText,
   onSubmit,
   onClear,
+  onFocusChange,
 }: SearchFieldProps) {
   const { scale, mediumIconSize } = useAndroidControlSizing();
   // The owner's query can reach this field several commits after a keystroke. Show the native
@@ -64,22 +68,41 @@ export function SearchField({
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"
+        // In landscape, Android's full-screen editor would cover the results being searched.
+        disableFullscreenUI
         placeholder={placeholder}
         placeholderTextColorClassName="accent-placeholder"
         selectionColorClassName="accent-focus/32"
         cursorColorClassName="accent-focus"
         selectionHandleColorClassName="accent-focus"
         className="min-w-0 flex-1 font-sans text-base text-foreground"
-        style={{ minHeight: Math.max(48, 42 * scale), paddingVertical: 7 * scale }}
+        style={{
+          minHeight: Math.max(48, 42 * scale),
+          paddingVertical: 7 * scale,
+          // iOS puts a line height's extra room above the text, which drops it below the icon.
+          ...(Platform.OS === "ios" ? { lineHeight: undefined } : null),
+        }}
         value={field.text}
         onChangeText={changeText}
         onSubmitEditing={onSubmit}
+        onFocus={onFocusChange ? () => onFocusChange(true) : undefined}
+        onBlur={onFocusChange ? () => onFocusChange(false) : undefined}
       />
       {field.text.length > 0 ? (
         <Pressable
           accessibilityLabel={clearAccessibilityLabel}
           accessibilityRole="button"
-          hitSlop={10}
+          hitSlop={clearButtonMinimumSize === undefined ? 10 : undefined}
+          style={
+            clearButtonMinimumSize === undefined
+              ? undefined
+              : {
+                  minWidth: clearButtonMinimumSize,
+                  minHeight: clearButtonMinimumSize,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }
+          }
           onPress={() => {
             onClear?.();
             changeText("");

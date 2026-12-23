@@ -5,7 +5,11 @@ import {
   pullRequestAgentThread,
   type PullRequestAgentTask,
 } from "@t3tools/client-runtime/pull-request-agent-tasks";
-import { pullRequestAgentActions, pullRequestAgentThreadActions } from "./pullRequestAgentTasks";
+import {
+  pullRequestAgentActions,
+  pullRequestAgentSubactions,
+  pullRequestAgentThreadActions,
+} from "./pullRequestAgentTasks";
 import type { PullRequestParams } from "./usePullRequestDiff";
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { usePullRequestThreads } from "./usePullRequestThreads";
@@ -19,36 +23,31 @@ export function usePullRequestAgentActions(
   const links = usePullRequestThreads(params, pr, filePath);
   const connected = usePullRequestConnected(params.environmentId);
   const actions = pr ? pullRequestAgentActions(pr, links.canWatch, m) : [];
-  const disabled = links.busy || !pr || (connected && links.isPending && !links.threads.length);
+  const disabled = links.busy || !pr || (connected && links.isPending);
   const start = (task: PullRequestAgentTask, threadId?: string) => {
     if (disabled) return;
     const thread = pullRequestAgentThread(links.threads, threadId);
     if (threadId && threadId !== "new" && !thread) return;
-    if (task === "ask" && thread && (!links.canAsk || thread.archivedAt)) {
+    // The chat it was opened from keeps its own draft, also where the reader can't start work.
+    const canAsk = links.canAsk || (thread !== undefined && thread.id === links.origin?.threadId);
+    if (task === "ask" && thread && (!canAsk || thread.archivedAt)) {
       links.openThread(thread);
       return;
     }
-    if (!links.canAsk || actions.find((action) => action.task === task)?.disabled) return;
+    if (!canAsk || actions.find((action) => action.task === task)?.disabled) return;
     void links.ask(thread?.archivedAt ? undefined : thread, task);
   };
   const chooseThread =
     links.threads.length > 1 || links.threads.some((thread) => thread.settled || thread.archivedAt);
   const threadActions = (task: PullRequestAgentTask) =>
-    pullRequestAgentThreadActions(links.threads, task, links.canAsk, m);
+    pullRequestAgentThreadActions(links.threads, task, links.canAsk, m, links.origin?.threadId);
   const menuAction = (task: PullRequestAgentTask) => {
     const action = actions.find((action) => action.task === task);
-    const items = threadActions(task);
-    // Android supports only one submenu level beneath each helper action.
-    const subactions =
-      Platform.OS === "android"
-        ? items.flatMap(
-            (item) =>
-              item.subactions?.map((child) => ({
-                ...child,
-                title: m(msg`Settled: ${{ title: child.title }}`),
-              })) ?? [item],
-          )
-        : items;
+    const subactions = pullRequestAgentSubactions(
+      threadActions(task),
+      Platform.OS === "android",
+      m,
+    );
     return {
       id: task,
       title: action?.title ?? m(msg("Open thread")),

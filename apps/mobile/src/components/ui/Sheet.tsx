@@ -1,6 +1,7 @@
 import { useGT } from "gt-react-native";
 import { useId, useState } from "react";
 import { Platform, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { FormSheet, ScreenStack, ScreenStackHeaderRightView } from "react-native-screens";
 import { useResolveClassNames } from "uniwind";
 
@@ -70,7 +71,11 @@ export function Sheet(props: SheetProps) {
             scrollEdgeEffects={HEADER_SCROLL_EDGE_EFFECTS}
             className="flex-1 bg-sheet"
           >
-            <SheetOpenContext value={isOpen}>{props.children}</SheetOpenContext>
+            {/* The sheet fills an iPhone held sideways, and a vertical scroll view does not inset
+                its own sides. Only the body is inset; the bar and background keep the full width. */}
+            <SafeAreaView edges={["left", "right"]} style={{ flex: 1 }}>
+              <SheetOpenContext value={isOpen}>{props.children}</SheetOpenContext>
+            </SafeAreaView>
             <NativeHeader
               {...HEADER_PROPS}
               hideBackButton
@@ -119,7 +124,9 @@ export function Sheet(props: SheetProps) {
               className="absolute inset-0 bg-sheet"
               onDismissed={page.onBack}
             >
-              <SheetOpenContext value={isOpen}>{page.children}</SheetOpenContext>
+              <SafeAreaView edges={["left", "right"]} style={{ flex: 1 }}>
+                <SheetOpenContext value={isOpen}>{page.children}</SheetOpenContext>
+              </SafeAreaView>
               <NativeHeader {...HEADER_PROPS} title={page.title} backButtonDisplayMode="minimal" />
             </NativeScreen>
           ) : null}

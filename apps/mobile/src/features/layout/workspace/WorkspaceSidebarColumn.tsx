@@ -1,3 +1,4 @@
+import { useNavigation } from "@react-navigation/native";
 import { useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
@@ -5,6 +6,7 @@ import { StyleSheet, View } from "react-native";
 import { StandaloneStack } from "../nested-stacks";
 import { pageRoute } from "../route-options";
 import { getCompactBrandHeaderOptions } from "./brand-header-options";
+import { AppNavigationContext } from "./useAppNavigation";
 
 /** The iOS sidebar column hosts its own stack so it gets a native bar with the brand title. */
 export function WorkspaceSidebarColumn(props: {
@@ -12,6 +14,7 @@ export function WorkspaceSidebarColumn(props: {
   readonly children: ReactNode;
 }) {
   const m = useMessages();
+  const navigation = useNavigation();
   const options = {
     ...pageRoute(),
     ...getCompactBrandHeaderOptions({ fontSize: 18, fontWeight: "800" }, m),
@@ -23,7 +26,7 @@ export function WorkspaceSidebarColumn(props: {
       style={{ borderRightWidth: StyleSheet.hairlineWidth, width: props.width }}
     >
       <StandaloneStack surface="sidebar" options={options}>
-        {props.children}
+        <AppNavigationContext value={navigation}>{props.children}</AppNavigationContext>
       </StandaloneStack>
     </View>
   );

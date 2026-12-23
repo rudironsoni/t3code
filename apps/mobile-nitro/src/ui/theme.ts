@@ -114,10 +114,9 @@ function applyAndroidThemeVariables(
     "--color-header-foreground": variables["--color-drawer-foreground"],
     "--color-drawer": screen,
     "--color-grouped-card": groupedCard,
-    "--color-composer-surface": themeColorWithAlpha(
-      groupedCard,
-      appearance === "dark" ? 0.94 : 0.96,
-    ),
+    // Opaque: Android has no blur, so the conversation would read through floating controls.
+    "--color-composer-surface": groupedCard,
+    "--color-glass-fallback": themeColorWithAlpha(variables["--color-glass-fallback"], 1),
   };
 }
 
@@ -245,6 +244,7 @@ function buildTheme(themeId: ThemeId, appearance: MobileThemeAppearance) {
       v["--color-foreground"],
       appearance === "dark" ? 0.14 : 0.08,
     ),
+    findHighlight: themeColorWithAlpha(v["--color-primary"], 0.1),
     iconSubtle: v["--color-icon-subtle"],
     inputBackground: v["--color-input"],
     primaryText: v["--color-primary-text"],

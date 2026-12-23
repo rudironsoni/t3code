@@ -205,6 +205,10 @@ const SETTINGS_SEARCH_TERMS = {
   ],
   SettingsProviderAccounts: [
     msg({ context: "settings search keyword" })`provider accounts`,
+    msg({ context: "settings search keyword" })`provider setup`,
+    "ACP Registry",
+    msg({ context: "settings search keyword" })`custom models`,
+    msg({ context: "settings search keyword" })`text generators`,
     "codex",
     "claude",
     "cursor",
@@ -235,6 +239,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`boring sidebar`,
     msg({ context: "settings search keyword" })`group by project`,
     msg({ context: "settings search keyword" })`project folders`,
+    msg({ context: "settings search keyword" })`two-line folder rows`,
     msg({ context: "settings search keyword" })`fast worktree checkout`,
     msg({ context: "settings search keyword" })`clone cache`,
     msg({ context: "settings search keyword" })`background compaction`,

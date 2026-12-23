@@ -178,7 +178,7 @@ private constructor(
   }
 
   private fun usesCustomTitleView(): Boolean =
-    !statusTitle.isNullOrEmpty() || leadingTitleBrand || titleMenu.isNotEmpty()
+    !statusTitle.isNullOrEmpty() || leadingTitleBrand || titleMenu.isNotEmpty() || usesOneRowTitle()
 
   private fun isHostFragmentVisible(): Boolean {
     if (!nativeState.view.isAttachedToWindow) return false
@@ -306,9 +306,9 @@ private constructor(
       tag = CUSTOM_TITLE_TAG
       orientation = LinearLayout.HORIZONTAL
       gravity = Gravity.CENTER_VERTICAL
-      contentDescription = "T3 Code"
+      contentDescription = "R3 Code"
     }
-    val wordmarkId = context.resources.getIdentifier("ic_t3_wordmark", "drawable", context.packageName)
+    val wordmarkId = context.resources.getIdentifier("ic_r3_wordmark", "drawable", context.packageName)
     if (wordmarkId != 0) {
       val mark = ImageView(context).apply {
         setImageResource(wordmarkId)
@@ -399,6 +399,7 @@ private constructor(
     label: String,
   ): View {
     val subtitle = leadingSubtitle
+    val short = isShortWindow(context)
     val row = LinearLayout(context).apply {
       tag = CUSTOM_TITLE_TAG
       orientation = LinearLayout.HORIZONTAL
@@ -409,16 +410,18 @@ private constructor(
         else -> "$label, $subtitle"
       }
       setPadding(0, dp(context, 6f), dp(context, 8f), dp(context, 6f))
-      setOnClickListener { anchor ->
-        T3Menu.show(anchor, filterMenuSections(titleMenu.toList())) { id ->
-          onTitleMenuSelected?.callAndForget(id)
+      if (titleMenu.isNotEmpty()) {
+        setOnClickListener { anchor ->
+          T3Menu.show(anchor, filterMenuSections(titleMenu.toList())) { id ->
+            onTitleMenuSelected?.callAndForget(id)
+          }
         }
       }
     }
     val text = TextView(context).apply {
       this.text = label
       setTextColor(palette.headerFg)
-      setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+      setTextSize(TypedValue.COMPLEX_UNIT_SP, if (short) 17f else 20f)
       typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
       letterSpacing = -0.02f
       maxLines = 1
@@ -430,15 +433,25 @@ private constructor(
       text.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
       text.letterSpacing = 0f
       val titles = if (subtitle.isEmpty()) text else LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
+        orientation = if (short) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        if (short) {
+          gravity = Gravity.CENTER_VERTICAL
+        }
         addView(text)
         addView(
           TextView(context).apply {
             this.text = subtitle
+            if (short) setPadding(dp(context, 8f), 0, 0, 0)
             setTextColor(palette.headerMuted)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
+          },
+          // Side by side, the title keeps its width and the subtitle gives way.
+          if (short) {
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+          } else {
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
           },
         )
       }
@@ -448,7 +461,7 @@ private constructor(
       )
     }
     val chevronId = context.resources.getIdentifier("ic_t3_chevron_down", "drawable", context.packageName)
-    if (chevronId != 0) {
+    if (chevronId != 0 && titleMenu.isNotEmpty()) {
       val chevron = ImageView(context).apply {
         setImageResource(chevronId)
         setColorFilter(palette.headerMuted)
@@ -461,6 +474,27 @@ private constructor(
       )
     }
     return row
+  }
+
+  /** A phone held landscape: the header keeps to one compact row. */
+  private fun isShortWindow(context: Context): Boolean {
+    val configuration = context.resources.configuration
+    return configuration.screenWidthDp > configuration.screenHeightDp && configuration.screenHeightDp < 480
+  }
+
+  /** The short header has no height for the toolbar's own second line. */
+  private fun usesOneRowTitle(): Boolean =
+    !leadingSubtitle.isNullOrEmpty() && configuredToolbar?.let { isShortWindow(it.context) } == true
+
+  private fun fitToolbar(toolbar: Toolbar) {
+    val params = toolbar.layoutParams as? LinearLayout.LayoutParams ?: return
+    val short = isShortWindow(toolbar.context)
+    val height = dp(toolbar.context, if (short) 40f else 56f)
+    if (params.height == height) return
+    params.height = height
+    params.bottomMargin = dp(toolbar.context, if (short) 4f else 7f)
+    toolbar.minimumHeight = height
+    toolbar.layoutParams = params
   }
 
   private fun styleToolbar(toolbar: Toolbar, palette: AndroidNavigationChrome.Palette) {
@@ -570,6 +604,7 @@ private constructor(
     configuredToolbar = toolbar
     wasShown = true
     activeOwnerByToolbar[toolbar] = this
+    fitToolbar(toolbar)
     val palette = AndroidNavigationChrome.paletteFor(toolbar.context)
 
     val titleSig = buildString {
@@ -577,7 +612,7 @@ private constructor(
       append(palette.headerMuted).append('|').append(palette.subtleBg).append('|')
       append(statusTitle ?: "").append('|').append(statusProgress).append('|')
       append(leadingTitleBrand).append('|').append(leadingTitle ?: "").append('|')
-      append(leadingSubtitle ?: "").append('|')
+      append(leadingSubtitle ?: "").append('|').append(isShortWindow(toolbar.context)).append('|')
       titleMenu.forEach { append(it.id).append(':').append(it.on).append(',') }
     }
     if (titleSig != lastTitleSignature) {
@@ -610,7 +645,7 @@ private constructor(
             ),
           )
         }
-        titleMenu.isNotEmpty() -> {
+        titleMenu.isNotEmpty() || usesOneRowTitle() -> {
           toolbar.title = ""
           toolbar.subtitle = null
           toolbar.addView(

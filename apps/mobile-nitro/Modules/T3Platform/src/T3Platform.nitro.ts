@@ -61,6 +61,15 @@ export declare class T3Platform extends HybridObject {
   /** Marks when the Chats screen has submitted its first fully live shell to native UI. */
   markLiveThreadShellSubmitted(): void;
 
+  /**
+   * The system text size as a multiplier of the default. iOS reports React Native's multipliers for
+   * its Text Size setting; Android reports its font scale, which its text already applies.
+   */
+  fontScale(): number;
+
+  /** Calls `listener` with the new {@linkcode fontScale} each time the system text size changes. */
+  setFontScaleListener(listener: ((fontScale: number) => void) | undefined): void;
+
   /** Consumes a completed cold-start GET prefetch synchronously if it already finished. */
   takePrefetchedGetSync(url: string): PrefetchedHttpResponse | undefined;
 

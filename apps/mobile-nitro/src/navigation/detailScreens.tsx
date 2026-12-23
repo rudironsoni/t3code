@@ -8,6 +8,7 @@ import { ThreadGroupEditSheet } from "../features/home/ThreadGroupEditSheet.tsx"
 import { ThreadArrangementSheet } from "../features/home/ThreadArrangementSheet.tsx";
 import { ThreadAttachmentScreen } from "../features/files/AttachmentScreen.tsx";
 import { ImagePreviewScreen } from "../features/files/FilePreviews.tsx";
+import { ThreadFileEditorScreen } from "../features/files/FileEditorScreen.tsx";
 import { ThreadFileScreen } from "../features/files/FileScreen.tsx";
 import { ThreadFilesScreen } from "../features/files/FilesScreen.tsx";
 import { VideoPreviewScreen } from "../features/files/VideoFilePreview.tsx";
@@ -22,6 +23,7 @@ import { NewChatRepositoriesScreen } from "../features/newChat/NewChatRepositori
 import { NewChatScreen } from "../features/newChat/NewChatScreen.tsx";
 import { ThreadWorkspaceFolderScreen } from "../features/projects/AddProjectScreens.tsx";
 import { addProjectScreens } from "../features/projects/addProjectStack.tsx";
+import { PullRequestAskAgentScreen } from "../features/pull-requests/PullRequestAskAgentScreen.tsx";
 import { PullRequestDiffScreen } from "../features/pull-requests/PullRequestDiffScreen.tsx";
 import { PullRequestDiscussionScreen } from "../features/pull-requests/PullRequestDiscussionScreen.tsx";
 import { PullRequestEditScreen } from "../features/pull-requests/PullRequestEditScreen.tsx";
@@ -30,6 +32,7 @@ import { PullRequestFilterSearchScreen } from "../features/pull-requests/PullReq
 import { PullRequestGuideStopScreen } from "../features/pull-requests/guide/PullRequestGuideStopScreen.tsx";
 import { PullRequestInlineCommentScreen } from "../features/pull-requests/PullRequestInlineCommentScreen.tsx";
 import { PullRequestLabelsScreen } from "../features/pull-requests/PullRequestLabelsScreen.tsx";
+import { PullRequestLinkThreadScreen } from "../features/pull-requests/PullRequestLinkThreadScreen.tsx";
 import { PullRequestReviewersScreen } from "../features/pull-requests/PullRequestReviewersScreen.tsx";
 import { PullRequestReviewScreen } from "../features/pull-requests/PullRequestReviewScreen.tsx";
 import { PullRequestScreen } from "../features/pull-requests/PullRequestScreen.tsx";
@@ -52,6 +55,10 @@ import { ThreadHandoffSheet } from "../features/thread/ThreadHandoffSheet.tsx";
 import { ThreadPullRequestsScreen } from "../features/thread/ThreadPullRequestsScreen.tsx";
 import { ThreadScreen } from "../features/thread/ThreadScreen.tsx";
 import { ThreadWorkspaceSheet } from "../features/thread/ThreadWorkspaceSheet.tsx";
+import {
+  WorkflowDefinitionScreen,
+  WorkflowDefinitionsScreen,
+} from "../features/workflows/WorkflowDefinitionsScreen.tsx";
 import { WorkflowsScreen } from "../features/workflows/WorkflowsScreen.tsx";
 import { WorkflowRunScreen } from "../features/workflows/WorkflowRunScreen.tsx";
 import { WorkflowStepScreen } from "../features/workflows/WorkflowStepScreen.tsx";
@@ -122,7 +129,9 @@ export function detailScreens(m: MessageResolver) {
         name="PullRequestDiff"
         component={SideSafePullRequestDiff}
         options={({ route }) => ({
-          title: m(msg`#${{ number: route.params.number }} changes`),
+          title: route.params.commit
+            ? m(msg("Commit changes"))
+            : m(msg`#${{ number: route.params.number }} changes`),
         })}
       />
       <DetailStack.Screen
@@ -136,6 +145,11 @@ export function detailScreens(m: MessageResolver) {
         name="PullRequestInlineComment"
         component={PullRequestInlineCommentScreen}
         options={{ title: m(msg("Review comment")) }}
+      />
+      <DetailStack.Screen
+        name="PullRequestAskAgent"
+        component={PullRequestAskAgentScreen}
+        options={{ title: m(msg("Ask agent about these lines")) }}
       />
       <DetailStack.Screen
         name="PullRequestReview"
@@ -172,6 +186,11 @@ export function detailScreens(m: MessageResolver) {
         name="PullRequestReviewers"
         component={PullRequestReviewersScreen}
         options={{ title: m(msg("Request review")) }}
+      />
+      <DetailStack.Screen
+        name="PullRequestLinkThread"
+        component={PullRequestLinkThreadScreen}
+        options={{ title: m(msg("Link to thread")) }}
       />
       <DetailStack.Screen
         name="ThreadTerminal"
@@ -231,6 +250,11 @@ export function detailScreens(m: MessageResolver) {
         })}
       />
       <DetailStack.Screen
+        name="ThreadFileEditor"
+        component={ThreadFileEditorScreen}
+        options={{ title: m(msg("Edit file")) }}
+      />
+      <DetailStack.Screen
         name="ThreadAttachment"
         component={ThreadAttachmentScreen}
         options={({ route }) => ({ title: route.params.attachment.name })}
@@ -287,6 +311,17 @@ export function detailScreens(m: MessageResolver) {
         component={WorkflowRunScreen}
         getId={({ params }) => `${params.environmentId}:${params.runId}`}
         options={({ route }) => ({ title: route.params.title })}
+      />
+      <DetailStack.Screen
+        name="WorkflowDefinitions"
+        component={WorkflowDefinitionsScreen}
+        options={{ title: m(msg("Workflow definitions")) }}
+      />
+      <DetailStack.Screen
+        name="WorkflowDefinition"
+        component={WorkflowDefinitionScreen}
+        getId={({ params }) => `${params.environmentId}:${params.name}`}
+        options={({ route }) => ({ title: route.params.name })}
       />
       <DetailStack.Screen
         name="WorkflowStep"

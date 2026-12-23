@@ -402,6 +402,12 @@ export function ComposerContextSheet(props: {
                 ) : null}
               </View>
             ) : null}
+            {record.kind === "response" ? (
+              <ContextField
+                label={gt({ context: "noun, a quoted passage" })`Quote`}
+                value={`${record.citation.text}${record.citation.suffix.trim() ? "…" : ""}`}
+              />
+            ) : null}
             {record.kind === "environment" ? (
               <ContextField label={gt({ context: "computer" })`Machine`} value={record.label} />
             ) : null}

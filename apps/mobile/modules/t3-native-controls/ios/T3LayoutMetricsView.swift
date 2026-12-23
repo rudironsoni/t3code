@@ -7,6 +7,16 @@ final class T3LayoutMetricsView: ExpoView {
   let onMetricsChange = EventDispatcher()
   private var lastMetrics: NSDictionary?
   private var hasHinge: Bool? = false
+  private let windowObserver = PhoneWindowGeometryController()
+
+  var observesPhoneWindow = false {
+    didSet { updateWindowObserver() }
+  }
+
+  /// Phone metrics come from the window, which UIKit resizes before React's views during rotation.
+  private var usesWindowGeometry: Bool {
+    observesPhoneWindow && UIDevice.current.userInterfaceIdiom == .phone
+  }
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -21,10 +31,13 @@ final class T3LayoutMetricsView: ExpoView {
       hasHinge = nil
       addInteraction(UIHingeInteraction { [weak self] _, update in
         guard let self, self.window != nil else { return }
-        // Capability survives temporary detachment and does not follow the hinge angle.
-        let hasHinge = self.hasHinge == true || update.hinge != nil
+        // Capability survives temporary detachment and does not follow the hinge angle. Phones
+        // without a hinge can still get an update after a presentation, with an unknown status.
+        let hingeReported = update.hinge.map { $0.status != .unknown } ?? false
+        let hasHinge = self.hasHinge == true || hingeReported
         guard self.hasHinge != hasHinge else { return }
         self.hasHinge = hasHinge
+        self.updateWindowObserver()
         self.publishMetrics()
       })
       registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) { (view: T3LayoutMetricsView, _: UITraitCollection) in
@@ -38,7 +51,25 @@ final class T3LayoutMetricsView: ExpoView {
     super.didMoveToWindow()
     lastMetrics = nil
     assumeNoHingeIfSilent()
+    updateWindowObserver()
     publishMetrics()
+  }
+
+  private func updateWindowObserver() {
+    let parent = usesWindowGeometry ? window?.rootViewController : nil
+    guard windowObserver.parent !== parent else { return }
+    if windowObserver.parent != nil {
+      windowObserver.willMove(toParent: nil)
+      windowObserver.view.removeFromSuperview()
+      windowObserver.removeFromParent()
+    }
+    guard let parent else { return }
+    parent.addChild(windowObserver)
+    windowObserver.geometryChanged = { [weak self] in self?.publishMetrics() }
+    windowObserver.view.frame = .zero
+    windowObserver.view.isUserInteractionEnabled = false
+    parent.view.addSubview(windowObserver.view)
+    windowObserver.didMove(toParent: parent)
   }
 
   /// UIKit only sends hinge updates on devices that have a hinge. Without this,
@@ -48,6 +79,7 @@ final class T3LayoutMetricsView: ExpoView {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
       guard let self, self.window != nil, self.hasHinge == nil else { return }
       self.hasHinge = false
+      self.updateWindowObserver()
       self.publishMetrics()
     }
   }
@@ -63,26 +95,31 @@ final class T3LayoutMetricsView: ExpoView {
   }
 
   private func publishMetrics() {
-    guard let window, bounds.width > 0, bounds.height > 0, let hasHinge else { return }
-    if hasHinge {
-      T3WorkspaceOrientationSubscriber.allowHingeOrientations(in: window)
-    }
+    guard let window, let hasHinge else { return }
+    let source: UIView = usesWindowGeometry ? window : self
+    let frame = source.bounds
+    // The window's own insets miss what T3CutoutSideInsets trims; its root view spans it and has them.
+    let insets =
+      usesWindowGeometry
+      ? (window.rootViewController?.viewIfLoaded?.safeAreaInsets ?? window.safeAreaInsets)
+      : safeAreaInsets
+    guard frame.width > 0, frame.height > 0 else { return }
     var verticalBarEdge = "none"
     var regions: [[String: Any]] = []
     var bottomBarInset: CGFloat?
     #if canImport(UIKit, _version: 9127.0.85)
     if #available(iOS 27.1, *) {
-      let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
-      switch traitCollection.verticalBarEdge {
+      let rtl = source.effectiveUserInterfaceLayoutDirection == .rightToLeft
+      switch source.traitCollection.verticalBarEdge {
       case .leading: verticalBarEdge = rtl ? "right" : "left"
       case .trailing: verticalBarEdge = rtl ? "left" : "right"
       default: break
       }
       // Where UIKit floats a bar as tall as the app's bottom controls, level with its tab bar.
-      bottomBarInset = edgeInsets(for: .bar(onEdge: UIRectEdge.bottom, extent: 48)).bottom
+      bottomBarInset = source.edgeInsets(for: .bar(onEdge: UIRectEdge.bottom, extent: 48)).bottom
       for kind in [UIView.ReservedRegion.Kind.division, .occlusion] {
-        for region in reservedRegions(kind: kind) where region.isActive {
-          let frame = region.frame.intersection(bounds)
+        for region in source.reservedRegions(kind: kind) where region.isActive {
+          let frame = region.frame.intersection(source.bounds)
           guard !frame.isNull, !frame.isEmpty else { continue }
           regions.append([
             "kind": kind == .division ? "division" : "occlusion",
@@ -94,13 +131,13 @@ final class T3LayoutMetricsView: ExpoView {
     }
     #endif
     var metrics: [String: Any] = [
-      "width": bounds.width, "height": bounds.height,
+      "width": frame.width, "height": frame.height,
       "hasHinge": hasHinge,
-      "horizontalSizeClass": traitCollection.horizontalSizeClass == .regular ? "regular" : "compact",
+      "horizontalSizeClass": source.traitCollection.horizontalSizeClass == .regular ? "regular" : "compact",
       "verticalBarEdge": verticalBarEdge,
       "safeArea": [
-        "top": safeAreaInsets.top, "bottom": safeAreaInsets.bottom,
-        "left": safeAreaInsets.left, "right": safeAreaInsets.right,
+        "top": insets.top, "bottom": insets.bottom,
+        "left": insets.left, "right": insets.right,
       ],
       "reservedRegions": regions,
     ]
@@ -109,5 +146,21 @@ final class T3LayoutMetricsView: ExpoView {
     guard lastMetrics?.isEqual(next) != true else { return }
     lastMetrics = next
     onMetricsChange(metrics)
+  }
+}
+
+private final class PhoneWindowGeometryController: UIViewController {
+  var geometryChanged: (() -> Void)?
+
+  override func viewWillTransition(
+    to size: CGSize,
+    with coordinator: UIViewControllerTransitionCoordinator
+  ) {
+    super.viewWillTransition(to: size, with: coordinator)
+    coordinator.animate(alongsideTransition: { [weak self] _ in
+      self?.geometryChanged?()
+    }, completion: { [weak self] _ in
+      self?.geometryChanged?()
+    })
   }
 }

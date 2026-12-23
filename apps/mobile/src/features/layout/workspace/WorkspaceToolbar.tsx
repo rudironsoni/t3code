@@ -35,6 +35,8 @@ const SEARCH_LABELS = {
 export function WorkspaceToolbar(props: {
   readonly onNewTask: () => void;
   readonly sidebar?: boolean;
+  /** The list and its search are in the sidebar beside this page, whose bar has its own New task. */
+  readonly emptyDetail?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -91,7 +93,7 @@ export function WorkspaceToolbar(props: {
     searchRef.current?.setText(tab.query);
   }, [selectedTab, tab.query]);
   const focusSearch = () => {
-    if (!isTabActive(selectedTab)) return false;
+    if (props.emptyDetail || !isTabActive(selectedTab)) return false;
     if (duoSearch || !NATIVE_LIQUID_GLASS_SUPPORTED) enterSearch();
     searchRef.current?.focus();
     return true;
@@ -145,8 +147,8 @@ export function WorkspaceToolbar(props: {
     if (!tabActive) return;
     const frame = requestAnimationFrame(restoreSearch);
     return () => cancelAnimationFrame(frame);
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Moving the search bar to the bottom toolbar restores its focus and query.
-  }, [restoreSearch, tabActive, bottomSearch]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A search bar moved to the bottom toolbar, or back after the empty detail, needs its focus and query again.
+  }, [restoreSearch, tabActive, bottomSearch, props.emptyDetail]);
   const bottomCompose =
     deviceType === "duo-unfolded" && bottomSearch && searchVisible && compose !== null;
   const composeButton = (
@@ -160,6 +162,7 @@ export function WorkspaceToolbar(props: {
   );
   const headerComposeButton =
     compose !== null &&
+    !props.emptyDetail &&
     !isDuoDevice(deviceType) &&
     !(deviceType === "pad" && layout.usesSplitView) &&
     sidebarTabs !== "picker" &&
@@ -188,6 +191,7 @@ export function WorkspaceToolbar(props: {
           // Without Liquid Glass, Settings keeps its search field out instead of a search button,
           // which would take the header's trailing items from the scope filter.
           headerSearchBarOptions:
+            !props.emptyDetail &&
             (NATIVE_LIQUID_GLASS_SUPPORTED ||
               tab.searchMode !== "resting" ||
               workspace.settingsOpen) &&
@@ -248,7 +252,7 @@ export function WorkspaceToolbar(props: {
           {nativeToolbarCompose && foldedSearch ? <Toolbar.Spacer width={8} /> : null}
           {nativeToolbarCompose ? composeButton : null}
           {headerComposeButton}
-          {NATIVE_LIQUID_GLASS_SUPPORTED ? null : (
+          {NATIVE_LIQUID_GLASS_SUPPORTED || props.emptyDetail ? null : (
             <Toolbar.Button
               accessibilityLabel={searchLabel}
               icon="magnifyingglass"

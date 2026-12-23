@@ -11,6 +11,7 @@ import { Image, type ImageStyleProps, Text, View } from "nitro-ui-renderer";
 import { Icon } from "../../ui/Icon.tsx";
 import { imageLoaderFor, svgImageLoaderFor } from "../../ui/RemoteImage.tsx";
 import { useTheme } from "../../ui/theme.ts";
+import { useTextScale } from "../../ui/typography.ts";
 import { providerIcons } from "./icons/index.ts";
 
 const boxLayoutBySize = new Map<number, { readonly width: number; readonly height: number }>();
@@ -48,16 +49,19 @@ function acpImageStyle(tintColor: string, opacity?: number): ImageStyleProps {
 
 /**
  * The provider's mark from scripts/provider-icons.ts; drivers without one get a neutral glyph. An
- * ACP registry agent shows its official icon in the text color, as apps/mobile tints it.
+ * ACP registry agent shows its official icon in the text color, as apps/mobile tints it. `scale`
+ * draws it larger, to keep it level with text beside it that scales (see useTextScale).
  */
 export const ProviderIcon = memo(function ProviderIcon(props: {
   readonly driver: string;
   readonly size: number;
   readonly iconUrl?: string | null | undefined;
   readonly opacity?: number;
+  readonly scale?: number;
 }) {
   const theme = useTheme();
-  const sizeLayout = boxLayout(props.size);
+  const size = props.size * (props.scale ?? 1);
+  const sizeLayout = boxLayout(size);
   const opacityStyle =
     props.opacity === undefined || props.opacity === 1
       ? undefined
@@ -84,7 +88,7 @@ export const ProviderIcon = memo(function ProviderIcon(props: {
   }
   const icon = providerIcons[props.driver];
   if (icon === undefined) {
-    return <Icon name="cpu" size={props.size} color={theme.secondary} opacity={props.opacity} />;
+    return <Icon name="cpu" size={size} color={theme.secondary} opacity={props.opacity} />;
   }
   return (
     <Image
@@ -98,7 +102,9 @@ export const ProviderIcon = memo(function ProviderIcon(props: {
 
 /**
  * apps/mobile's ProviderInstanceIcon: the provider's mark, with the instance's initials in its
- * accent color when several instances of a driver could be confused.
+ * accent color when several instances of a driver could be confused. The renderer scales the
+ * initials with the text, so a badged icon scales whole to keep them in their tab; `scale` scales
+ * one without a badge.
  */
 export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   readonly driver: string;
@@ -108,8 +114,10 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   readonly accentColor?: string | undefined;
   readonly showBadge: boolean;
   readonly opacity?: number;
+  readonly scale?: number;
 }) {
   const theme = useTheme();
+  const textScale = useTextScale();
   const isDarkMode = theme.appearance === "dark";
   if (!props.showBadge) {
     return (
@@ -118,6 +126,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
         size={props.size}
         iconUrl={props.iconUrl}
         opacity={props.opacity}
+        {...(props.scale === undefined ? {} : { scale: props.scale })}
       />
     );
   }
@@ -131,22 +140,23 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
         size={props.size}
         iconUrl={props.iconUrl}
         opacity={props.opacity}
+        scale={textScale}
       />
       <View
         layout={{
-          height: tab.height + tab.ring * 2,
-          paddingLeft: tab.paddingHorizontal,
-          paddingRight: tab.paddingHorizontal,
-          borderWidth: tab.ring,
-          marginLeft: -tab.overlap,
-          marginBottom: -tab.drop,
+          height: (tab.height + tab.ring * 2) * textScale,
+          paddingLeft: tab.paddingHorizontal * textScale,
+          paddingRight: tab.paddingHorizontal * textScale,
+          borderWidth: tab.ring * textScale,
+          marginLeft: -tab.overlap * textScale,
+          marginBottom: -tab.drop * textScale,
           alignItems: "center",
           justifyContent: "center",
         }}
         style={{
           background: accentColor ?? (isDarkMode ? "#454545" : "#e4e4e7"),
           borderColor: theme.screen,
-          cornerRadius: tab.borderRadius + tab.ring,
+          cornerRadius: (tab.borderRadius + tab.ring) * textScale,
           ...(badgeDim ? { opacity: props.opacity } : {}),
         }}
       >

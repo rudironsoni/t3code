@@ -91,6 +91,7 @@ export type SettingsLinkScreen =
   | { readonly name: "AddEnvironment"; readonly pairingUrl?: string }
   | { readonly name: "ServerSettings"; readonly page: ServerSettingsPage }
   | { readonly name: "ScheduledTaskNew"; readonly environmentId?: string }
+  | { readonly name: "Labs"; readonly focus?: "workflows" }
   | {
       readonly name: "SourceControlProvider";
       readonly environmentId: string;
@@ -102,6 +103,7 @@ export type SettingsLinkScreen =
         | "Environment"
         | "AddEnvironment"
         | "ServerSettings"
+        | "Labs"
         | "SourceControlProvider"
         | "VoiceModels"
         | "CloudVoice"
@@ -110,6 +112,11 @@ export type SettingsLinkScreen =
         | "ScheduledTaskThread"
         | "McpServer"
         | "McpServerVariable"
+        | "Provider"
+        | "AddProvider"
+        | "NewProvider"
+        | "AcpRegistry"
+        | "TextGenerator"
         | "Project"
         | "LicenseDetail"
         | "OverflowChats"

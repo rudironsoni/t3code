@@ -14,11 +14,12 @@ import {
   getReviewFilePreviewState,
   type ReviewParsedDiff,
   type ReviewRenderableFile,
+  type ReviewRenderableHunkRow,
   type ReviewRenderableLineRow,
 } from "./reviewModel.ts";
-import { msg } from "gt-i18n";
+import { msg, part, plural } from "gt-i18n";
 
-import { m } from "../../i18n/messages.ts";
+import { m, type MessageResolver } from "../../i18n/messages.ts";
 import { resolveHighlightLanguage } from "../../lib/highlightLanguage.ts";
 import {
   DEFAULT_CODE_FONT_SIZE,
@@ -143,7 +144,7 @@ export interface NativeReviewDiffCommentTarget {
   readonly lineIndex: number;
 }
 
-type NoticeText = typeof m<string>;
+type NoticeText = MessageResolver;
 
 export interface BuildNativeReviewDiffDataInput {
   readonly resolve?: NoticeText;
@@ -225,6 +226,7 @@ export function createNativeReviewDiffTheme(theme: Theme, dark: boolean): Native
     deleteText: dark ? "#FF6762" : "#D52C36",
     warningText: nativeColor(theme.warningForeground),
     warningBackground: nativeColor(theme.warningBackground),
+    selection: dark ? "#69b1ff" : "#009fff",
   };
 }
 
@@ -249,6 +251,16 @@ function createNoticeRow(fileId: string, suffix: string, text: string): NativeRe
     fileId,
     text,
   };
+}
+
+function gapLabel(gap: NonNullable<ReviewRenderableHunkRow["gap"]>, m: NoticeText): string {
+  if (gap.loading) return m(msg("Loading unchanged lines…"));
+  const count = gap.hiddenLines;
+  return count === null
+    ? m(msg("Expand unchanged lines"))
+    : m(
+        msg`${plural({ count }, { one: part`Expand ${{ count }} unchanged line`, other: part`Expand ${{ count }} unchanged lines` })}`,
+      );
 }
 
 function noticeRowsForFile(
@@ -391,15 +403,11 @@ function addNativeWordDiffRanges(
   return nextRows;
 }
 
-function mapLineRow(
-  file: ReviewRenderableFile,
-  row: ReviewRenderableLineRow,
-  rowIndex: number,
-): NativeReviewDiffRow {
+function mapLineRow(file: ReviewRenderableFile, row: ReviewRenderableLineRow): NativeReviewDiffRow {
   const noteStart = cutLineNoteStart(row.content);
   return {
     kind: "line",
-    id: `${file.id}:line:${rowIndex}:${row.id}`,
+    id: `${file.id}:line:${row.id}`,
     fileId: file.id,
     content: row.content,
     change: row.change,
@@ -439,6 +447,16 @@ function prepareFileRows(
   let lineIndex = 0;
   sourceRows.forEach((row, rowIndex) => {
     if (row.kind === "hunk") {
+      if (row.gap) {
+        rows.push({
+          kind: "notice",
+          id: row.id,
+          fileId: file.id,
+          text: gapLabel(row.gap, m),
+          ...(row.gap.loading ? {} : { actionable: true }),
+        });
+        return;
+      }
       rows.push({
         kind: "hunk",
         id: `${file.id}:hunk:${rowIndex}:${row.id}`,
@@ -448,7 +466,7 @@ function prepareFileRows(
       return;
     }
 
-    const nativeRow = mapLineRow(file, row, rowIndex);
+    const nativeRow = mapLineRow(file, row);
     rows.push(nativeRow);
     rowIdByCommentLineId.set(row.id, nativeRow.id);
     commentTargetsByRowId.set(nativeRow.id, {

@@ -59,6 +59,7 @@ import { alert, dismissKeyboard } from "../../ui/uikit.ts";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../home/ThreadListRow.tsx";
 import { changeRequestTermKind } from "../pull-requests/pullRequestPresentation.ts";
 import { Composer } from "../thread/Composer.tsx";
+import { useIsShortWindow } from "../thread/embedWidth.ts";
 import { useNewChatContext } from "./newChatContext.ts";
 import { ProjectCloneBanner } from "./ProjectCloneBanner.tsx";
 import { useDraftGitMenu } from "./useDraftGitMenu.ts";
@@ -142,13 +143,15 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const [submitting, setSubmitting] = useState(false);
   const [openingScratch, setOpeningScratch] = useState(false);
-  // The Duo's keyboard (folded, or unfolded in landscape) leaves no room for the hero, so its pickers move above the draft
-  // like apps/mobile. Taller screens keep the hero; the keyboard's height is not known here.
+  // The keyboard on a phone in landscape or on the Duo (folded, or unfolded in landscape) leaves no room for the hero,
+  // so its pickers move above the draft like apps/mobile. Taller screens keep the hero; the keyboard's height is not known here.
   const [focused, setFocused] = useState(false);
   const posture = useIOSChromePosture();
+  const shortWindow = useIsShortWindow();
   // A sent draft keeps this layout until the thread replaces it, so the hero never returns.
   const editing =
-    (focused || submitting) && (posture === "duo-folded" || posture === "duo-unfolded-landscape");
+    (focused || submitting) &&
+    (posture === "duo-folded" || posture === "duo-unfolded-landscape" || shortWindow);
   const pendingScratchRef = useRef<AbortController | null>(null);
   useEffect(() => {
     const cancel = () => {

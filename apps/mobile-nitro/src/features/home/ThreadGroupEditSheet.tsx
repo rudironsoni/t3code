@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
+  draftIconColor,
   editedThreadGroup,
   groupIconColorLabels,
   groupIconNames,
@@ -22,6 +23,7 @@ import { svgImageLoaderFor } from "../../ui/RemoteImage.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
 import { useTheme } from "../../ui/theme.ts";
+import { useTextScale } from "../../ui/typography.ts";
 import { editThreadGroup, threadGroupDraft } from "./threadGroupActions.ts";
 
 export function ThreadGroupTint(props: {
@@ -49,13 +51,36 @@ export function ThreadGroupTint(props: {
   ) : null;
 }
 
+/** The group's icon at `size` times the text scale, like the text beside it. */
 export function ThreadGroupIcon({ icon, size }: { icon: ProjectIconOverride; size: number }) {
+  const textScale = useTextScale();
   if (icon.kind !== "lucide") return <ThreadGroupGlyph icon={icon} size={size} />;
+  const scaled = size * textScale;
   const uri = "data:image/svg+xml," + encodeURIComponent(groupIconSvg(icon));
-  return <Image image={svgImageLoaderFor(uri, size * 3)} layout={{ width: size, height: size }} />;
+  return (
+    <Image image={svgImageLoaderFor(uri, scaled * 3)} layout={{ width: scaled, height: scaled }} />
+  );
 }
 
 const tile = { width: 44, height: 44, justifyContent: "center", alignItems: "center" } as const;
+type TileLayout = {
+  readonly width: number;
+  readonly height: number;
+  readonly justifyContent: "center";
+  readonly alignItems: "center";
+};
+const iconTiles = new Map<number, TileLayout>();
+
+/** A lucide tile, grown with the text-scaled icon it holds and never below the 44 pt target. */
+function iconTile(scale: number): TileLayout {
+  if (scale <= 1) return tile;
+  let layout = iconTiles.get(scale);
+  if (layout === undefined) {
+    layout = { ...tile, width: 44 * scale, height: 44 * scale };
+    iconTiles.set(scale, layout);
+  }
+  return layout;
+}
 const grid = { flexDirection: "row", flexWrap: "wrap" } as const;
 
 export function ThreadGroupEditSheet() {
@@ -79,6 +104,8 @@ export function ThreadGroupEditSheet() {
         ? m(msg("Emoji"))
         : m(msg("Letters"));
   const names = draft.mode === "lucide" ? groupIconNames(search) : [];
+  const iconTileLayout = iconTile(useTextScale());
+  const selectedColor = draftIconColor(draft);
   const tileButton = (title: string, selected: boolean, onPress: () => void) => (
     <MenuOverlay
       items={[]}
@@ -130,7 +157,7 @@ export function ThreadGroupEditSheet() {
                   height: 32,
                   alignItems: "center",
                   justifyContent: "center",
-                  borderWidth: draft.color === color ? 2 : 0,
+                  borderWidth: selectedColor === color ? 2 : 0,
                 }}
                 style={{ borderColor: PROJECT_ICON_COLORS[color], cornerRadius: 16 }}
               >
@@ -139,7 +166,7 @@ export function ThreadGroupEditSheet() {
                   style={{ cornerRadius: 12, background: PROJECT_ICON_COLORS[color] }}
                 />
               </View>
-              {tileButton(m(groupIconColorLabels[color]), draft.color === color, () =>
+              {tileButton(m(groupIconColorLabels[color]), selectedColor === color, () =>
                 setDraft({ ...draft, color, iconName: draft.iconName ?? "folder-code" }),
               )}
             </View>
@@ -154,7 +181,11 @@ export function ThreadGroupEditSheet() {
             </Text>
           ) : null}
           {names.map((name) => (
-            <View key={name} layout={tile} style={draft.iconName === name ? inputStyle : {}}>
+            <View
+              key={name}
+              layout={iconTileLayout}
+              style={draft.iconName === name ? inputStyle : {}}
+            >
               <ThreadGroupIcon icon={{ kind: "lucide", name, color: draft.color }} size={22} />
               {tileButton(name, draft.iconName === name, () =>
                 setDraft({ ...draft, iconName: name }),

@@ -1,3 +1,10 @@
+import { responseSubagents } from "@t3tools/client-runtime/state/subagentRuntime";
+import {
+  collectComposerContextReferences,
+  formatComposerContextReference,
+  responseContextRecord,
+} from "@t3tools/shared/composerContextReferences";
+import { ChatKeyboardScope, useChatKeyboardHeight } from "./ChatKeyboardScope";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -160,12 +167,13 @@ import {
   getComposerDraftSnapshot,
   setFreshSessionPending,
   insertComposerDraftText,
+  insertComposerDraftContext,
 } from "../../state/use-composer-drafts";
 import { assistantCitationDraftWithinLimit } from "../../lib/composerContext";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
 import type { ComposerMediaSource } from "../../lib/composerImages";
 import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
-import type { AssistantCitation } from "@t3tools/contracts";
+import type { AssistantCitation, ResponseContextRecord } from "@t3tools/contracts";
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
 import {
   ANDROID_READING_MAX_WIDTH,
@@ -255,6 +263,8 @@ import {
 } from "./ThreadComposer";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
+import { ThreadFindBar, useThreadFind } from "./ThreadFindBar";
+import { useThreadRewind } from "./useThreadRewind";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
 import { useThreadHasSubagents, useThreadTurnSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
@@ -292,6 +302,8 @@ export interface ThreadDetailScreenProps {
   readonly onCloseSideChats?: (() => void) | undefined;
   readonly onCloseBackground?: (() => void) | undefined;
   readonly onOpenAgentsInspector?: () => void;
+  /** Opens the panel's Background work tab; without it the page opens as a sheet. */
+  readonly onOpenBackgroundInspector?: () => void;
   readonly contentPresentation: ThreadContentPresentation;
   /** The thread's cached messages are checking in; see `ThreadFeedProps.syncing`. */
   readonly syncing?: boolean;
@@ -328,6 +340,9 @@ export interface ThreadDetailScreenProps {
   readonly respondingUserInputId: RuntimeRequestId | null;
   readonly connectionStateLabel: EnvironmentConnectionPhase;
   readonly historyControls?: ThreadFeedHistoryControls;
+  readonly findOpen?: boolean;
+  readonly onCloseFind?: () => void;
+  readonly onFindFocusChange?: (focused: boolean) => void;
   readonly activeThreadBusy: boolean;
   readonly canStopThread: boolean;
   readonly queuedRunEdit: QueuedRunEdit | null;
@@ -463,6 +478,10 @@ const threadVisitTracker = createThreadVisitTracker({
 
 // Past the composer's 180 ms height animation.
 const COMPOSER_HEIGHT_SETTLE_MS = 220;
+// Covers the rotation, the keyboard coming back after it, and the rows re-measuring.
+const FIND_TURN_SETTLE_MS = 1_000;
+// The keyboard controller counts a feed this close to its end as at it.
+const FIND_CLOSE_END_DISTANCE = 20;
 // Android's default long-press timeout, when a TextView starts its selection.
 const ANDROID_LONG_PRESS_MS = 400;
 const NO_RUN_STOP_ATOM = Atom.make<RunStopPresentation | null>(null).pipe(
@@ -547,12 +566,14 @@ export function ThreadDetailScreen(props: ThreadDetailScreenProps) {
     Record<string, BackgroundWorkStopRequest | undefined>
   >({});
   return (
-    <ThreadDetailBody
-      key={scopedThreadKey(props.environmentId, props.selectedThread.id)}
-      {...props}
-      statusRequests={statusRequests}
-      setStatusRequests={setStatusRequests}
-    />
+    <ChatKeyboardScope>
+      <ThreadDetailBody
+        key={scopedThreadKey(props.environmentId, props.selectedThread.id)}
+        {...props}
+        statusRequests={statusRequests}
+        setStatusRequests={setStatusRequests}
+      />
+    </ChatKeyboardScope>
   );
 }
 
@@ -580,7 +601,11 @@ function ThreadDetailBody(
   const navigation = useNavigation();
   const openLinkedThread = useOpenLinkedThread();
   const openInspector = useOpenThreadInspector();
-  const { session: voiceInputSession, pendingSendOwnerKey } = useGlobalVoiceInput();
+  const {
+    session: voiceInputSession,
+    pendingSendOwnerKey,
+    isBusy: voiceInputBusy,
+  } = useGlobalVoiceInput();
   const reportedModelSelection = useThreadReportedModelSelection(props.selectedThreadDetailRef);
   const deviceSupportEnabled =
     !props.draftMode && props.serverConfig?.settings.enableDeviceSupport === true;
@@ -612,6 +637,8 @@ function ThreadDetailBody(
   });
   const openBrowserPreview = (tabId?: string) => {
     Keyboard.dismiss();
+    const thread = { environmentId: props.environmentId, threadId: props.selectedThread.id };
+    if (openInspector(thread, { type: "browser", ...thread, ...(tabId ? { tabId } : {}) })) return;
     navigation.navigate("ThreadBrowserPreview", {
       environmentId: props.environmentId,
       threadId: props.selectedThread.id,
@@ -619,7 +646,7 @@ function ThreadDetailBody(
     });
   };
   const isKeyboardVisible = useKeyboardState((state) => state.isVisible);
-  const liveKeyboardHeight = useKeyboardState((state) => state.height);
+  const liveKeyboardHeight = useChatKeyboardHeight();
   // Android can lose IME hide callbacks on backgrounding. Quarantine translation on resume unless focused input retained its keyboard.
   const [keyboardStateSuspect, setKeyboardStateSuspect] = useState(false);
   const ownedInputFocusedRef = useRef(false);
@@ -912,6 +939,10 @@ function ThreadDetailBody(
       onOpen: () => {
         Keyboard.dismiss();
         props.onCloseBackground?.();
+        if (props.onOpenBackgroundInspector) {
+          props.onOpenBackgroundInspector();
+          return;
+        }
         navigation.navigate("ThreadBackgroundWork", {
           environmentId: props.environmentId,
           threadId: props.selectedThread.id,
@@ -1115,30 +1146,127 @@ function ThreadDetailBody(
   const jumpMessageId = useSyncExternalStore(subscribeThreadMessageJump, () =>
     pendingThreadMessageJump(selectedThreadKey),
   );
-  const selectJumpMessageInRows = useMemo(
+  const selectedInstanceId = props.selectedThread.modelSelection.instanceId;
+  const retainedSkillMentions = useAtomValue(
+    serverEnvironment.skillMentionsAtom(props.environmentId),
+  );
+  const selectedProviderSkills = (() => {
+    const provider = props.serverConfig?.providers.find(
+      (candidate) => candidate.instanceId === selectedInstanceId,
+    );
+    return provider
+      ? resolveProviderMentionSkillsForCwd(
+          provider,
+          props.threadCwd ?? props.projectWorkspaceRoot,
+          retainedSkillMentions,
+        )
+      : [];
+  })();
+  const find = useThreadFind(props.findOpen ? props.selectedThreadDetailRef : null, {
+    serverSkills: props.serverConfig?.threadFindServerSkills === true,
+    providerInstanceId: selectedInstanceId,
+    skills: selectedProviderSkills,
+  });
+  const foundMatch = find.result?.match ?? null;
+  const [screenWidth, setScreenWidth] = useState<number | null>(null);
+  // The match, not its result: a reconnect refetches the result and must not scroll back to it.
+  const [landedFindMatch, setLandedFindMatch] = useState<typeof foundMatch>(null);
+  const [findBarHeight, setFindBarHeight] = useState(0);
+  const [findFocused, setFindFocused] = useState(false);
+  if (!props.findOpen && findFocused) setFindFocused(false);
+  if (find.result === null && landedFindMatch !== null) setLandedFindMatch(null);
+  // The match the feed was moved off: by a drag, a send, or a scroll to the latest message.
+  const [leftFindMatch, setLeftFindMatch] = useState<typeof foundMatch>(null);
+  // The keyboard lifts a feed at its end, which would carry find's match off the top, so the feed
+  // holds still while it is on one. It also holds until that keyboard is gone: undoing a lift that
+  // never happened would leave the feed short of its end.
+  const [holdsFeedForFind, setHoldsFeedForFind] = useState(false);
+  const findHasFeed = foundMatch !== null && foundMatch !== leftFindMatch;
+  if (findHasFeed !== holdsFeedForFind && (findHasFeed || !isKeyboardVisible)) {
+    setHoldsFeedForFind(findHasFeed);
+  }
+  // Turning the device re-wraps the feed, and it or a tap on the find field moves the keyboard, so
+  // find lands its match again until both settle, unless the feed has since been moved off it.
+  const [turningFindMatch, setTurningFindMatch] = useState<typeof foundMatch>(null);
+  const leaveFindMatch = () => {
+    setLeftFindMatch(foundMatch);
+    setTurningFindMatch(null);
+  };
+  // Following new output moves the feed off the match too. The turn itself can shift it before this
+  // reads it, by less than a screen.
+  const findMatchNearby = () => {
+    const state = listRef.current?.getState();
+    if (!state || foundMatch === null) return false;
+    const index = state.data.findIndex((row) =>
+      threadFeedEntryMatchesSource(row, foundMatch.entryId),
+    );
+    if (index === -1) return false;
+    const top = state.positionAtIndex(index) - state.scroll;
+    const bottom = top + (state.sizeAtIndex(index) ?? 0);
+    return bottom > -state.scrollLength && top < state.scrollLength * 2;
+  };
+  const handleFindFocusChange = (focused: boolean) => {
+    setFindFocused(focused);
+    props.onFindFocusChange?.(focused);
+    if (!focused || foundMatch === null) return;
+    const list = listRef.current;
+    const state = list?.getState();
+    const row = state?.data.find((entry) =>
+      threadFeedEntryMatchesSource(entry, foundMatch.entryId),
+    );
+    const anchor = row && list?.anchorVisibleContent({ key: row.id, hold: false });
+    if (!state || !anchor) return;
+    // A match still on screen stays there above the keyboard, even after a drag, which is also how
+    // the keyboard gets hidden. One that scrolling or new output took off screen stays off.
+    const top = -anchor.offset;
+    if (top >= navigationHeaderHeight + findBarHeight && top < state.scrollLength) {
+      setLeftFindMatch(null);
+      setTurningFindMatch(foundMatch);
+    }
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- times out the turn once the width and the find field's focus stop changing
+  useEffect(() => {
+    if (turningFindMatch === null) return;
+    const timer = setTimeout(() => setTurningFindMatch(null), FIND_TURN_SETTLE_MS);
+    return () => clearTimeout(timer);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Another width or focus restarts the wait.
+  }, [turningFindMatch, screenWidth, findFocused]);
+  const findMatch =
+    foundMatch !== landedFindMatch || foundMatch === turningFindMatch ? foundMatch : null;
+  const jumpEntryId = jumpMessageId ?? findMatch?.entryId ?? null;
+  const selectJumpEntryInRows = useMemo(
     () => (rows: ReadonlyArray<ThreadStructureVisibleTurnItem>) =>
       rows.some(({ item }) => {
         if (item.type === "user_message" || item.type === "assistant_message") {
-          return item.messageId === jumpMessageId;
+          return item.messageId === jumpEntryId;
         }
-        return item.type === "proposed_plan" && String(item.id) === String(jumpMessageId);
+        return (
+          (item.type === "proposed_plan" || item.type === "user_input_request") &&
+          String(item.id) === String(jumpEntryId)
+        );
       }),
-    [jumpMessageId],
+    [jumpEntryId],
   );
-  const jumpMessageInRows = useQuietVisibleTurnItemsValue(
-    jumpMessageId === null ? null : rowsRef,
-    selectJumpMessageInRows,
+  const jumpEntryInRows = useQuietVisibleTurnItemsValue(
+    jumpEntryId === null ? null : rowsRef,
+    selectJumpEntryInRows,
   );
-  const jumpMessageLoaded =
-    jumpMessageId !== null &&
+  const jumpEntryLoaded =
+    jumpEntryId !== null &&
     (selectedThreadFeed !== undefined
-      ? selectedThreadFeed.some((entry) => threadFeedEntryMatchesSource(entry, jumpMessageId))
-      : props.pendingCreationMessage?.messageId === jumpMessageId || jumpMessageInRows);
+      ? selectedThreadFeed.some((entry) => threadFeedEntryMatchesSource(entry, jumpEntryId))
+      : props.pendingCreationMessage?.messageId === jumpEntryId || jumpEntryInRows);
+  const finishJump = () => {
+    if (jumpMessageId !== null) {
+      finishThreadMessageJump(selectedThreadKey);
+      leaveFindMatch();
+    } else setLandedFindMatch(foundMatch);
+  };
   const historyForJump = props.historyControls;
   // History down to the message in one request; another page if it is not
   // there yet.
   const loadEarlierForJump = useEffectEvent(() => {
-    if (jumpMessageId !== null) historyForJump?.onLoadThrough(jumpMessageId);
+    if (jumpEntryId !== null) historyForJump?.onLoadThrough(jumpEntryId);
   });
   // A message the feed lacks is above its top, in a gap an earlier jump left, or inside a deferred turn.
   const jumpHistoryUnloaded =
@@ -1148,10 +1276,10 @@ function ThreadDetailBody(
       historyForJump.hasDeferredTurnWork);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- requests earlier history from the server until the jump target message loads, or ends the jump
   useEffect(() => {
-    if (jumpMessageId === null || jumpMessageLoaded || contentPresentationKind !== "ready") return;
+    if (jumpEntryId === null || jumpEntryLoaded || contentPresentationKind !== "ready") return;
     if (historyForJump?.loading) return;
     if (!jumpHistoryUnloaded || historyForJump?.error !== null) {
-      finishThreadMessageJump(selectedThreadKey);
+      if (jumpMessageId !== null) finishThreadMessageJump(selectedThreadKey);
       return;
     }
     loadEarlierForJump();
@@ -1159,9 +1287,10 @@ function ThreadDetailBody(
     contentPresentationKind,
     historyForJump?.error,
     historyForJump?.loading,
+    jumpEntryId,
+    jumpEntryLoaded,
     jumpHistoryUnloaded,
     jumpMessageId,
-    jumpMessageLoaded,
     selectedThreadKey,
   ]);
   const canRunThreadCommand =
@@ -1227,6 +1356,9 @@ function ThreadDetailBody(
   } | null>(null);
   const activeUserInputRequestId = props.activePendingUserInput?.requestId ?? null;
   const questionInFlow = Platform.OS === "android" && activeUserInputRequestId !== null;
+  // While find has the keyboard, the floating composer and its scroll-to-latest control step aside
+  // so the match keeps the space between the find bar and the keyboard.
+  const composerStepsAside = findFocused && !questionInFlow;
   const composerSlotHidden =
     activeUserInputRequestId !== null ||
     props.creationState?.kind === "failed" ||
@@ -1302,10 +1434,21 @@ function ThreadDetailBody(
   // Android lays the screen out below its opaque header and reports a zero
   // header height, so the window height overstates the room by the header.
   const [screenHeight, setScreenHeight] = useState<number | null>(null);
-  const [screenWidth, setScreenWidth] = useState<number | null>(null);
   const handleScreenLayout = (event: LayoutChangeEvent) => {
-    setScreenHeight(event.nativeEvent.layout.height);
+    const { height } = event.nativeEvent.layout;
+    setScreenHeight(height);
     const width = Math.round(event.nativeEvent.layout.width);
+    // Android's header folds for find on a short window, and the feed follows its end as it returns.
+    const headerMoved =
+      Platform.OS === "android" && screenHeight !== null && Math.abs(screenHeight - height) > 1;
+    if (
+      screenWidth !== null &&
+      (headerMoved || Math.abs(screenWidth - width) > 1) &&
+      foundMatch !== leftFindMatch &&
+      findMatchNearby()
+    ) {
+      setTurningFindMatch(foundMatch);
+    }
     setScreenWidth((current) =>
       current !== null && Math.abs(current - width) <= 1 ? current : width,
     );
@@ -1331,14 +1474,17 @@ function ThreadDetailBody(
     const overlay = measure(composerOverlayRef);
     if (overlay === null) return;
     const row = measure(composerRowRef);
+    const rowHeight = composerRowHeight.get();
+    // The row's height arrives from the composer a moment after its first layout; correcting by
+    // a 0 height then took a whole row off the inset, and nothing measured again until it changed.
     contentInsetEndAdjustment.set(
-      overlay.height + (row === null ? 0 : composerRowHeight.get() - row.height),
+      overlay.height + (row === null || rowHeight === 0 ? 0 : rowHeight - row.height),
     );
   };
   useAnimatedReaction(
     () => composerRowHeight.get(),
     (height, previous) => {
-      if (!questionInFlow && previous !== null && height !== previous) measureComposerOverlay();
+      if (!questionInFlow && height > 0 && height !== previous) measureComposerOverlay();
     },
     [questionInFlow],
   );
@@ -1439,12 +1585,15 @@ function ThreadDetailBody(
   );
   const userInputCoverageApplies = Platform.OS === "ios" && activeUserInputRequestId !== null;
   const questionStatusSpace = useAnimatedStyle(() => ({ height: floatingControlCoverage.value }));
+  const floatingBottomInset = controlInsets.bottom;
   const combinedContentInsetEndAdjustment = useSharedValue(estimatedOverlayHeight);
   useAnimatedReaction(
     () =>
       questionInFlow
         ? 0
         : contentInsetEndAdjustment.value +
+          // The floating overlay sits this far above the screen edge (reserved system regions).
+          floatingBottomInset +
           // The feed's last row keeps a gap above the composer; the status row grows from it.
           Math.max(FEED_END_GAP, floatingControlCoverage.value) +
           (userInputCoverageApplies
@@ -1453,7 +1602,7 @@ function ThreadDetailBody(
     (value) => {
       combinedContentInsetEndAdjustment.set(value);
     },
-    [questionInFlow, userInputCoverageApplies],
+    [questionInFlow, userInputCoverageApplies, floatingBottomInset],
   );
   const composerPopoverLift = useDerivedValue(() =>
     withTiming(
@@ -1545,22 +1694,6 @@ function ThreadDetailBody(
     columnWidth === null
       ? null
       : { width: Math.max(0, columnWidth - controlInsets.left - controlInsets.right) };
-  const selectedInstanceId = props.selectedThread.modelSelection.instanceId;
-  const retainedSkillMentions = useAtomValue(
-    serverEnvironment.skillMentionsAtom(props.environmentId),
-  );
-  const selectedProviderSkills = (() => {
-    const provider = props.serverConfig?.providers.find(
-      (candidate) => candidate.instanceId === selectedInstanceId,
-    );
-    return provider
-      ? resolveProviderMentionSkillsForCwd(
-          provider,
-          props.threadCwd ?? props.projectWorkspaceRoot,
-          retainedSkillMentions,
-        )
-      : [];
-  })();
 
   const currentPendingApprovals = () =>
     props.selectedThreadDetailRef === null
@@ -1568,10 +1701,37 @@ function ThreadDetailBody(
       : (appAtomRegistry.get(
           environmentThreadDetails.pendingRequestsAtom(props.selectedThreadDetailRef),
         )?.approvals ?? []);
+  const conversationProvider = props.serverConfig?.providers.find(
+    (provider) => provider.instanceId === selectedInstanceId,
+  );
+  const rewind = useThreadRewind({
+    threadRef: props.selectedThreadDetailRef,
+    enabled:
+      props.canOperateThread &&
+      props.composerDraftKey === selectedThreadKey &&
+      !isProviderSubagent &&
+      !composerSlotHidden &&
+      !props.activeThreadBusy &&
+      !props.dispatchingMessageId &&
+      props.queuedRunEdit === null &&
+      !props.isSavingQueuedEdit &&
+      !props.draftMode?.interactionLocked &&
+      pendingSendOwnerKey !== props.composerDraftKey &&
+      !(voiceInputSession.ownerKey === props.composerDraftKey && voiceInputBusy) &&
+      conversationProvider != null &&
+      conversationProvider.supportsConversationRollback !== false,
+    history: props.historyControls,
+    threadScope,
+    onRestore: (length) => {
+      composerEditorRef.current?.focus();
+      composerEditorRef.current?.setSelection({ start: length, end: length });
+    },
+  });
   const handleSendMessage = async (
     followUp?: ActiveTurnComposerAction,
     stillSendable?: () => boolean,
   ) => {
+    if (rewind.isBusy()) return null;
     const scope = threadScope.current.signal;
     const targetThreadKey = selectedThreadKey;
     const hasUserMessage =
@@ -1624,6 +1784,7 @@ function ThreadDetailBody(
         : undefined;
     let dismissingKeyboard = false;
     const messageId = await props.onSendMessage(followUp, declineBeforeDispatch, () => {
+      leaveFindMatch();
       if (
         scope.aborted ||
         Platform.OS !== "ios" ||
@@ -1698,6 +1859,7 @@ function ThreadDetailBody(
   };
 
   const canCiteAssistantText =
+    !rewind.busy &&
     props.composerDraftKey !== null &&
     !isProviderSubagent &&
     !composerSlotHidden &&
@@ -1718,8 +1880,60 @@ function ThreadDetailBody(
       return;
     }
     insertComposerDraftText(props.composerDraftKey, value, target);
-    composerEditorRef.current?.focus();
+    // The quote-choice sheet is a React child of the feed, which blurs the composer when its tap ends.
+    requestAnimationFrame(() => composerEditorRef.current?.focus());
   });
+
+  const handleReplyToResponse = useStableCallback(
+    (response: Pick<ResponseContextRecord, "citation" | "itemId">) => {
+      const { composerDraftKey, selectedThreadDetailRef } = props;
+      if (!canCiteAssistantText || composerDraftKey === null || selectedThreadDetailRef === null)
+        return;
+      const projection = appAtomRegistry.get(
+        environmentThreadDetails.quietThreadAtom(selectedThreadDetailRef),
+      )?.projection;
+      const subagents = projection
+        ? responseSubagents(
+            projection,
+            response.itemId,
+            (child) =>
+              appAtomRegistry.get(
+                environmentThreadShells.quietThreadShellAtom({
+                  environmentId: child.environmentId ?? props.environmentId,
+                  threadId: child.threadId,
+                }),
+              )?.title,
+          )
+        : [];
+      const record = responseContextRecord({ ...response, subagents });
+      const { text } = getComposerDraftSnapshot(composerDraftKey);
+      if (
+        !collectComposerContextReferences(text).some((ref) => ref.contextId === record.contextId)
+      ) {
+        const inserted = insertComposerDraftContext(
+          composerDraftKey,
+          {
+            text: formatComposerContextReference(record),
+            context: { version: 1, records: [record] },
+          },
+          { text, start: text.length, end: text.length },
+        );
+        if (!inserted) {
+          Dialog.alert(
+            gt`Could not add reply`,
+            gt`Remove a context item from the draft and try again.`,
+          );
+          return;
+        }
+      }
+      // The feed blurs the composer when the tap that pressed Reply ends.
+      requestAnimationFrame(() => {
+        const { length } = getComposerDraftSnapshot(composerDraftKey).text;
+        composerEditorRef.current?.focus();
+        composerEditorRef.current?.setSelection({ start: length, end: length });
+      });
+    },
+  );
 
   const handleUseArtifactTemplate = useStableCallback((template: CodexArtifactTemplate) => {
     const draftMessage =
@@ -1734,8 +1948,36 @@ function ThreadDetailBody(
 
   const handleScrollToEnd = () => {
     void Haptics.selectionAsync();
-    void scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false }).catch(() => {
-      freeze.set(false);
+    leaveFindMatch();
+    void scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false })
+      // At its end above the keyboard, the feed is where a lift would have put it. Android undoes
+      // the lift it recorded instead, so there the hold lasts until the keyboard is gone.
+      .then(() => {
+        if (Platform.OS === "ios") setHoldsFeedForFind(false);
+      })
+      .catch(() => {
+        freeze.set(false);
+      });
+  };
+
+  // Find places its match a little below the bar, which can leave the feed just short of its end.
+  const handleCloseFind = () => {
+    const state = listRef.current?.getState();
+    const scroll = state?.scroll ?? 0;
+    const distance = state?.distanceFromEnd ?? 0;
+    const restingDistance = distance - Math.max(0, liveKeyboardHeight - composerKeyboardOffset);
+    const finishAtEnd =
+      findHasFeed && restingDistance > 0 && restingDistance <= FIND_CLOSE_END_DISTANCE;
+    props.onCloseFind?.();
+    void KeyboardController.dismiss().then(() => {
+      const settled = listRef.current?.getState();
+      if (!finishAtEnd || !settled) return;
+      // Another field can keep the keyboard up for a while, so only a feed that neither moved nor
+      // grew in the meantime goes to its end.
+      if (Math.abs(settled.scroll - scroll) > 1 || settled.distanceFromEnd > distance + 1) return;
+      return scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false }).catch(() => {
+        freeze.set(false);
+      });
     });
   };
 
@@ -1855,8 +2097,16 @@ function ThreadDetailBody(
     freeze,
     anchorMessageId,
     openAtLastUserMessage,
-    jumpToMessageId: jumpMessageLoaded ? jumpMessageId : null,
-    onJumpedToMessage: () => finishThreadMessageJump(selectedThreadKey),
+    jumpToEntryId: jumpEntryLoaded ? jumpEntryId : null,
+    onJumpedToEntry: finishJump,
+    onUserScroll: leaveFindMatch,
+    holdsStillForKeyboard: holdsFeedForFind,
+    findEntryId: find.result?.match?.entryId,
+    topOverlayHeight: props.findOpen ? findBarHeight : 0,
+    // A native content inset already clears the header and the find bar.
+    jumpViewOffset: props.findOpen
+      ? (props.usesAutomaticContentInsets ? 0 : navigationHeaderHeight + findBarHeight) + 8
+      : undefined,
     contentInsetEndAdjustment: combinedContentInsetEndAdjustment,
     keyboardOffset: composerKeyboardOffset,
     sendingWithKeyboard,
@@ -1864,6 +2114,7 @@ function ThreadDetailBody(
     contentBottomInset: questionInFlow
       ? 0
       : estimatedOverlayHeight +
+        floatingBottomInset +
         (showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : FEED_END_GAP),
     contentMaxWidth,
     historyControls: props.historyControls,
@@ -1874,6 +2125,9 @@ function ThreadDetailBody(
     onIsAtEndChange: setIsAtEnd,
     skills: selectedProviderSkills,
     onCiteAssistantText: canCiteAssistantText ? handleCiteAssistantText : undefined,
+    onReplyToResponse: canCiteAssistantText ? handleReplyToResponse : undefined,
+    rewindTargets: rewind.targets,
+    onRewindMessage: rewind.onRewind,
     onAttachPreviewFile:
       props.canOperateThread &&
       !isProviderSubagent &&
@@ -1956,7 +2210,9 @@ function ThreadDetailBody(
       {showContent ? (
         <KeyboardStickyView
           enabled={keyboardStickyEnabled}
-          pointerEvents="box-none"
+          pointerEvents={composerStepsAside ? "none" : "box-none"}
+          accessibilityElementsHidden={composerStepsAside}
+          importantForAccessibility={composerStepsAside ? "no-hide-descendants" : "auto"}
           style={
             questionInFlow
               ? {
@@ -1964,7 +2220,14 @@ function ThreadDetailBody(
                   marginRight: controlInsets.right,
                   marginBottom: controlInsets.bottom,
                 }
-              : { position: "absolute", bottom: 0, left: 0, right: 0, top: 0 }
+              : {
+                  position: "absolute",
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  opacity: composerStepsAside ? 0 : 1,
+                }
           }
           offset={{ closed: 0, opened: composerKeyboardOffset }}
         >
@@ -2351,7 +2614,7 @@ function ThreadDetailBody(
                                 ? gt`Starting the task…`
                                 : null
                         }
-                        interactionLocked={props.draftMode?.interactionLocked}
+                        interactionLocked={rewind.busy || props.draftMode?.interactionLocked}
                         draftKey={props.composerDraftKey ?? undefined}
                         followUpBehavior={
                           props.activePendingApprovals.length > 0 &&
@@ -2403,6 +2666,19 @@ function ThreadDetailBody(
           {...(canResumeGoal ? { onResume: () => void runGoalCommand("/goal resume") } : {})}
           {...(canClearGoal ? { onClear: () => void runGoalCommand("/goal clear") } : {})}
         />
+      ) : null}
+      {showContent && props.findOpen ? (
+        <View
+          className="absolute left-0 right-0"
+          style={{ top: navigationHeaderHeight }}
+          onLayout={(event) => setFindBarHeight(event.nativeEvent.layout.height)}
+        >
+          <ThreadFindBar
+            find={find}
+            onFocusChange={handleFindFocusChange}
+            onClose={handleCloseFind}
+          />
+        </View>
       ) : null}
     </View>
   );

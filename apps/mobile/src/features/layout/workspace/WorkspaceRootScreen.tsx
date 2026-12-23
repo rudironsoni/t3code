@@ -1,6 +1,4 @@
 import { WorkspaceNoTabs } from "./WorkspaceNoTabs";
-import { isSharedSlotTab } from "./navigation-tab-order";
-import { SharedSlotTitle } from "./SharedSlotTitle";
 import { WORKSPACE_TAB_LABELS, useEnabledNavigationTabs } from "./navigation-tabs";
 import { WorkspaceExtraTab } from "./WorkspaceExtraTab";
 import { WorkspaceSettingsList } from "../../settings/SettingsRouteScreen";
@@ -75,14 +73,10 @@ function WorkspaceRootTitle(props: {
     <View style={{ width: maxWidth, minHeight: 32, justifyContent: "center" }}>
       <WorkspaceConnectionTitle
         brand={
-          !settingsOpen && isSharedSlotTab(state.selectedTab) ? (
-            <SharedSlotTitle tab={state.selectedTab} />
-          ) : (
-            <CompactBrandTitle
-              accessibilityLabel={gt`${{ product: "T3 Code" }}, ${{ title: tabTitle }}`}
-              fit
-            />
-          )
+          <CompactBrandTitle
+            accessibilityLabel={gt`${{ product: "R3 Code" }}, ${{ title: tabTitle }}`}
+            fit
+          />
         }
         maxWidth={maxWidth}
         onPress={props.onOpenEnvironments}
@@ -120,6 +114,14 @@ function WorkspaceRootContent() {
   // Settings is a workspace tab too; its list takes the place of the selected tab's.
   const settingsOpen = workspace.settingsOpen;
   const headerOnly = use(NativeWorkspaceTabActivityContext)?.headerOnly === true;
+  // Beside the JS sidebar Home is an empty detail with a clear bar (see `HomeRouteScreen`). Header
+  // options merge and nothing restores them, so their owners clear and refill the bar themselves.
+  const emptyDetail =
+    layout.usesSplitView &&
+    primaryColumn === null &&
+    !settingsOpen &&
+    enabled.length > 0 &&
+    state.selectedTab === "threads";
   const renderHeaderTitle = () => (
     <WorkspaceRootTitle
       columnWidth={width}
@@ -164,16 +166,19 @@ function WorkspaceRootContent() {
           optionsVersion={[
             settingsOpen,
             state.selectedTab,
-            width,
+            // Only the brand title uses the width; writing a clear bar again would drop its New task.
+            emptyDetail ? null : width,
             sidebarNavigation,
             enabled.length,
           ]}
           options={{
-            title: settingsOpen
-              ? gt`Settings`
-              : enabled.length
-                ? m(TAB_TITLES[state.selectedTab])
-                : gt({ context: "screen title when every navigation tab is hidden" })`Navigation`,
+            title: emptyDetail
+              ? ""
+              : settingsOpen
+                ? gt`Settings`
+                : enabled.length
+                  ? m(TAB_TITLES[state.selectedTab])
+                  : gt({ context: "screen title when every navigation tab is hidden" })`Navigation`,
             headerShown: true,
             headerTransparent: NATIVE_LIQUID_GLASS_SUPPORTED,
             headerStyle: NATIVE_LIQUID_GLASS_SUPPORTED
@@ -186,8 +191,9 @@ function WorkspaceRootContent() {
             unstable_headerLeftItems: () => [],
             // Beside a detail column the tab bar names the tab and the detail header the page,
             // so the sidebar keeps the brand.
-            headerTitle:
-              sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab))
+            headerTitle: emptyDetail
+              ? ""
+              : sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab))
                 ? renderHeaderTitle
                 : undefined,
           }}
@@ -216,7 +222,11 @@ function WorkspaceRootContent() {
         ) : null}
         {enabled.length === 0 && !settingsOpen ? null : settingsOpen ||
           workspaceUsesColumns(state.selectedTab) ? (
-          <WorkspaceToolbar sidebar={sidebarNavigation} onNewTask={startNewTask} />
+          <WorkspaceToolbar
+            sidebar={sidebarNavigation}
+            emptyDetail={emptyDetail}
+            onNewTask={startNewTask}
+          />
         ) : (
           <WorkspaceSectionToolbar showCompose={state.selectedTab !== "usage"} />
         )}

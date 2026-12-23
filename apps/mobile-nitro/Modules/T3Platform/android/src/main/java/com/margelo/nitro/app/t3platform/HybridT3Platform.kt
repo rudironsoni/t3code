@@ -7,10 +7,12 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentCallbacks
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -95,6 +97,32 @@ class HybridT3Platform : HybridT3PlatformSpec() {
     Trace.beginSection(phase)
     Trace.endSection()
     Log.i(STARTUP_TAG, "phase=$phase t=${SystemClock.elapsedRealtime()}")
+  }
+
+  override fun fontScale(): Double =
+    AndroidHost.context.resources.configuration.fontScale.toDouble()
+
+  private var fontScaleCallbacks: ComponentCallbacks? = null
+
+  override fun setFontScaleListener(listener: Callback<(fontScale: Double) -> Unit>?) {
+    val context = AndroidHost.context.applicationContext
+    fontScaleCallbacks?.let(context::unregisterComponentCallbacks)
+    fontScaleCallbacks = null
+    if (listener == null) return
+    var current = context.resources.configuration.fontScale
+    val callbacks =
+      object : ComponentCallbacks {
+        override fun onConfigurationChanged(newConfig: Configuration) {
+          if (newConfig.fontScale == current) return
+          current = newConfig.fontScale
+          listener.callAndForget(current.toDouble())
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun onLowMemory() {}
+      }
+    context.registerComponentCallbacks(callbacks)
+    fontScaleCallbacks = callbacks
   }
 
   override fun markLiveThreadShellSubmitted() {
@@ -321,7 +349,7 @@ class HybridT3Platform : HybridT3PlatformSpec() {
   override fun copyText(text: String) {
     mainHandler.post {
       val manager = AndroidHost.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-      manager?.setPrimaryClip(ClipData.newPlainText("T3 Code", text))
+      manager?.setPrimaryClip(ClipData.newPlainText("R3 Code", text))
     }
   }
 

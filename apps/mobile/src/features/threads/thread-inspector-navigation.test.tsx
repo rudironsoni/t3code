@@ -28,6 +28,7 @@ vi.mock("@react-navigation/native", async () => {
   };
 });
 
+import { InspectorTabWindowContext } from "../layout/inspector-bar-store";
 import {
   fileReturnToThread,
   useOpenThreadInspector,
@@ -43,7 +44,12 @@ const { StackRouter, StackActions } = requireNavigation("@react-navigation/route
   StackActions: typeof import("@react-navigation/native").StackActions;
 };
 
-function setup(fromAgents: boolean, fullscreen = false, inspectorSupported = true) {
+function setup(
+  fromAgents: boolean,
+  fullscreen = false,
+  inspectorSupported = true,
+  inTabWindow = false,
+) {
   harness.inspectorSupported = inspectorSupported;
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const router = StackRouter({});
@@ -97,7 +103,13 @@ function setup(fromAgents: boolean, fullscreen = false, inspectorSupported = tru
     return null;
   }
   const root = createRoot(document.createElement("div"));
-  act(() => root.render(<Probe />));
+  act(() =>
+    root.render(
+      <InspectorTabWindowContext value={inTabWindow}>
+        <Probe />
+      </InspectorTabWindowContext>,
+    ),
+  );
   return {
     source,
     parentKey,
@@ -145,6 +157,33 @@ it("opens a subagent from the Agents sheet without replacing the parent thread",
   expect(screen.state.routes.at(-1)).toMatchObject({
     key: screen.parentKey,
     params: { ...screen.source, inspector },
+  });
+});
+
+it("opens a thread's previews in its panel window where there is no column, but not its threads", () => {
+  using screen = setup(false, false, false);
+  const terminal = { type: "terminal", ...screen.source } as const;
+  expect(screen.open(terminal)).toBe(true);
+  expect(screen.state.routes.at(-1)).toMatchObject({
+    key: screen.parentKey,
+    params: { ...screen.source, inspector: terminal },
+  });
+  expect(screen.open({ type: "thread", ...screen.source, threadId: "child" })).toBe(false);
+});
+
+it("keeps a thread opened from a list in a phone's panel window, remembering the list", () => {
+  using screen = setup(false, false, false, true);
+  const sideChat = {
+    type: "thread",
+    ...screen.source,
+    threadId: "side-chat",
+    from: "side-chats",
+  } as const;
+  expect(screen.open(sideChat)).toBe(true);
+  expect(screen.state.routes.map((route) => route.name)).toEqual(["Home", "Thread"]);
+  expect(screen.state.routes.at(-1)).toMatchObject({
+    key: screen.parentKey,
+    params: { ...screen.source, inspector: sideChat },
   });
 });
 

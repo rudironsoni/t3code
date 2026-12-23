@@ -75,7 +75,7 @@ struct SubscriptionUsageTimelineProvider: AppIntentTimelineProvider {
     ).sorted()
 
     let dates = [nowMs] + deadlines
-    let refreshLabel = payload.text?.refresh ?? "Open T3 to refresh"
+    let refreshLabel = payload.text?.refresh ?? "Open R3 Code Nitro to refresh"
     let entries = dates.map { timestampMs -> SubscriptionUsageEntry in
       var entryPayload = payload
       entryPayload.providers = payload.providers.map { provider in
@@ -155,29 +155,29 @@ private struct SubscriptionUsageWidgetView: View {
       ?? Color(hex: appearance == .light ? "#dc2626" : "#fca5a5")
 
     let text = props?.text
-    let refreshText = text?.refresh ?? "Open T3 to refresh"
+    let refreshText = text?.refresh ?? "Open R3 Code Nitro to refresh"
     let noSessionText = text?.noSessionLimit ?? "No session limit reported"
     let noWeeklyText = text?.noWeeklyLimit ?? "No weekly limit reported"
     let subscriptionRemainingText = text?.subscriptionRemaining ?? "Subscription remaining"
     let percentLeftTemplate = text?.percentLeft ?? "{remaining}% left"
     let notApplicableText = text?.notApplicable ?? "N/A"
-    let openAppText = text?.openApp ?? "Open T3"
+    let openAppText = text?.openApp ?? "Open R3 Code Nitro"
     let noLimitsText = text?.noLimits ?? "No subscription limits available."
     let asOfTemplate = text?.asOf ?? "As of {time}"
-    let tapToConnectText = text?.tapToConnect ?? "Tap to connect in T3"
+    let tapToConnectText = text?.tapToConnect ?? "Tap to connect in R3 Code Nitro"
     let moreInApp = text?.moreInApp ?? [:]
 
     let providers = props?.providers ?? [
       SubscriptionUsageProvider(
         name: "Codex",
-        detail: "Open T3 to connect",
+        detail: "Open R3 Code Nitro to connect",
         windows: [],
         expiresAt: 0,
         totalWindows: 0
       ),
       SubscriptionUsageProvider(
         name: "Claude",
-        detail: "Open T3 to connect",
+        detail: "Open R3 Code Nitro to connect",
         windows: [],
         expiresAt: 0,
         totalWindows: 0
@@ -245,11 +245,13 @@ private struct SubscriptionUsageWidgetView: View {
       }
 
       if !accessory {
+        let connected = (props?.checkedAt ?? 0) > 0
         Spacer(minLength: 0)
         Text(footerText(checkedAt: props?.checkedAt ?? 0, asOfTemplate: asOfTemplate, tapToConnect: tapToConnectText))
           .font(.caption2)
           .foregroundStyle(secondaryColor)
-          .lineLimit(1)
+          .lineLimit(connected ? 1 : 3)
+          .minimumScaleFactor(connected ? 1 : 0.8)
       }
     }
     .widgetURL(deepLinkURL)
@@ -335,10 +337,11 @@ private struct SubscriptionUsageWidgetView: View {
 
     if accessory {
       VStack(alignment: .leading, spacing: 2) {
-        HStack(spacing: 4) {
+        HStack(spacing: tightest == nil ? 1 : 4) {
           Text(tightest != nil ? "\(provider.name) · \(tightest!.label)" : provider.name)
             .font(.caption.weight(.semibold))
             .lineLimit(1)
+            .layoutPriority(tightest == nil ? 2 : 0)
             .foregroundStyle(primaryColor)
           Spacer(minLength: 2)
           Text(
@@ -348,6 +351,8 @@ private struct SubscriptionUsageWidgetView: View {
           )
           .font(.caption.weight(.semibold))
           .lineLimit(1)
+          .minimumScaleFactor(tightest == nil ? 0.8 : 1)
+          .allowsTightening(tightest == nil)
           .layoutPriority(1)
           .foregroundStyle(primaryColor)
         }
@@ -368,7 +373,8 @@ private struct SubscriptionUsageWidgetView: View {
           Text(detail == subscriptionRemainingText ? " " : detail)
             .font(.caption2)
             .foregroundStyle(secondaryColor)
-            .lineLimit(1)
+            .lineLimit(shown.isEmpty ? 2 : 1)
+            .minimumScaleFactor(shown.isEmpty ? 0.8 : 1)
         }
 
         ForEach(shown) { window in
@@ -410,10 +416,11 @@ private struct SubscriptionUsageWidgetView: View {
         }
 
         if !compact && !stale && hiddenCount > 0 {
-          Text(moreInApp[String(hiddenCount)] ?? "\(hiddenCount) more in T3")
+          Text(moreInApp[String(hiddenCount)] ?? "\(hiddenCount) more in R3 Code Nitro")
             .font(.caption2)
             .foregroundStyle(secondaryColor)
             .lineLimit(1)
+            .minimumScaleFactor(0.8)
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
