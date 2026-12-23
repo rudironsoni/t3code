@@ -26,6 +26,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { cn } from "../../lib/cn";
+import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { useChildThreadInputs } from "../../state/entities";
 import { useLinkedThreadReach } from "../../state/linkedThread";
@@ -43,6 +44,7 @@ import { useSubagentElapsed } from "./ThreadAgentsSheet";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 import { ThreadCommandOutput, useCommandOutputStreaming } from "./thread-command-output";
 import { CommandCodeText } from "./thread-work-log";
+import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
 function AgentElapsed({ subagent }: { subagent: Parameters<typeof useSubagentElapsed>[0] }) {
@@ -64,6 +66,7 @@ export function ThreadBackgroundWorkSheet({
   const isInspector = shownAs === "inspector";
   const navigation = useNavigation();
   const openLinkedRead = useOpenLinkedThreadRead();
+  const openInspector = useOpenThreadInspector();
   const insets = useSafeAreaInsets();
   const gt = useGT();
   const m = useMessages();
@@ -126,14 +129,24 @@ export function ThreadBackgroundWorkSheet({
   const openThread = (child: SubagentThreadTarget, title: string) => {
     void Haptics.selectionAsync();
     if (child.linked !== undefined) {
-      openLinkedRead(child, child.linked, title, { source: target, replace: !isInspector });
+      openLinkedRead(child, child.linked, title, {
+        source: target,
+        replace: !isInspector,
+        ...(isInspector ? { from: "background" as const } : {}),
+      });
       return;
     }
     const params = { environmentId: child.environmentId, threadId: child.threadId };
+    if (isInspector && openInspector(target, { type: "thread", ...params, from: "background" })) {
+      return;
+    }
     navigation.dispatch(
       isInspector ? StackActions.push("Thread", params) : StackActions.replace("Thread", params),
     );
   };
+  // In the panel its bar appears after it mounts; a scroll view registered with that bar keeps its
+  // inset from animating in as the bar arrives.
+  const Scroll = isInspector ? NativeScrollView : ScrollView;
   return (
     <View collapsable={false} className={isInspector ? "flex-1 bg-screen" : "flex-1 bg-sheet"}>
       {isInspector ? (
@@ -142,7 +155,7 @@ export function ThreadBackgroundWorkSheet({
         <SheetHeader title={gt`Background work`} onClose={() => navigation.goBack()} />
       )}
       <ScreenContent>
-        <ScrollView
+        <Scroll
           nestedScrollEnabled
           className="flex-1"
           contentInsetAdjustmentBehavior="automatic"
@@ -307,7 +320,7 @@ export function ThreadBackgroundWorkSheet({
               )}
             </View>
           ) : null}
-        </ScrollView>
+        </Scroll>
       </ScreenContent>
     </View>
   );
