@@ -12,10 +12,8 @@ import {
   useNativeLayoutMetrics,
   useNativeColumnLayoutMetrics,
 } from "../../native/native-layout-metrics";
-import {
-  WORKSPACE_DOCK,
-  workspaceSearchBottomClearance,
-} from "../layout/workspace/workspace-tabs-state";
+import { workspaceSearchBottomClearance } from "../layout/workspace/workspace-tabs-state";
+import { usePhoneSidebarBarTop } from "../layout/workspace/useSystemWorkspaceTabBar";
 import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
@@ -28,8 +26,6 @@ import {
   readThreadUndoNotice,
   useThreadUndoNotice,
 } from "./thread-undo-notice";
-
-const PHONE_SIDEBAR_BAR_TOP = WORKSPACE_DOCK.height + WORKSPACE_DOCK.bottomGap + 28;
 
 /**
  * The bottom notice slot: an undo while one is offered, then the machine load pill, then a store
@@ -62,7 +58,8 @@ export function ThreadUndoNotice(props: {
     deviceType === "phone" &&
     workspace !== null;
   // The phone's sidebar list runs under the tab bar that floats over it.
-  const sidebarBarTop = phoneSidebar ? PHONE_SIDEBAR_BAR_TOP : 0;
+  const phoneBarTop = usePhoneSidebarBarTop();
+  const sidebarBarTop = phoneSidebar ? phoneBarTop : 0;
   const keyboardHeight = phoneSidebar ? 0 : windowKeyboardHeight;
   const showsPill = notice === null && !hasSelectionBar;
   const horizontalInsets =
