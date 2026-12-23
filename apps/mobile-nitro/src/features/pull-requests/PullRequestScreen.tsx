@@ -1050,10 +1050,11 @@ export function PullRequestScreen() {
   const [rows] = useState(() => new ListDataSource<Rows>({ isContentEqualByType: rowContent }));
 
   // On new padding alone the list lays out only the rows on screen; UIKit prepares others ahead,
-  // which kept the old width and ran off the edge.
+  // which kept the old width and ran off the edge. New rows in the padding's own commit, so from a
+  // layout effect, lay out all of them.
   const sideInsets = insets.left + insets.right;
   // The native List owns its rows outside React; skip no-op snapshots and defer while scrolling.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const nowMinuteMs = Math.floor(Date.now() / 60_000) * 60_000;
     const submit = (next: Array<ListItem<Rows>>) => {
       const changed =
