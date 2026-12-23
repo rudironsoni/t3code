@@ -11,6 +11,7 @@ import { useAdaptiveWorkspaceLayout } from "../../features/layout/adaptive-works
 import {
   InspectorCloseContext,
   InspectorStripContext,
+  InspectorTabBackContext,
   InspectorTabWindowContext,
 } from "../../features/layout/inspector-bar-store";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
@@ -96,7 +97,8 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
   const closeInspector = use(InspectorCloseContext);
   const inspectorStrip = use(InspectorStripContext);
   // A phone's tab window fills the screen, so it goes back to the chat from the leading edge.
-  const tabWindow = closeInspector !== null && use(InspectorTabWindowContext);
+  const tabWindow =
+    closeInspector !== null && use(InspectorTabWindowContext) && use(InspectorTabBackContext);
   // A side panel's tabs stand in for the pane's title, so the panel keeps one bar.
   const ownTitleContent =
     closeInspector !== null && inspectorStrip ? inspectorStrip : props.titleContent;
