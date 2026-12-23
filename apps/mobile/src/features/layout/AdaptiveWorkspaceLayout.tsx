@@ -194,7 +194,7 @@ export function Inspector(props: {
   };
   const focusedRef = useRef(false);
   const deactivateRef = useRef<(() => void) | null>(null);
-  // The page opened from this panel that it stays beside, while that page is on top.
+  // The page opened from this panel that it stays beside, kept while something covers that page.
   const heldByRef = useRef<string | null>(null);
 
   const syncRegistration = useEffectEvent(() => {
@@ -213,25 +213,25 @@ export function Inspector(props: {
     const above =
       route === undefined ? undefined : panelPageAbove(navigation?.getState(), route.key);
     if (above === undefined) return false;
-    if (heldByRef.current !== above) {
+    if (heldByRef.current !== above || !focusedRef.current) {
       heldByRef.current = above;
+      focusedRef.current = true;
       syncRegistration();
     }
     return true;
   };
-  // An overlay (a maximized thread, a sheet) blurs the route but leaves it the visible workspace
-  // page, so the column stays registered and the sidebar doesn't shift behind the overlay.
-  const handleBlur = useEffectEvent(() => {
-    if (route !== undefined && visibleWorkspaceRoute === route.key) return;
+  // Blurred, or the page above changed: a page opened from the panel holds it, also when it comes
+  // back on top from under a sheet without this route regaining focus. An overlay (a maximized
+  // thread, a sheet) over this route or its held page leaves that the visible workspace page, so
+  // the column stays registered and the sidebar doesn't shift behind the overlay.
+  const handleCovered = useEffectEvent(() => {
+    if (navigation?.isFocused()) return;
+    if (!focusedRef.current && heldByRef.current === null) return;
     if (holdForPageAbove()) return;
-    focusedRef.current = false;
-    syncRegistration();
-  });
-  // A page opened from the panel can be swapped for another or left for an unrelated one.
-  const handleStateWhileHeld = useEffectEvent(() => {
-    if (heldByRef.current === null || navigation?.isFocused()) return;
-    if (holdForPageAbove()) return;
-    heldByRef.current = null;
+    const shown =
+      visibleWorkspaceRoute !== null &&
+      (visibleWorkspaceRoute === route?.key || visibleWorkspaceRoute === heldByRef.current);
+    if (!focusedRef.current || shown) return;
     focusedRef.current = false;
     syncRegistration();
   });
@@ -247,8 +247,8 @@ export function Inspector(props: {
     };
     if (navigation.isFocused()) focus();
     const unsubscribeFocus = navigation.addListener("focus", focus);
-    const unsubscribeBlur = navigation.addListener("blur", handleBlur);
-    const unsubscribeState = navigation.addListener("state", handleStateWhileHeld);
+    const unsubscribeBlur = navigation.addListener("blur", handleCovered);
+    const unsubscribeState = navigation.addListener("state", handleCovered);
     return () => {
       unsubscribeFocus();
       unsubscribeBlur();
