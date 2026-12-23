@@ -332,6 +332,12 @@ internal class ReviewDiffCanvasDrawing(context: Context) {
     return length * asciiCharacterWidth
   }
 
+  /** How far into an unwrapped line its character at [end] starts. */
+  fun codeWidth(row: DiffRow, end: Int, style: DiffStyle): Float {
+    configureCodePaint(theme.text, 0, style)
+    return textPaint.measureText(row.content, 0, end.coerceIn(0, row.content.length))
+  }
+
   private fun measureRowWidth(row: DiffRow, tokens: List<DiffToken>?, style: DiffStyle): Float {
     if (row.kind == "hunk") {
       configureMonospacePaint(theme.hunkText, style.hunkFontSizePx, style.hunkFontWeight)
