@@ -1,6 +1,7 @@
 import { selectedNavigationTab, visibleNavigationTabs } from "./navigation-tab-order";
 import { requireNativeView } from "expo";
 import { useGT, useMessages } from "gt-react-native";
+import { use } from "react";
 import { View, useWindowDimensions, type NativeSyntheticEvent, type ViewProps } from "react-native";
 import { useControlTheme } from "../../../components/ui/useControlTheme";
 import { nativeSidebarColumnWidth } from "../../../lib/layout";
@@ -15,6 +16,7 @@ import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
 import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
 import { useWorkspaceCompose } from "./useWorkspaceCompose";
 import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
+import { SidePanelContext } from "../side-panel";
 
 const NativeSidebarTabBar = requireNativeView<
   ViewProps & {
@@ -53,6 +55,10 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
   const compose = useWorkspaceCompose();
   // Floating tabs carry compose beside them, and keep its room when it's gone so the tabs hold still.
   const compact = useFloatingWorkspaceTabs();
+  // UIKit keeps 21 points beside the tabs. On the narrowest phones the list's panel can't spare
+  // them and this bar's own margins, or five tabs get less room than their icons.
+  const panel = use(SidePanelContext);
+  const tight = compact && panel !== null && panel.width < 300;
   // A split view keeps compose in its sidebar, beside the tabs, and never in the detail column.
   const sidebarPicker = useSidebarWorkspaceTabs() === "picker";
   const sidebarCompose = sidebarPicker || (deviceType === "pad" && layout.usesSplitView);
@@ -100,9 +106,13 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
         style={{
           position: "absolute",
           bottom: 0,
-          left: compact ? 8 : 0,
+          left: compact ? (tight ? -8 : 8) : 0,
           maxWidth: layout.variant === "medium" && !sidebarCompose ? 280 : undefined,
-          right: compact ? 12 + (onCompose ? 0 : 64) : sidebarCompose && !onCompose ? 74 : 0,
+          right: compact
+            ? (tight ? 2 : 12) + (onCompose ? 0 : 64)
+            : sidebarCompose && !onCompose
+              ? 74
+              : 0,
           height: 128,
         }}
       />

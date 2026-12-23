@@ -2,6 +2,7 @@ import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/n
 import { useCallback } from "react";
 import { BackHandler, Keyboard, Platform } from "react-native";
 import { returnToAndroidWorkspaceList } from "../../../lib/android-workspace-navigation";
+import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 
 export function useWorkspaceBackNavigation() {
   const navigation = useNavigation();
@@ -14,16 +15,18 @@ export function useWorkspaceBackNavigation() {
 
 export function useAndroidWorkspaceBack() {
   const goBack = useWorkspaceBackNavigation();
+  const { closeThreadList } = useAdaptiveWorkspaceLayout();
   useFocusEffect(
     useCallback(() => {
       if (Platform.OS !== "android") return;
       const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
         if (Keyboard.isVisible()) Keyboard.dismiss();
-        else goBack();
+        // Here rather than in a listener of its own: this one is newer after a sheet closes.
+        else if (!closeThreadList()) goBack();
         return true;
       });
       return () => subscription.remove();
-    }, [goBack]),
+    }, [goBack, closeThreadList]),
   );
   return goBack;
 }
