@@ -1,11 +1,11 @@
 import { createContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { BackHandler, Platform, StyleSheet, View } from "react-native";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
-import { FloatingFooterContext } from "./floating-footer-context";
 
 import { PaneContext } from "../../components/ui/Pane";
 import { PaneSheet } from "../../components/ui/PaneSheet";
 import { RoutedFormSheetContext } from "../../components/ui/RoutedFormSheetContext";
+import { InspectorTabWindowContext } from "./inspector-bar-store";
 import { InspectorPanes, InspectorTabPanes } from "./inspector-host";
 import type { InspectorContent } from "./inspector-panes";
 
@@ -16,8 +16,8 @@ import type { InspectorContent } from "./inspector-panes";
 export const InspectorSheetContext = createContext<((then?: () => void) => void) | null>(null);
 
 /**
- * The inspector where the window has no column for it. Its panes draw their own bars. With a
- * footer (a phone thread's dock) they are tabs filling the screen in place; otherwise a sheet.
+ * The inspector where the window has no column for it. Its panes draw their own bars. With a tab
+ * strip (a phone thread's surfaces) they are tabs filling the window; otherwise a sheet.
  */
 export function WorkspaceInspectorSheet(props: {
   readonly open: boolean;
@@ -26,7 +26,7 @@ export function WorkspaceInspectorSheet(props: {
   /** The route the content belongs to: the tabs keep their panes until it changes. */
   readonly routeKey: string | undefined;
 }) {
-  if (props.content?.footer) {
+  if (props.content?.strip) {
     return (
       <InspectorTabs
         open={props.open}
@@ -40,8 +40,8 @@ export function WorkspaceInspectorSheet(props: {
 }
 
 /**
- * The panes as tabs over the whole window, with the footer floating at the bottom. Closing hides
- * them rather than unmounting, so returning to a tab finds it as it was.
+ * The panes as tabs over the whole window, the strip in their bar. Closing hides them rather than
+ * unmounting, so returning to a tab finds it as it was.
  */
 function InspectorTabs(props: {
   readonly open: boolean;
@@ -49,7 +49,6 @@ function InspectorTabs(props: {
   readonly content: InspectorContent;
   readonly routeKey: string | undefined;
 }) {
-  const insets = useSafeAreaInsets();
   const [mountedRoute, setMountedRoute] = useState<string | undefined | null>(
     props.open ? props.routeKey : null,
   );
@@ -70,8 +69,6 @@ function InspectorTabs(props: {
     props.onClose();
     then?.();
   };
-  const footer = props.content.footer;
-  const footerUnder = footer !== undefined && Platform.OS === "ios";
   return (
     <View
       className="bg-screen"
@@ -83,20 +80,11 @@ function InspectorTabs(props: {
       {/* Null while hidden, so panes that stream (Agents, Background work) can unmount. */}
       <InspectorSheetContext value={props.open ? close : null}>
         <RoutedFormSheetContext value={false}>
-          {/* iOS scrolls the panes under the floating footer, like the home tabs, with the footer
-              as their bottom inset; elsewhere they end above it. */}
-          <View style={{ flex: 1, marginBottom: footerUnder ? 0 : (footer?.height ?? 0) }}>
-            <SafeAreaInsetsContext
-              value={footer ? { ...insets, bottom: footerUnder ? footer.height : 0 } : insets}
-            >
-              <FloatingFooterContext value={footerUnder ? footer.height : 0}>
-                <PaneContext value="inspector">
-                  <InspectorTabPanes content={props.content} onClose={() => close()} />
-                </PaneContext>
-              </FloatingFooterContext>
-            </SafeAreaInsetsContext>
-          </View>
-          {footer?.render(close)}
+          <InspectorTabWindowContext value>
+            <PaneContext value="inspector">
+              <InspectorTabPanes content={props.content} onClose={() => close()} />
+            </PaneContext>
+          </InspectorTabWindowContext>
         </RoutedFormSheetContext>
       </InspectorSheetContext>
     </View>

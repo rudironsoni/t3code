@@ -1,6 +1,13 @@
 import { useGT } from "gt-react-native";
 import { use, useEffect, useRef, useState } from "react";
-import { Platform, Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  View,
+  type ScrollViewInstance,
+} from "react-native";
 
 import { AppText } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
@@ -13,10 +20,10 @@ import {
   useThreadSurfaceLabels,
   type ThreadPanelTabId,
   type ThreadPreviewTabId,
-  type ThreadSurfaceDockEntries,
+  type ThreadSurfaceEntries,
   type ThreadSurfaceId,
-} from "./ThreadSurfaceDock";
-import { THREAD_SURFACE_ICONS } from "./thread-surface-icons";
+} from "./thread-surfaces";
+import { THREAD_SURFACE_ICONS, threadSurfaceMenuIcon } from "./thread-surface-icons";
 
 /** A tab that shows one preview target rather than a kind of surface. */
 export interface ThreadPreviewTab {
@@ -26,13 +33,13 @@ export interface ThreadPreviewTab {
 }
 
 /**
- * The side panel's tabs, as on desktop: one per surface or preview opened, the open one closable,
+ * The thread panel's tabs, as on desktop: one per surface or preview opened, the open one closable,
  * and a + for the rest. It takes the place of the pane's title, so the panel keeps a single bar.
  */
 export function ThreadPanelTabStrip(props: {
   readonly tabs: ReadonlyArray<ThreadPanelTabId>;
   readonly active: ThreadPanelTabId;
-  readonly entries: ThreadSurfaceDockEntries;
+  readonly entries: ThreadSurfaceEntries;
   readonly previews: ReadonlyMap<ThreadPreviewTabId, ThreadPreviewTab>;
   readonly onClose: (id: ThreadPanelTabId) => void;
 }) {
@@ -50,10 +57,11 @@ export function ThreadPanelTabStrip(props: {
   // UIKit sizes a custom title to its content, so it gets the bar's width less the bar's buttons
   // and the gap UIKit keeps between the title and grouped items.
   const itemsWidth = use(HeaderItemsWidthContext);
+  // Beside the chat the strip spans the column; a phone's tab window spans the screen.
+  const { width: windowWidth } = useWindowDimensions();
+  const barWidth = panes.auxiliaryPaneVisible ? (panes.auxiliaryPaneWidth ?? 0) : windowWidth;
   const width =
-    itemsWidth === null
-      ? undefined
-      : Math.max(0, (panes.auxiliaryPaneWidth ?? 0) - itemsWidth - TITLE_ITEMS_GAP);
+    itemsWidth === null ? undefined : Math.max(0, barWidth - itemsWidth - TITLE_ITEMS_GAP);
   const [ownWidth, setOwnWidth] = useState(0);
   const [chips, setChips] = useState<ReadonlyMap<ThreadPanelTabId, TabFrame>>(new Map());
   const more = THREAD_SURFACE_ORDER.filter(
@@ -171,7 +179,7 @@ export function ThreadPanelTabStrip(props: {
           actions={more.map((id) => ({
             id,
             title: surfaceLabels[id],
-            ...(Platform.OS === "ios" ? { image: sfSymbol(id) } : {}),
+            ...(Platform.OS === "ios" ? { image: threadSurfaceMenuIcon(id) } : {}),
             attributes: { disabled: props.entries[id]?.disabled === true },
           }))}
           onPressAction={({ nativeEvent }) =>
@@ -226,11 +234,4 @@ function wholeTabs(
   const end = frames[last]!;
   // An open tab wider than the room shortens its name rather than pushing the bar's buttons.
   return { x, width: Math.min(end.x + end.width - x, Math.max(0, room)) };
-}
-
-// Menus take SF Symbols only; the diff icon is a drawn one.
-function sfSymbol(id: ThreadSurfaceId) {
-  if (id === "diffs") return "plus.forwardslash.minus";
-  const icon = THREAD_SURFACE_ICONS[id];
-  return typeof icon === "string" ? icon : icon.ios;
 }

@@ -1,6 +1,6 @@
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
-import type { ThreadSurfaceId } from "./ThreadSurfaceDock";
+import type { ThreadSurfaceId } from "./thread-surfaces";
 import type { ThreadInspectorTarget } from "./thread-inspector-navigation";
 
 export const THREAD_SURFACE_ICONS: Record<ThreadSurfaceId, AppSymbolName> = {
@@ -23,3 +23,10 @@ export const THREAD_PREVIEW_TAB_ICONS: Record<
 > = {
   pullRequest: PullRequestGlyph.pullRequest,
 };
+
+/** Menus take SF Symbols only; the diff icon is a drawn one. */
+export function threadSurfaceMenuIcon(id: ThreadSurfaceId) {
+  if (id === "diffs") return "plus.forwardslash.minus";
+  const icon = THREAD_SURFACE_ICONS[id];
+  return typeof icon === "string" ? icon : icon.ios;
+}
