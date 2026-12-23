@@ -1,5 +1,12 @@
-import { createContext, useEffect, useEffectEvent, useRef, useState } from "react";
-import { BackHandler, Keyboard, Platform, StyleSheet, View } from "react-native";
+import { createContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { BackHandler, Keyboard, Platform, StyleSheet, useWindowDimensions } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PaneContext } from "../../components/ui/Pane";
@@ -66,6 +73,38 @@ function InspectorTabs(props: {
       Keyboard.dismiss();
     };
   }, [props.open]);
+  // It looks pushed, so on iOS it goes back with a swipe from the leading edge, like a pushed
+  // screen. Only touches that start at the edge count, so diffs and the terminal keep their scrolling.
+  const { width } = useWindowDimensions();
+  const swipeX = useSharedValue(0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a window swiped away comes back in place when it is shown again
+  useLayoutEffect(() => {
+    if (props.open) swipeX.set(0);
+  }, [props.open, swipeX]);
+  const closeFromSwipe = useEffectEvent(() => props.onClose());
+  const endSwipe = useEffectEvent((translationX: number, velocityX: number) => {
+    const dismiss = translationX > width / 3 || velocityX > 800;
+    swipeX.set(
+      withTiming(dismiss ? width : 0, { duration: 220 }, (finished) => {
+        if (dismiss && finished) runOnJS(closeFromSwipe)();
+      }),
+    );
+  });
+  // A hidden window takes no touches, so the gesture needs no other guard.
+  const [swipeBack] = useState(() =>
+    Gesture.Pan()
+      .enabled(Platform.OS === "ios")
+      .hitSlop({ left: 0, width: 24 })
+      .activeOffsetX(12)
+      .failOffsetY([-16, 16])
+      .onUpdate((event) => {
+        swipeX.set(Math.max(0, event.translationX));
+      })
+      .onEnd((event) => {
+        runOnJS(endSwipe)(event.translationX, event.velocityX);
+      }),
+  );
+  const swipeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: swipeX.get() }] }));
   if (mountedRoute === null || mountedRoute !== props.routeKey) return null;
   // Nothing slides away, so a route opened from a tab can follow at once.
   const close = (then?: () => void) => {
@@ -73,27 +112,29 @@ function InspectorTabs(props: {
     then?.();
   };
   return (
-    <View
-      className="bg-screen"
-      accessibilityElementsHidden={!props.open}
-      accessibilityViewIsModal={props.open}
-      importantForAccessibility={props.open ? "auto" : "no-hide-descendants"}
-      pointerEvents={props.open ? "auto" : "none"}
-      // Not `display: "none"`, which destroys the native views: each scroll view would come back at
-      // offset zero instead of below the bar, with its first rows under the bar.
-      style={[StyleSheet.absoluteFill, { zIndex: 10, opacity: props.open ? 1 : 0 }]}
-    >
-      {/* Null while hidden, so panes that stream (Agents, Background work) can unmount. */}
-      <InspectorSheetContext value={props.open ? close : null}>
-        <RoutedFormSheetContext value={false}>
-          <InspectorTabWindowContext value>
-            <PaneContext value="inspector">
-              <InspectorTabPanes content={props.content} onClose={() => close()} />
-            </PaneContext>
-          </InspectorTabWindowContext>
-        </RoutedFormSheetContext>
-      </InspectorSheetContext>
-    </View>
+    <GestureDetector gesture={swipeBack}>
+      <Animated.View
+        className="bg-screen"
+        accessibilityElementsHidden={!props.open}
+        accessibilityViewIsModal={props.open}
+        importantForAccessibility={props.open ? "auto" : "no-hide-descendants"}
+        pointerEvents={props.open ? "auto" : "none"}
+        // Not `display: "none"`, which destroys the native views: each scroll view would come back at
+        // offset zero instead of below the bar, with its first rows under the bar.
+        style={[StyleSheet.absoluteFill, { zIndex: 10, opacity: props.open ? 1 : 0 }, swipeStyle]}
+      >
+        {/* Null while hidden, so panes that stream (Agents, Background work) can unmount. */}
+        <InspectorSheetContext value={props.open ? close : null}>
+          <RoutedFormSheetContext value={false}>
+            <InspectorTabWindowContext value>
+              <PaneContext value="inspector">
+                <InspectorTabPanes content={props.content} onClose={() => close()} />
+              </PaneContext>
+            </InspectorTabWindowContext>
+          </RoutedFormSheetContext>
+        </InspectorSheetContext>
+      </Animated.View>
+    </GestureDetector>
   );
 }
 
