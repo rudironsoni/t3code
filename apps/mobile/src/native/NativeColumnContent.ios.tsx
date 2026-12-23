@@ -1,13 +1,7 @@
 import { HeaderHeightContext } from "@react-navigation/elements";
 import { use, useState, type ReactNode } from "react";
 import { View, type ColorValue } from "react-native";
-import {
-  SafeAreaInsetsContext,
-  SafeAreaProvider,
-  SafeAreaView,
-  useSafeAreaInsets,
-} from "react-native-safe-area-context";
-import { FloatingFooterContext } from "../features/layout/floating-footer-context";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { NativeColumnLayoutMetricsContext } from "./native-layout-metrics";
 import type { NativeLayoutMetrics } from "../lib/reserved-regions";
 import { NativeLayoutObserver } from "./NativeLayoutObserver";
@@ -33,14 +27,8 @@ export function NativeColumnContent(props: {
     setMeasured(next);
     if (props.column !== undefined) shared?.publish(props.column, next);
   };
-  const columnMetrics =
-    measured ?? (props.column === undefined ? null : (shared?.byColumn.get(props.column) ?? null));
-  // This column measures its own safe area, so a floating footer above it is added here.
-  const footer = use(FloatingFooterContext);
   const metrics =
-    columnMetrics === null || footer <= columnMetrics.safeArea.bottom
-      ? columnMetrics
-      : { ...columnMetrics, safeArea: { ...columnMetrics.safeArea, bottom: footer } };
+    measured ?? (props.column === undefined ? null : (shared?.byColumn.get(props.column) ?? null));
   return (
     <View
       className={props.primary ? "flex-1 bg-drawer" : "flex-1 bg-screen"}
@@ -58,23 +46,12 @@ export function NativeColumnContent(props: {
             <NativeLayoutObserver onChange={onMetrics} />
             <NativeColumnLayoutMetricsContext value={metrics}>
               <HeaderHeightContext value={metrics?.safeArea.top ?? undefined}>
-                <FloatingFooterInsets footer={footer}>{props.children}</FloatingFooterInsets>
+                {props.children}
               </HeaderHeightContext>
             </NativeColumnLayoutMetricsContext>
           </View>
         </SafeAreaView>
       </SafeAreaProvider>
     </View>
-  );
-}
-
-// Panes that pad by `insets.bottom` scroll with UIKit's automatic inset, which already adds the
-// home indicator, so they get only the rest of the footer. `useContentBottomInset` gets all of it.
-function FloatingFooterInsets(props: { readonly footer: number; readonly children: ReactNode }) {
-  const insets = useSafeAreaInsets();
-  const bottom = props.footer - insets.bottom;
-  if (bottom <= insets.bottom) return props.children;
-  return (
-    <SafeAreaInsetsContext value={{ ...insets, bottom }}>{props.children}</SafeAreaInsetsContext>
   );
 }

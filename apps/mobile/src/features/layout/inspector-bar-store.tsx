@@ -6,6 +6,9 @@ export const InspectorCloseContext = createContext<(() => void) | null>(null);
 /** The side panel's tab strip, which takes the place of a pane's title in its bar. */
 export const InspectorStripContext = createContext<ReactNode>(null);
 
+/** Inside a phone's tab window, which fills the screen and goes back to the chat from its bar. */
+export const InspectorTabWindowContext = createContext(false);
+
 const NO_ROUTES: ReadonlyMap<string, object> = new Map();
 
 /** The options a pane's AppBar sets. External so a write re-renders the bar, not the pane. */
