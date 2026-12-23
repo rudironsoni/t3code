@@ -768,7 +768,7 @@ function ThreadRouteContent(
   const gt = useGT();
   const m = useMessages();
   const { layout, showInspector, toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
-  const { panes, fileInspector } = useWorkspacePaneState();
+  const { panes, fileInspector, inspectorSheetOpen } = useWorkspacePaneState();
   const onReconnectEnvironment = useRetryEnvironment();
   const {
     selectedThread,
@@ -1190,6 +1190,8 @@ function ThreadRouteContent(
     panelTab !== null &&
     !props.inspectorPresentation &&
     selectedThread !== null;
+  // On screen now: the tab window keeps its tabs after Back, but the chat is showing then.
+  const panelShown = panelOpen && (fileInspector.supported || inspectorSheetOpen);
   if (panelOpen) {
     const next = openThreadPanelTab(panelTabs, panelTab);
     if (next !== panelTabs) setPanelTabs(next);
@@ -1565,8 +1567,7 @@ function ThreadRouteContent(
   };
   // The header's panel button: closes an open panel, or reopens its last tab or the first surface.
   const togglePanel = () => {
-    const visible = panelInColumn ? panes.auxiliaryPaneVisible : panelOpen;
-    if (visible && panelTab !== null) {
+    if (panelShown) {
       toggleAuxiliaryPane();
       return;
     }
@@ -1859,7 +1860,7 @@ function ThreadRouteContent(
             title: surfaceLabels[id],
             icon: threadSurfaceMenuIcon(id),
             disabled: entry.disabled === true,
-            selected: panelOpen && panelTab === id,
+            selected: panelShown && panelTab === id,
             onPress: entry.onPress,
           },
         ];
@@ -1969,7 +1970,7 @@ function ThreadRouteContent(
               cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
               inspectorMode={inspectorMode}
               onOpenFilesInspector={handleOpenFilesInspector}
-              panel={surfaceEntries ? { open: panelOpen, onToggle: togglePanel } : undefined}
+              panel={surfaceEntries ? { open: panelShown, onToggle: togglePanel } : undefined}
               gitInDock={surfaceEntries?.diffs?.disabled === false}
               terminalInDock={surfaceEntries?.terminal?.disabled === false}
               onReturnToThread={props.onReturnToThread}
