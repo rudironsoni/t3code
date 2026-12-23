@@ -1,7 +1,6 @@
-import {
-  threadGroupRowLayout,
-  type ThreadGroupDestination,
-  type ThreadGroupRow,
+import type {
+  ThreadGroupDestination,
+  ThreadGroupRow,
 } from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
@@ -695,6 +694,8 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
   );
 });
 
+// THREAD_LIST_ROW_CONTENT_CLASS_NAME's py-2.5 at Uniwind's 14 pt rem.
+const SCREEN_CARD_TOP_PADDING = 8.75;
 const GROUP_RAIL_ELBOW_WIDTH = 8;
 const GROUP_RAIL_RADIUS = 4;
 
@@ -706,7 +707,10 @@ function ThreadGroupRail(props: {
   readonly end: boolean;
   readonly active: boolean;
   readonly sidebarPane: boolean;
+  /** Where the elbow meets the title line; the row's middle when unset. */
+  readonly elbowY?: number | undefined;
 }) {
+  const elbowY = props.elbowY ?? "50%";
   const color = props.sidebarPane ? "border-drawer-foreground" : "border-foreground";
   const opacity =
     useControlTheme().colorScheme === "dark"
@@ -734,7 +738,7 @@ function ThreadGroupRail(props: {
           style={{
             position: "absolute",
             left: 0,
-            top: "50%",
+            top: elbowY,
             marginTop: -GROUP_RAIL_RADIUS,
             bottom: 0,
             borderLeftWidth: 1,
@@ -748,7 +752,7 @@ function ThreadGroupRail(props: {
           left: 0,
           top: 0,
           width: GROUP_RAIL_ELBOW_WIDTH,
-          height: "50%",
+          height: elbowY,
           borderLeftWidth: 1,
           borderBottomWidth: 1,
           borderBottomLeftRadius: GROUP_RAIL_RADIUS,
@@ -1496,6 +1500,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly environmentLabel: string | null;
   readonly environmentMachine?: EnvironmentMachineKind;
   readonly rowLayout: SidebarRowLayout;
+  /** Folder rows show the configured card layout instead of one line. */
+  readonly folderRowsAsCards?: boolean;
   readonly threadSwipes?: ThreadSwipePreferences;
   readonly pane?: "screen" | "sidebar";
   readonly showTrailingDivider?: boolean;
@@ -1583,6 +1589,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const selectionMode = props.selectionMode === true;
   const multiSelected = selectionMode && props.multiSelected === true;
   const inFolder = variant === "folder";
+  const grouped = props.outline !== undefined;
+  // The folder setting decides for every folder row, so a grouped one matches its neighbors.
+  const asCard = inFolder ? props.folderRowsAsCards === true : variant === "card" || grouped;
 
   const { providerStack, providerIconUrl } = useMemo(() => {
     const provider = props.providers?.find(
@@ -1615,7 +1624,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const theme = useUniwindTheme();
   const sidebarPane = props.pane === "sidebar";
   const selected = props.selected === true;
-  const grouped = props.outline !== undefined;
   const rowAppearance = getThreadListRowAppearance(theme, sidebarPane, selected);
 
   const swipeContainerStyle =
@@ -2467,9 +2475,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       pointerEvents="none"
       importantForAccessibility="no-hide-descendants"
       className="justify-center"
-      style={
-        variant === "card" && !replacesProjectIcon ? { height: metrics.titleLineHeight } : undefined
-      }
+      style={asCard && !replacesProjectIcon ? { height: metrics.titleLineHeight } : undefined}
     >
       <View
         className={cn(
@@ -2499,9 +2505,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const cardContent = (
     <ThreadRowLines
       content={rowItemContent}
-      layout={
-        props.outline ? threadGroupRowLayout(props.outline.differences, rowLayout) : rowLayout
-      }
+      layout={rowLayout}
       projectIconReplacement={replacesProjectIcon ? selectionCheckbox : undefined}
       error={
         showsError
@@ -2647,10 +2651,25 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       else onSelectThread(thread);
     },
   });
+  const groupRail = grouped ? (
+    <ThreadGroupRail
+      end={props.groupEnd === true}
+      active={props.groupActive === true}
+      sidebarPane={sidebarPane}
+      elbowY={
+        asCard
+          ? (sidebarPane
+              ? THREAD_LIST_SIDEBAR_ROW_STYLE.paddingVertical
+              : SCREEN_CARD_TOP_PADDING) +
+            metrics.titleLineHeight / 2
+          : undefined
+      }
+    />
+  ) : null;
   // iOS exposes the menu around the row to VoiceOver, not the row, so both carry the actions.
   const rowAccessibility = (swipe?: ThreadSwipeAccessibility) => ({
     accessibilityActions: [
-      ...(variant === "card" || props.outline ? rowAccessibilityActions : slimAccessibilityActions),
+      ...(asCard ? rowAccessibilityActions : slimAccessibilityActions),
       ...(swipe?.accessibilityActions ?? []),
     ],
     onAccessibilityAction: (event: AccessibilityActionEvent) => {
@@ -2664,15 +2683,12 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     },
   });
   const rowContent = (close: () => void, accessibility?: ReturnType<typeof rowAccessibility>) =>
-    variant === "card" || props.outline ? (
+    asCard ? (
       <RowPressable
         key={`${thread.environmentId}:${thread.id}`}
         interactionClassName={rowAppearance.interactionClassName}
         interactionOpacity={rowAppearance.interactionOpacity}
-        className={cn(
-          rowBackgroundClassName,
-          grouped && "min-h-[44px] justify-center android:min-h-[48px]",
-        )}
+        className={cn(rowBackgroundClassName, grouped && "min-h-[44px] android:min-h-[48px]")}
         accessibilityHint={
           selectionMode ? selectionHint : props.preview ? undefined : gt`Opens the thread`
         }
@@ -2683,13 +2699,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         {...rowPress(close)}
         style={cardStyle}
       >
-        {grouped ? (
-          <ThreadGroupRail
-            end={props.groupEnd === true}
-            active={props.groupActive === true}
-            sidebarPane={sidebarPane}
-          />
-        ) : null}
+        {groupRail}
         {sidebarPane ? (
           selectableCardContent
         ) : (
@@ -2719,6 +2729,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         {...rowPress(close)}
         style={slimStyle}
       >
+        {groupRail}
         <View
           collapsable={false}
           style={syncDimmed ? SYNC_DIMMED_STYLE : undefined}
