@@ -9,6 +9,7 @@ import {
   useNavigationBuilder,
   useNavigationContainerRef,
   useRoute,
+  type NavigationState,
   type NavigatorTypeBagBase,
   type ParamListBase,
   type StackActionHelpers,
@@ -23,12 +24,30 @@ import type {
   NativeStackNavigatorProps,
   NativeStackTypeBag,
 } from "@react-navigation/native-stack";
-import { use, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import {
+  use,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ContextType,
+  type ReactNode,
+} from "react";
+import { Platform, StyleSheet, View } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, {
+  makeMutable,
+  runOnJS,
+  useAnimatedStyle,
+  withTiming,
+  type SharedValue,
+} from "react-native-reanimated";
 
 import { useHardwareBack } from "../../lib/backHandler";
 import { useMobileNavigationTheme } from "../../lib/useMobileNavigationTheme";
 import { WorkspaceSlotOptionsContext } from "../../native/v5-workspace-context";
+import { InspectorSwipeBackContext } from "../layout/inspector-swipe-back-context";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { useWorkspacePaneState } from "../layout/adaptive-workspace-context";
 import { PullRequestGuideStopScreen } from "./guide/PullRequestGuideScreen";
@@ -90,6 +109,108 @@ function useScreenBars(activeKey: string | undefined) {
   return slot;
 }
 
+interface PaneSwipe {
+  /** The screen being swiped away. Only it moves, so the one it uncovers never jumps. */
+  readonly routeKey: SharedValue<string | null>;
+  readonly x: SharedValue<number>;
+  readonly width: SharedValue<number>;
+}
+
+function swipeBackGesture(input: {
+  readonly topKey: string | undefined;
+  readonly enabled: boolean;
+  readonly swipe: PaneSwipe;
+  readonly inspectorSwipes: ContextType<typeof InspectorSwipeBackContext>;
+  readonly onDismissed: (routeKey: string) => void;
+}) {
+  const { topKey, enabled, swipe, inspectorSwipes, onDismissed } = input;
+  const pan = () => {
+    const gesture = Gesture.Pan()
+      .enabled(enabled)
+      .failOffsetY([-16, 16])
+      .onStart(() => {
+        swipe.x.set(0);
+        swipe.routeKey.set(topKey ?? null);
+      })
+      .onUpdate((event) => {
+        swipe.x.set(Math.max(0, event.translationX));
+      })
+      .onEnd((event) => {
+        const dismiss = event.translationX > swipe.width.get() / 3 || event.velocityX > 800;
+        swipe.x.set(
+          withTiming(dismiss ? swipe.width.get() : 0, { duration: 220 }, (finished) => {
+            if (dismiss && finished && topKey !== undefined) runOnJS(onDismissed)(topKey);
+          }),
+        );
+      });
+    // Neither swipe outranks the other by itself, and both would claim the touch at once.
+    return enabled ? gesture.blocksExternalGesture(...inspectorSwipes) : gesture;
+  };
+  // It needs more travel than a scroll view, so a sideways scroller wins its own drags, except
+  // from the leading edge.
+  const content = pan().activeOffsetX([-20, 20]);
+  const edge = pan().hitSlop({ left: 0, width: 24 }).activeOffsetX(8);
+  return Gesture.Race(edge, content);
+}
+
+/** On iOS a rightward swipe slides the top screen off the one under it, as on a pushed screen. */
+function useSwipeBack(
+  topKey: string | undefined,
+  canGoBack: boolean,
+  navigation: {
+    readonly getState: () => NavigationState;
+    readonly goBack: () => void;
+  },
+) {
+  const inspectorSwipes = use(InspectorSwipeBackContext);
+  const enabled = Platform.OS === "ios" && canGoBack;
+  // State rather than `useSharedValue`, which would have the compiler rebuild the gesture on every
+  // render, also in the middle of a swipe.
+  const [swipe] = useState((): PaneSwipe => ({
+    routeKey: makeMutable<string | null>(null),
+    x: makeMutable(0),
+    width: makeMutable(0),
+  }));
+  const onDismissed = (key: string) => {
+    const current = navigation.getState();
+    // The header's Back may have closed it while it was still sliding.
+    if (current.routes[current.index]?.key === key) navigation.goBack();
+  };
+  const gesture = swipeBackGesture({
+    topKey,
+    enabled,
+    swipe,
+    inspectorSwipes,
+    onDismissed,
+  });
+  return { enabled, gesture, swipe };
+}
+
+function PaneScreen(props: {
+  readonly routeKey: string;
+  readonly active: boolean;
+  readonly visible: boolean;
+  readonly swipe: PaneSwipe;
+  readonly children: ReactNode;
+}) {
+  const { active, routeKey, swipe } = props;
+  const swipeStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: swipe.routeKey.get() === routeKey ? swipe.x.get() : 0 }],
+  }));
+  return (
+    <Animated.View
+      // Flattening it when shown would move its mounted children, which crashes Android.
+      collapsable={false}
+      style={[StyleSheet.absoluteFill, { opacity: props.visible ? 1 : 0 }, swipeStyle]}
+      pointerEvents={active ? "auto" : "none"}
+      accessibilityElementsHidden={!active}
+      importantForAccessibility={active ? "auto" : "no-hide-descendants"}
+    >
+      {props.children}
+    </Animated.View>
+  );
+}
+
 /** A stack drawn in place: screens under the top one stay mounted, so going back finds them as left. */
 function PaneNavigator({
   id,
@@ -124,6 +245,7 @@ function PaneNavigator({
   });
   const activeKey = state.routes[state.index]?.key;
   const slot = useScreenBars(activeKey);
+  const swipeBack = useSwipeBack(activeKey, state.index > 0, navigation);
   const shown = use(PullRequestPaneShownContext);
   const wasShown = useRef(true);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an independent navigator never hears that its host lost focus, so its screens' focus effects are told here
@@ -135,22 +257,29 @@ function PaneNavigator({
   return (
     <NavigationContent>
       <WorkspaceSlotOptionsContext value={slot}>
-        {state.routes.map((route) => {
-          const active = route.key === activeKey;
-          return (
-            <View
-              key={route.key}
-              // Flattening it when shown would move its mounted children, which crashes Android.
-              collapsable={false}
-              style={[StyleSheet.absoluteFill, { opacity: active ? 1 : 0 }]}
-              pointerEvents={active ? "auto" : "none"}
-              accessibilityElementsHidden={!active}
-              importantForAccessibility={active ? "auto" : "no-hide-descendants"}
-            >
-              {descriptors[route.key]?.render()}
-            </View>
-          );
-        })}
+        <GestureDetector gesture={swipeBack.gesture}>
+          <View
+            collapsable={false}
+            style={StyleSheet.absoluteFill}
+            onLayout={(event) => swipeBack.swipe.width.set(event.nativeEvent.layout.width)}
+          >
+            {state.routes.map((route, index) => {
+              const active = route.key === activeKey;
+              return (
+                <PaneScreen
+                  key={route.key}
+                  routeKey={route.key}
+                  active={active}
+                  // The swipe uncovers the screen under the top one.
+                  visible={active || (swipeBack.enabled && index === state.index - 1)}
+                  swipe={swipeBack.swipe}
+                >
+                  {descriptors[route.key]?.render()}
+                </PaneScreen>
+              );
+            })}
+          </View>
+        </GestureDetector>
       </WorkspaceSlotOptionsContext>
     </NavigationContent>
   );
