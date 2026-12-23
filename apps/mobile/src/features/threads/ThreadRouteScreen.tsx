@@ -2035,6 +2035,9 @@ function ThreadRouteContent(
         onCloseSideChats={activity?.kind === "side-chats" ? hideActivity : undefined}
         onCloseBackground={activity?.kind === "background" ? hideActivity : undefined}
         onOpenAgentsInspector={props.inspectorPresentation ? undefined : handleOpenAgentsInspector}
+        onOpenBackgroundInspector={
+          props.inspectorPresentation ? undefined : handleOpenBackgroundInspector
+        }
         contentPresentation={contentPresentation}
         syncing={syncingMessages}
         screenTone={connectionTone(
