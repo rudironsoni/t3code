@@ -473,6 +473,8 @@ const threadVisitTracker = createThreadVisitTracker({
 const COMPOSER_HEIGHT_SETTLE_MS = 220;
 // Covers the rotation, the keyboard coming back after it, and the rows re-measuring.
 const FIND_TURN_SETTLE_MS = 1_000;
+// The keyboard controller counts a feed this close to its end as at it.
+const FIND_CLOSE_END_DISTANCE = 20;
 // Android's default long-press timeout, when a TextView starts its selection.
 const ANDROID_LONG_PRESS_MS = 400;
 const NO_RUN_STOP_ATOM = Atom.make<RunStopPresentation | null>(null).pipe(
@@ -1850,6 +1852,27 @@ function ThreadDetailBody(
       });
   };
 
+  // Find places its match a little below the bar, which can leave the feed just short of its end.
+  const handleCloseFind = () => {
+    const state = listRef.current?.getState();
+    const scroll = state?.scroll ?? 0;
+    const distance = state?.distanceFromEnd ?? 0;
+    const restingDistance = distance - Math.max(0, liveKeyboardHeight - composerKeyboardOffset);
+    const finishAtEnd =
+      findHasFeed && restingDistance > 0 && restingDistance <= FIND_CLOSE_END_DISTANCE;
+    props.onCloseFind?.();
+    void KeyboardController.dismiss().then(() => {
+      const settled = listRef.current?.getState();
+      if (!finishAtEnd || !settled) return;
+      // Another field can keep the keyboard up for a while, so only a feed that neither moved nor
+      // grew in the meantime goes to its end.
+      if (Math.abs(settled.scroll - scroll) > 1 || settled.distanceFromEnd > distance + 1) return;
+      return scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false }).catch(() => {
+        freeze.set(false);
+      });
+    });
+  };
+
   const showScrollToEndButton = !props.draftMode && contentPresentationKind === "ready" && !isAtEnd;
   const { themeAppearance, themeVariables } = useAppearancePreferences();
   const isDarkMode = themeAppearance === "dark";
@@ -2541,10 +2564,7 @@ function ThreadDetailBody(
           <ThreadFindBar
             find={find}
             onFocusChange={handleFindFocusChange}
-            onClose={() => {
-              Keyboard.dismiss();
-              props.onCloseFind?.();
-            }}
+            onClose={handleCloseFind}
           />
         </View>
       ) : null}
