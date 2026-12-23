@@ -537,6 +537,8 @@ export interface ThreadFeedProps {
   readonly jumpToEntryId?: string | null;
   readonly onJumpedToEntry?: () => void;
   readonly onUserScroll?: () => void;
+  /** Keeps a feed at its end where it is when the keyboard comes up, instead of lifting it. */
+  readonly holdsStillForKeyboard?: boolean;
   /** Space to leave above the entry jumped to, beyond the list's own content inset. */
   readonly jumpViewOffset?: number;
   /** Height of an overlay pinned under the bar, such as find's, that the first row must clear. */
@@ -4854,8 +4856,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       cancelled = true;
     };
   });
-  // Turning the device takes the keyboard's inset away and back, which can clamp the feed to its end
-  // and lift it from there, so a jump still in progress lands again once the keyboard is up.
+  // Without the keyboard's inset, a feed near its end can't scroll its last rows up to the top. That
+  // inset arrives with the keyboard, so a jump still in progress lands again once it is up.
   const [keyboardShows, setKeyboardShows] = useState(0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the keyboard settling while a jump is in progress
   useEffect(() => {
@@ -5657,7 +5659,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             // Android scrolls a tapped selectable message into view when it takes focus, which reads
             // as a user scroll and drops end following before the keyboard closes.
             scrollsChildToFocus={false}
-            keyboardLiftBehavior={props.sendingWithKeyboard ? "persistent" : "whenAtEnd"}
+            keyboardLiftBehavior={
+              props.sendingWithKeyboard
+                ? "persistent"
+                : props.holdsStillForKeyboard
+                  ? "never"
+                  : "whenAtEnd"
+            }
             // Seed the initial viewport before native onLayout.
             {...(viewportHeight > 0 && viewportWidth > 0
               ? { estimatedListSize: { height: viewportHeight, width: viewportWidth } }
