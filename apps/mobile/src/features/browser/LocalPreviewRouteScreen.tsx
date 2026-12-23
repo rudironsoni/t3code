@@ -35,16 +35,16 @@ export function LocalPreviewRouteScreen({ route }: LocalPreviewRouteScreenProps)
 
 /**
  * Another environment's localhost page rendered by this device's own webview, full screen or, with
- * `onMaximize`, in the inspector pane.
+ * `inPane`, in the inspector pane, whose bar carries Maximize.
  */
 export function LocalPreviewScreen(props: {
   readonly environmentId: EnvironmentId;
   readonly url: string;
   readonly onClose: () => void;
-  readonly onMaximize?: (url: string) => void;
+  readonly inPane?: boolean;
 }) {
   const m = useMessages();
-  const { environmentId, onMaximize } = props;
+  const { environmentId, inPane = false } = props;
   const gt = useGT();
   const initialUrl = forDevice(props.url);
   const environmentLabel =
@@ -85,12 +85,12 @@ export function LocalPreviewScreen(props: {
   return (
     // Full screen spans the Duo's rail, so it insets its own sides; the pane is inset already.
     <SafeAreaView
-      edges={onMaximize ? [] : ["left", "right"]}
+      edges={inPane ? [] : ["left", "right"]}
       style={{ flex: 1, backgroundColor: pageColor ?? themeVariables["--color-sheet-solid"] }}
     >
       <BrowserChrome
         scrollsUnderBar
-        inPane={onMaximize !== undefined}
+        inPane={inPane}
         holdExpanded={failed}
         bar={{
           url: current,
@@ -100,7 +100,6 @@ export function LocalPreviewScreen(props: {
           onBack: back,
           onReload: retry,
           onSubmit: open,
-          onMaximize: onMaximize ? () => onMaximize(current) : undefined,
           pageColor,
         }}
       >
