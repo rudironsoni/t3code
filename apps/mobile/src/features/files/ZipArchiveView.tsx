@@ -570,6 +570,7 @@ function ZipArchiveList(props: {
                 accessibilityLabel={gt`Filter files in ZIP`}
                 autoCapitalize="none"
                 autoCorrect={false}
+                disableFullscreenUI
                 placeholder={gt`${plural(
                   { count: fileCount },
                   {
