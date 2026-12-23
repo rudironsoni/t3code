@@ -1454,6 +1454,8 @@ function AdaptiveWorkspaceLayoutContent(
               panes={panes}
               content={workspaceInspector?.content}
               setAuxiliaryPaneWidth={setInspectorWidth}
+              maximizedWidth={iosPhone ? windowWidth : width}
+              maximizedLeadingInset={iosPhone ? leftInset : 0}
               onClose={dismissInspectorSheet}
               onClosed={handleWorkspaceInspectorClosed}
             />
