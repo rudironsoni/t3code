@@ -24,7 +24,11 @@ import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area
 import { PaneContext } from "../../components/ui/Pane";
 import { PaneSheet } from "../../components/ui/PaneSheet";
 import { RoutedFormSheetContext } from "../../components/ui/RoutedFormSheetContext";
-import { InspectorMaximizeContext, InspectorTabWindowContext } from "./inspector-bar-store";
+import {
+  InspectorMaximizeContext,
+  InspectorTabBackContext,
+  InspectorTabWindowContext,
+} from "./inspector-bar-store";
 import { InspectorPanes, InspectorTabPanes } from "./inspector-host";
 import type { InspectorContent } from "./inspector-panes";
 import { InspectorSwipeBackContext } from "./inspector-swipe-back-context";
@@ -181,16 +185,18 @@ function InspectorTabs(props: {
           >
             <RoutedFormSheetContext value={false}>
               <InspectorTabWindowContext value>
-                <PaneContext value="inspector">
-                  <InspectorSwipeBackContext value={swipeRefs}>
-                    <InspectorTabPanes
-                      content={props.content}
-                      // Drawn as the bar's back arrow, so it goes where the swipe goes.
-                      onClose={goBack}
-                      {...(back ? { activeStyle: swipeStyle } : {})}
-                    />
-                  </InspectorSwipeBackContext>
-                </PaneContext>
+                <InspectorTabBackContext value={back !== undefined || props.maximized}>
+                  <PaneContext value="inspector">
+                    <InspectorSwipeBackContext value={swipeRefs}>
+                      <InspectorTabPanes
+                        content={props.content}
+                        // Drawn as the bar's back arrow, so it goes where the swipe goes.
+                        onClose={goBack}
+                        {...(back ? { activeStyle: swipeStyle } : {})}
+                      />
+                    </InspectorSwipeBackContext>
+                  </PaneContext>
+                </InspectorTabBackContext>
               </InspectorTabWindowContext>
             </RoutedFormSheetContext>
           </InspectorMaximizeContext>

@@ -178,8 +178,9 @@ export function SidePanel(props: {
                 : "border-r border-border"
               : undefined
           }
+          // Not modal: the page under it is hidden from screen readers already, and the strip's
+          // close button beside it must stay reachable.
           accessibilityElementsHidden={!open}
-          accessibilityViewIsModal={coversPage}
           importantForAccessibility={open ? "auto" : "no-hide-descendants"}
           pointerEvents={open ? "auto" : "none"}
           style={[
