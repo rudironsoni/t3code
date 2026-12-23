@@ -13,6 +13,8 @@ export interface InspectorPane {
 export interface InspectorContent {
   readonly panes: ReadonlyArray<InspectorPane>;
   readonly active: string;
+  /** The route that declared the panes: they stay mounted while it does, beside a page it opened too. */
+  readonly owner?: string;
   /** A failed pane renders again when one of these changes. */
   readonly resetKeys?: ReadonlyArray<unknown>;
   /** The pane the active one was opened from, shown under it while a swipe goes back to it. */
