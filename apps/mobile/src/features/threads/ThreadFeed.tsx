@@ -101,7 +101,7 @@ import {
 } from "./worktree-setup-card";
 import * as Haptics from "expo-haptics";
 import { KeyboardAwareLegendList } from "@legendapp/list/keyboard";
-import { KeyboardController } from "react-native-keyboard-controller";
+import { KeyboardController, KeyboardEvents } from "react-native-keyboard-controller";
 import { useViewabilityAmount, type LegendListRef } from "@legendapp/list/react-native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { HandoffEndpoints } from "@t3tools/client-runtime/handoff";
@@ -533,6 +533,7 @@ export interface ThreadFeedProps {
   readonly anchorMessageId: MessageId | null;
   readonly jumpToEntryId?: string | null;
   readonly onJumpedToEntry?: () => void;
+  readonly onUserScroll?: () => void;
   /** Space to leave above the entry jumped to, beyond the list's own content inset. */
   readonly jumpViewOffset?: number;
   /** Height of an overlay pinned under the bar, such as find's, that the first row must clear. */
@@ -4799,6 +4800,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const landJump = useEffectEvent((index: number) => {
     const list = listRef.current;
     if (!list) return;
+    // The jump places the feed; a reflow's reading line must not move it afterwards.
+    reflowAnchorRef.current = null;
     let cancelled = false;
     const positioning =
       index === -1
@@ -4834,12 +4837,24 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       cancelled = true;
     };
   });
+  // Turning the device takes the keyboard's inset away and back, which can clamp the feed to its end
+  // and lift it from there, so a jump still in progress lands again once the keyboard is up.
+  const [keyboardShows, setKeyboardShows] = useState(0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the keyboard settling while a jump is in progress
+  useEffect(() => {
+    if (!jumpReady) return;
+    const subscription = KeyboardEvents.addListener("keyboardDidShow", () =>
+      setKeyboardShows((count) => count + 1),
+    );
+    return () => subscription.remove();
+  }, [jumpReady]);
+  const jumpGeometry = `${props.jumpViewOffset}:${topOverlayHeight}:${contentWidth}:${viewportHeight}:${keyboardShows}`;
   // A jump can unfold a run; keep end maintenance off until its position settles.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list to the jump target after the commit that rendered its row
   useEffect(() => {
     if (jumpIndex !== null) return landJump(jumpIndex);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A different entry at the same index is a new jump.
-  }, [jumpToEntryId, jumpIndex, props.jumpViewOffset, topOverlayHeight]);
+  }, [jumpToEntryId, jumpIndex, jumpGeometry]);
 
   const viewportRef = useRef<ViewInstance>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this feed so read aloud can scroll the word it reads into view
@@ -5634,6 +5649,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             }}
             onItemSizeChanged={handleItemSizeChanged}
             onScroll={handleScroll}
+            onUserScroll={props.onUserScroll}
             onScrollBeginDrag={(event) => {
               isDraggingRef.current = true;
               keyboardDismissDragOriginRef.current =
