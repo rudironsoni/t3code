@@ -15,6 +15,7 @@ import { BackHandler, View } from "react-native";
 import type { WorkspacePaneLayout } from "../../lib/layout";
 import { WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
 import { WorkspacePaneDivider } from "./workspace-pane-divider";
+import { InspectorMaximizeContext } from "./inspector-bar-store";
 import { InspectorTabPanes } from "./inspector-host";
 import type { InspectorContent } from "./inspector-panes";
 
@@ -30,6 +31,10 @@ export function WorkspaceInspectorPane(props: {
   readonly panes: WorkspacePaneLayout;
   readonly content: InspectorContent | undefined;
   readonly setAuxiliaryPaneWidth: (width: number) => void;
+  /** The width a maximized pane grows to, over the page and the sidebar. */
+  readonly maximizedWidth: number;
+  /** The window's inset on the far side, which a maximized pane keeps its content clear of. */
+  readonly maximizedLeadingInset?: number;
 }) {
   const gt = useGT();
   const { panes, setAuxiliaryPaneWidth } = props;
@@ -38,10 +43,28 @@ export function WorkspaceInspectorPane(props: {
   const inspectorVisible =
     inspectorSupported && panes.auxiliaryPaneVisible && (props.active ?? true);
   const resizeStartWidth = useRef(0);
+  // A pane's Maximize grows the column over the page and the sidebar, which keep their layout, and
+  // it stays over them until it has shrunk back into place.
+  const [maximized, setMaximized] = useState(false);
+  const [overlaid, setOverlaid] = useState(false);
+  if (maximized && !inspectorVisible) setMaximized(false);
+  if (maximized && !overlaid) setOverlaid(true);
+  const grow = useSharedValue(0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the Reanimated growth when a pane is maximized or restored
+  useEffect(() => {
+    grow.set(
+      withTiming(maximized ? 1 : 0, WORKSPACE_PANE_TIMING, (finished) => {
+        if (finished && !maximized) runOnJS(setOverlaid)(false);
+      }),
+    );
+  }, [maximized, grow]);
   // A thread opened from a list in the column goes back to that list, as in the phone's window.
-  const hasBack = inspectorVisible && props.content?.back !== undefined;
-  const goBack = useEffectEvent(() => props.content?.back?.go());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Android's back button while the column shows a pane opened from a list
+  // A maximized column is restored first.
+  const hasBack = inspectorVisible && (maximized || props.content?.back !== undefined);
+  const goBack = useEffectEvent(() =>
+    maximized ? setMaximized(false) : props.content?.back?.go(),
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Android's back button while the column is maximized or shows a pane opened from a list
   useEffect(() => {
     if (!hasBack) return;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -79,17 +102,21 @@ export function WorkspaceInspectorPane(props: {
     resizing,
   ]);
 
+  const { maximizedWidth } = props;
   const inspectorStyle = useAnimatedStyle(
     () => ({
       opacity: inspectorProgress.value,
       transform: [{ translateX: (1 - inspectorProgress.value) * 24 }],
-      width: renderedInspectorWidth.value,
+      width:
+        renderedInspectorWidth.value +
+        grow.value * Math.max(0, maximizedWidth - renderedInspectorWidth.value),
     }),
-    [],
+    [maximizedWidth],
   );
   // A hidden or resizing pane takes its width at once; a visible one eases with the column.
   const inspectorContentStyle = {
-    width: inspectorWidth ?? 0,
+    width: maximized ? maximizedWidth : (inspectorWidth ?? 0),
+    paddingLeft: maximized ? (props.maximizedLeadingInset ?? 0) : 0,
     transitionProperty: "width",
     transitionDuration:
       !inspectorVisible || resizing || reduceMotion ? 0 : WORKSPACE_PANE_TIMING.duration,
@@ -108,7 +135,7 @@ export function WorkspaceInspectorPane(props: {
 
   return (
     <>
-      {inspectorVisible ? (
+      {inspectorVisible && !overlaid ? (
         <WorkspacePaneDivider
           accessibilityLabel={gt`Resize detail pane`}
           currentWidth={inspectorWidth ?? 0}
@@ -120,7 +147,11 @@ export function WorkspaceInspectorPane(props: {
       ) : null}
       {inspectorSupported ? (
         <Animated.View
-          className="shrink-0 overflow-hidden"
+          className={
+            overlaid
+              ? "absolute inset-y-0 right-0 shrink-0 overflow-hidden bg-screen"
+              : "shrink-0 overflow-hidden"
+          }
           accessibilityElementsHidden={!inspectorVisible}
           collapsable={false}
           importantForAccessibility={inspectorVisible ? "auto" : "no-hide-descendants"}
@@ -131,7 +162,11 @@ export function WorkspaceInspectorPane(props: {
             {/* Swapped in place: a stack that re-attaches a pane gives it the wrong header inset.
                 The panes fill absolutely, so they need a box of their own. */}
             <View className="flex-1">
-              <InspectorTabPanes content={props.content} onClose={props.onClose} />
+              <InspectorMaximizeContext
+                value={{ maximized, toggle: () => setMaximized((current) => !current) }}
+              >
+                <InspectorTabPanes content={props.content} onClose={props.onClose} />
+              </InspectorMaximizeContext>
             </View>
           </Animated.View>
         </Animated.View>
