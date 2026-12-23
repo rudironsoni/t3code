@@ -4865,7 +4865,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     );
     return () => subscription.remove();
   }, [jumpReady]);
-  const jumpGeometry = `${props.jumpViewOffset}:${topOverlayHeight}:${contentWidth}:${viewportHeight}:${keyboardShows}`;
+  // An iPhone's bar changes height when it turns, which can reach the feed after its own new width.
+  const jumpGeometry = `${props.jumpViewOffset}:${anchorTopInset}:${contentWidth}:${viewportHeight}:${keyboardShows}`;
   // A jump can unfold a run; keep end maintenance off until its position settles.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list to the jump target after the commit that rendered its row
   useEffect(() => {
