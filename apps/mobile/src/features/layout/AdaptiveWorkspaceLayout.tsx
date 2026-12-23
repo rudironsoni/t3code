@@ -1257,6 +1257,7 @@ function AdaptiveWorkspaceLayoutContent(
             panes={panes}
             content={workspaceInspector?.content}
             setAuxiliaryPaneWidth={setInspectorWidth}
+            maximizedWidth={width}
             onClose={() => setFileInspectorPreferredVisible(false)}
             onClosed={handleWorkspaceInspectorClosed}
           />
