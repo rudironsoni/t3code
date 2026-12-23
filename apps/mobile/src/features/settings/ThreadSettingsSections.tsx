@@ -331,6 +331,15 @@ export function SidebarSettings() {
             void savePreferences({ boringSidebarEnabled: value });
           }}
         />
+        {boringSidebarEnabled ? (
+          <SettingsSwitchRow
+            icon="folder"
+            label={gt`Two-line folder rows`}
+            subtitle={gt`Show folder threads on two lines: the title, then the items you place in Thread rows.`}
+            value={preferences.value.boringSidebarMultilineRows === true}
+            onValueChange={(value) => void savePreferences({ boringSidebarMultilineRows: value })}
+          />
+        ) : null}
       </SettingsSection>
       <Text className="px-2 text-sm text-foreground-muted">
         {gt`Organize threads into project folders, similar to ${{ claudeCode: "Claude Code" }} and ${{ codex: "Codex" }}.`}
