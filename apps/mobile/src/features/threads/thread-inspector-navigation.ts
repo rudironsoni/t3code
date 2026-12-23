@@ -50,8 +50,11 @@ export function useOpenThreadInspector() {
     source: { readonly environmentId: string; readonly threadId: string },
     target: ThreadInspectorTarget,
   ) => {
+    // A thread's own panel window always has room for its previews, so only threads opened from it
+    // need the column; elsewhere they stay full screens.
+    const panelTarget = target.type !== "thread" && target.type !== "linkedThread";
     const presentation = resolveMobileSideThreadPresentation({
-      inspectorAvailable: fileInspector.supported,
+      inspectorAvailable: fileInspector.supported || panelTarget,
     });
     if (presentation === "full-screen") return false;
     if (openInInspector) openInInspector(target);
