@@ -24,7 +24,7 @@ export function isThreadPreviewTabId(id: ThreadPanelTabId): id is ThreadPreviewT
 
 /** The same target always gets the same tab, whichever pane it was opened from. */
 export function threadPreviewTabId(target: ThreadInspectorTarget): ThreadPreviewTabId {
-  const { fromAgents: _fromAgents, ...identity } = target;
+  const { from: _from, ...identity } = target;
   return `preview:${JSON.stringify(identity)}`;
 }
 
@@ -44,6 +44,14 @@ export function panelTabForInspectorMode(
 ): ThreadPanelTabId {
   if (mode === "preview" && previewTarget?.tab !== undefined) {
     return threadPreviewTabId(previewTarget);
+  }
+  // A thread opened from a list shows in that list's tab, which it goes back to.
+  if (
+    mode === "preview" &&
+    previewTarget?.from !== undefined &&
+    (previewTarget.type === "thread" || previewTarget.type === "linkedThread")
+  ) {
+    return previewTarget.from;
   }
   if (mode === "git") return "diffs";
   if (mode === "links") return "links";
