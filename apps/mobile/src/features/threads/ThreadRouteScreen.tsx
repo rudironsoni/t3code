@@ -178,22 +178,18 @@ import {
 import { ThreadInspectorHeader, type ThreadInspectorPresentation } from "./thread-inspector-header";
 import { InspectorContentScope, ThreadInspectorPreview } from "./thread-inspector-preview";
 import {
-  THREAD_SURFACE_DOCK_FOOTER_HEIGHT,
-  ThreadSurfaceDock,
-  dockSurfaceForTab,
-  dockTabForInspectorMode,
+  THREAD_SURFACE_ORDER,
+  panelTabForInspectorMode,
   isThreadPreviewTabId,
-  tabViewDockEntries,
+  useThreadSurfaceLabels,
   type ThreadPanelTabId,
   type ThreadPreviewTabId,
-  type ThreadSurfaceDockEntries,
-} from "./ThreadSurfaceDock";
+  type ThreadSurfaceEntries,
+} from "./thread-surfaces";
 import { ThreadPanelTabStrip, type ThreadPreviewTab } from "./ThreadPanelTabStrip";
-import { THREAD_PREVIEW_TAB_ICONS } from "./thread-surface-icons";
-import { threadSurfaceDockBottom } from "./thread-surface-dock-metrics";
+import { THREAD_PREVIEW_TAB_ICONS, threadSurfaceMenuIcon } from "./thread-surface-icons";
 import { useThreadDevicePreviewCount } from "../../state/device";
 import { useThreadServerBrowserTabCount } from "../../state/preview";
-import { useComposerBottomInset } from "../../components/ComposerSurface";
 import { useStartSideChat } from "./useStartSideChat";
 import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
 import type { ThreadInspectorMode, ThreadInspectorTarget } from "./thread-inspector-navigation";
@@ -1187,10 +1183,10 @@ function ThreadRouteContent(
     setPreviewTabs(new Map());
   }
   const panelTab =
-    inspectorMode === null ? null : dockTabForInspectorMode(inspectorMode, previewTarget);
+    inspectorMode === null ? null : panelTabForInspectorMode(inspectorMode, previewTarget);
+  // Beside the chat the column must be showing; a phone's tab window keeps its tabs while hidden.
   const panelOpen =
-    fileInspector.supported &&
-    panes.auxiliaryPaneVisible &&
+    (!fileInspector.supported || panes.auxiliaryPaneVisible) &&
     panelTab !== null &&
     !props.inspectorPresentation &&
     selectedThread !== null;
@@ -1310,7 +1306,8 @@ function ThreadRouteContent(
       threadId: String(thread.id),
       ...(terminalId ? { terminalId } : {}),
     };
-    if (fileInspector.supported && !props.inspectorPresentation) {
+    // A thread's terminal is one of its panel tabs; inside an inspector it is a screen of its own.
+    if (!props.inspectorPresentation) {
       navigation.setParams({ inspector: { type: "terminal", ...routeParams } });
       showInspector();
       return;
@@ -1459,11 +1456,11 @@ function ThreadRouteContent(
   const hasSubagents = useThreadHasSubagents(
     props.inspectorPresentation ? null : selectedThreadDetailRef,
   );
-  const dockBottomInset = threadSurfaceDockBottom(useComposerBottomInset());
-  // Where the inspector column fits beside the chat, the dock's tabs open there as a side panel;
-  // elsewhere they open over the chat.
-  const dockInColumn = fileInspector.supported;
-  const dockEntries: ThreadSurfaceDockEntries | undefined = (() => {
+  const surfaceLabels = useThreadSurfaceLabels();
+  // Where the inspector column fits beside the chat, surfaces open there as tabs; elsewhere they
+  // open as tabs in a window over the chat.
+  const panelInColumn = fileInspector.supported;
+  const surfaceEntries: ThreadSurfaceEntries | undefined = (() => {
     if (props.inspectorPresentation || selectedThread === null) {
       return undefined;
     }
@@ -1476,10 +1473,9 @@ function ThreadRouteContent(
     const workingTree = gitStatus.data?.workingTree;
     // Every surface keeps its place; one the thread can't use yet is dimmed and can't be selected.
     return {
-      // The tab view swaps this for its own close; beside the chat it hides the side panel.
       chat: {
         onPress: () => {
-          if (dockInColumn && panes.auxiliaryPaneVisible) toggleAuxiliaryPane();
+          if (!panelInColumn || panes.auxiliaryPaneVisible) toggleAuxiliaryPane();
         },
       },
       agents: {
@@ -1512,10 +1508,6 @@ function ThreadRouteContent(
         badge: dockBrowserTabCount,
         disabled: !dockBrowserEnabled || dockBrowserTabCount === 0,
         onPress: () => {
-          if (!dockInColumn) {
-            navigation.navigate("ThreadBrowserPreview", routeParams);
-            return;
-          }
           navigation.setParams({ inspector: { type: "browser", ...routeParams } });
           showInspector();
         },
@@ -1524,10 +1516,6 @@ function ThreadRouteContent(
         badge: dockDevicePreviewCount,
         disabled: !dockDevicesEnabled,
         onPress: () => {
-          if (!dockInColumn) {
-            navigation.navigate("ThreadDevicePreview", routeParams);
-            return;
-          }
           navigation.setParams({ inspector: { type: "device", ...routeParams } });
           showInspector();
         },
@@ -1557,7 +1545,7 @@ function ThreadRouteContent(
       id === panelTab ||
       (isThreadPreviewTabId(id)
         ? panelPreviews.has(id)
-        : dockEntries?.[id] !== undefined && !dockEntries[id].disabled),
+        : surfaceEntries?.[id] !== undefined && !surfaceEntries[id].disabled),
   );
   const closePanelTab = (id: ThreadPanelTabId) => {
     const next = closeThreadPanelTab({ ...panelTabs, tabs: panelStripTabs, active: panelTab }, id);
@@ -1569,11 +1557,29 @@ function ThreadRouteContent(
     }
     if (next.active === null) {
       if (id === panelTab) navigation.setParams({ inspector: undefined });
-      if (panes.auxiliaryPaneVisible) toggleAuxiliaryPane();
+      if (!panelInColumn || panes.auxiliaryPaneVisible) toggleAuxiliaryPane();
     } else if (next.active !== panelTab) {
       if (isThreadPreviewTabId(next.active)) panelPreviews.get(next.active)?.onPress();
-      else dockEntries?.[next.active]?.onPress();
+      else surfaceEntries?.[next.active]?.onPress();
     }
+  };
+  // The header's panel button: closes an open panel, or reopens its last tab or the first surface.
+  const togglePanel = () => {
+    const visible = panelInColumn ? panes.auxiliaryPaneVisible : panelOpen;
+    if (visible && panelTab !== null) {
+      toggleAuxiliaryPane();
+      return;
+    }
+    const last = panelTabs.active ?? panelStripTabs.at(-1);
+    if (last !== undefined && last !== null) {
+      if (isThreadPreviewTabId(last)) panelPreviews.get(last)?.onPress();
+      else surfaceEntries?.[last]?.onPress();
+      return;
+    }
+    const first = THREAD_SURFACE_ORDER.find(
+      (id) => id !== "chat" && surfaceEntries?.[id] !== undefined && !surfaceEntries[id].disabled,
+    );
+    if (first !== undefined) surfaceEntries?.[first]?.onPress();
   };
   const handleEditFailedCreation = async () => {
     const creation = selectedThreadCreation?.message;
@@ -1838,20 +1844,29 @@ function ThreadRouteContent(
     setActivity((current) =>
       current?.kind === kind ? null : { thread: routeThreadIdentity, kind },
     );
-  // Under the composer the dock gives way to a provider subagent's bar, a pending question, a failed
-  // creation and a closing handoff; the More actions menu keeps its surfaces reachable then. An open
-  // tab keeps its own dock, so it stays a tab instead of turning into a sheet.
-  const surfaceDock =
-    selectedThread === null ||
-    isProviderNativeSubagentThread(selectedThread.source) ||
-    requests.activePendingUserInput !== null ||
-    selectedThreadCreation?.outcome?.kind === "failed" ||
-    threadHandoffClosesComposer(selectedThread.handoff)
-      ? undefined
-      : dockEntries;
   const activityItems: AppBarMenuItem[] = [];
-  // Phones reach these as dock tabs instead.
-  if (hasSubagents && !props.inspectorPresentation && !surfaceDock) {
+  // Every surface opens as a panel tab from the header's panel button and this menu.
+  if (surfaceEntries) {
+    activityItems.push({
+      id: "thread-panels",
+      inline: true,
+      items: THREAD_SURFACE_ORDER.flatMap((id) => {
+        const entry = id === "chat" ? undefined : surfaceEntries[id];
+        if (entry === undefined) return [];
+        return [
+          {
+            id: `thread-panel-${id}`,
+            title: surfaceLabels[id],
+            icon: threadSurfaceMenuIcon(id),
+            disabled: entry.disabled === true,
+            selected: panelOpen && panelTab === id,
+            onPress: entry.onPress,
+          },
+        ];
+      }),
+    });
+  }
+  if (hasSubagents && !props.inspectorPresentation && !surfaceEntries) {
     activityItems.push({
       id: "thread-agents",
       title: gt`Agents`,
@@ -1859,7 +1874,7 @@ function ThreadRouteContent(
       onPress: handleOpenAgentsInspector,
     });
   }
-  if (canShowSideChats && !surfaceDock) {
+  if (canShowSideChats && !surfaceEntries) {
     activityItems.push({
       id: "thread-side-chats",
       title: m(msg("Side chats")),
@@ -1868,7 +1883,7 @@ function ThreadRouteContent(
       onPress: () => toggleActivity("side-chats"),
     });
   }
-  if (canShowBackground && !surfaceDock) {
+  if (canShowBackground && !surfaceEntries) {
     activityItems.push({
       id: "thread-background-work",
       title: gt`Background work`,
@@ -1915,34 +1930,20 @@ function ThreadRouteContent(
               : undefined
           }
           content={
-            dockEntries && !dockInColumn
+            surfaceEntries && panelTab !== null
               ? {
                   ...inspectorContent,
-                  footer: {
-                    height: dockBottomInset + THREAD_SURFACE_DOCK_FOOTER_HEIGHT,
-                    render: (close) => (
-                      <ThreadSurfaceDock
-                        active={panelTab === null ? "chat" : dockSurfaceForTab(panelTab)}
-                        bottom={dockBottomInset}
-                        entries={tabViewDockEntries(dockEntries, close)}
-                      />
-                    ),
-                  },
+                  strip: (
+                    <ThreadPanelTabStrip
+                      tabs={panelStripTabs}
+                      active={panelTab}
+                      entries={surfaceEntries}
+                      previews={panelPreviews}
+                      onClose={closePanelTab}
+                    />
+                  ),
                 }
-              : dockEntries && panelTab !== null
-                ? {
-                    ...inspectorContent,
-                    strip: (
-                      <ThreadPanelTabStrip
-                        tabs={panelStripTabs}
-                        active={panelTab}
-                        entries={dockEntries}
-                        previews={panelPreviews}
-                        onClose={closePanelTab}
-                      />
-                    ),
-                  }
-                : inspectorContent
+              : inspectorContent
           }
         />
       ) : null}
@@ -1968,9 +1969,9 @@ function ThreadRouteContent(
               cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
               inspectorMode={inspectorMode}
               onOpenFilesInspector={handleOpenFilesInspector}
-              filesInDock={surfaceDock !== undefined && selectedThreadCwd !== null}
-              gitInDock={surfaceDock?.diffs?.disabled === false}
-              terminalInDock={surfaceDock?.terminal?.disabled === false}
+              panel={surfaceEntries ? { open: panelOpen, onToggle: togglePanel } : undefined}
+              gitInDock={surfaceEntries?.diffs?.disabled === false}
+              terminalInDock={surfaceEntries?.terminal?.disabled === false}
               onReturnToThread={props.onReturnToThread}
             />
           )
@@ -1982,8 +1983,6 @@ function ThreadRouteContent(
         onCloseSideChats={activity?.kind === "side-chats" ? hideActivity : undefined}
         onCloseBackground={activity?.kind === "background" ? hideActivity : undefined}
         onOpenAgentsInspector={props.inspectorPresentation ? undefined : handleOpenAgentsInspector}
-        surfaceDock={surfaceDock}
-        surfaceDockActive={panelOpen ? dockSurfaceForTab(panelTab) : "chat"}
         contentPresentation={contentPresentation}
         syncing={syncingMessages}
         screenTone={connectionTone(

@@ -13,13 +13,8 @@ export interface InspectorContent {
   readonly active: string;
   /** A failed pane renders again when one of these changes. */
   readonly resetKeys?: ReadonlyArray<unknown>;
-  /** Tabs for the panel's bar, drawn in place of each pane's title where the panes form a column. */
+  /** Tabs for the panes' bar, drawn in place of each pane's title. A phone shows them as tabs filling the window. */
   readonly strip?: ReactNode;
-  /** Floats at the bottom where the panes fill the screen; they end `height` above the bottom. */
-  readonly footer?: {
-    readonly height: number;
-    readonly render: (close: (then?: () => void) => void) => ReactNode;
-  };
 }
 
 const PREWARM_DELAY_MS = 350;
