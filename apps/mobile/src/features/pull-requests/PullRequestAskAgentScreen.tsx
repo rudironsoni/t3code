@@ -3,7 +3,7 @@ import { buildAddSelectionToAgentHandoff } from "@t3tools/client-runtime/pull-re
 import type { ReviewCommentContext } from "@t3tools/client-runtime/review-comment-context";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
@@ -12,7 +12,6 @@ import { Menu } from "../../components/ui/Menu";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
 import { clearReviewCommentTarget, reviewCommentRangeText } from "../review/reviewCommentSelection";
-import { pullRequestAgentSubactions, pullRequestAgentThreadActions } from "./pullRequestAgentTasks";
 import { PullRequestSheetContent, usePullRequestSheetIsShort } from "./PullRequestSheetContent";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
 import {
@@ -53,32 +52,27 @@ export function PullRequestAskAgentScreen({ route }: StaticScreenProps<AskAgentP
     setBusy(false);
     if (added) clearReviewCommentTarget();
   };
-  const choose = agent.origin === null && agent.threads.length > 0;
   const confirm = {
     label: gt`Add to chat`,
     loading: busy,
     disabled,
-    onPress: () => void submit(agent.origin === null ? "new" : "origin"),
+    onPress: () => void submit("new"),
   };
   return (
     <PullRequestSheetContent
       busy={busy}
       title={gt`Ask agent`}
       subtitle={`#${params.number} · ${reviewCommentRangeText(comment.rangeLabel, m)}`}
-      confirm={choose ? undefined : confirm}
+      confirm={agent.choose ? undefined : confirm}
       footer={
-        !choose ? undefined : disabled ? (
+        !agent.choose ? undefined : disabled ? (
           <Button fullWidth tone="contrast" {...confirm} />
         ) : (
           <Menu
             title={gt`Open thread`}
-            actions={pullRequestAgentSubactions(
-              pullRequestAgentThreadActions(agent.threads, "chat", agent.canAsk, m),
-              Platform.OS === "android",
-              m,
-            )}
+            actions={agent.threadActions("chat")}
             onPressAction={({ nativeEvent }) =>
-              void submit(pullRequestHandoffDestination(agent, nativeEvent.event))
+              void submit(pullRequestHandoffDestination(nativeEvent.event))
             }
           >
             <View pointerEvents="none">
