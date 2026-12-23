@@ -2118,10 +2118,16 @@ export function FullscreenThreadRouteScreen(
   );
 }
 
-/** Reads the pane state itself, so a sidebar toggle doesn't re-render the whole thread screen. */
+/**
+ * Reads the pane state itself, so a sidebar toggle doesn't re-render the whole thread screen. Where
+ * the column doesn't fit (a rotation narrowed the window) the preview is an open tab over the chat.
+ */
 function ThreadInspectorPreviewWhileVisible(props: Parameters<typeof ThreadInspectorPreview>[0]) {
   const { panes } = useWorkspacePaneState();
-  return panes.auxiliaryPaneVisible ? <ThreadInspectorPreview {...props} /> : null;
+  const closeInspectorSheet = use(InspectorSheetContext);
+  return panes.auxiliaryPaneVisible || closeInspectorSheet !== null ? (
+    <ThreadInspectorPreview {...props} />
+  ) : null;
 }
 
 /** Avoids keeping live subscriptions and timers (Agents, Background work) running while their pane is hidden. */
