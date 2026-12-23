@@ -15,32 +15,38 @@ export function pullRequestAgentThreadActions(
   task: PullRequestAgentTask | "chat" | "fix",
   canAsk: boolean,
   resolve: MessageResolver = mSource,
+  /** The chat the change request is read from, first in `threads`. */
+  currentThreadId?: string,
 ): MenuAction[] {
   const active: MenuAction[] = [];
   const settled: MenuAction[] = [];
   for (const thread of threads) {
     const action = {
       id: `${task}:${thread.id}`,
-      title: thread.title,
-      subtitle: thread.archivedAt
-        ? resolve(msg("Archived thread"))
-        : thread.settled
-          ? resolve(msg("Settled thread"))
-          : resolve(msg("Continue thread")),
+      title: thread.title || resolve(msg("Untitled thread")),
+      subtitle:
+        thread.id === currentThreadId
+          ? resolve(msg("Current chat"))
+          : thread.archivedAt
+            ? resolve(msg("Archived thread"))
+            : thread.settled
+              ? resolve(msg("Settled thread"))
+              : resolve(msg("Continue thread")),
       image: "bubble.left.and.bubble.right",
       attributes: { disabled: task !== "ask" && Boolean(thread.archivedAt) },
     };
     (thread.settled ? settled : active).push(action);
   }
-  return [
-    ...(canAsk
-      ? [{ id: `${task}:new`, title: resolve(msg("Start a new thread")), image: "plus" }]
-      : []),
+  const startNew = canAsk
+    ? [{ id: `${task}:new`, title: resolve(msg("Start a new thread")), image: "plus" }]
+    : [];
+  const existing = [
     ...active,
     ...(settled.length
       ? [{ id: `${task}:settled`, title: resolve(msg("Settled threads")), subactions: settled }]
       : []),
   ];
+  return currentThreadId === undefined ? [...startNew, ...existing] : [...existing, ...startNew];
 }
 
 /** Android menus open one level below an action, so its settled threads join the others there. */
