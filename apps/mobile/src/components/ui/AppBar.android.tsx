@@ -41,13 +41,22 @@ interface SearchState {
   readonly inputRef: RefObject<TextInputInstance | null>;
 }
 
+function isBackToList(props: AppBarProps) {
+  return props.onBackToList !== undefined && props.onBack === undefined;
+}
+
 export function AppBar(barProps: AppBarProps) {
   const { layout } = useAdaptiveWorkspaceLayout();
+  const listButton = useSidebarToggle(isBackToList(barProps));
   const props = {
     ...barProps,
     onBack:
       barProps.onBack ??
-      (layout.usesSplitView ? barProps.backInSplitView?.onPress : barProps.onBackToList),
+      (layout.usesSplitView
+        ? barProps.backInSplitView?.onPress
+        : listButton
+          ? undefined
+          : barProps.onBackToList),
   };
   return props.search ? (
     <SearchableAppBar {...props} search={props.search} />
@@ -94,7 +103,7 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
   const { height, paddingTop, paddingBottom } = useToolbarLayout(props.sheet || inFormSheet);
   const { themeVariables } = useAppearancePreferences();
   const inWorkspace = useHasWorkspaceAppBar();
-  const sidebarToggle = useSidebarToggle();
+  const sidebarToggle = useSidebarToggle(isBackToList(props));
   const closeInspector = use(InspectorCloseContext);
   const inspectorStrip = use(InspectorStripContext);
   const inspectorBack = closeInspector !== null ? use(InspectorBackContext) : null;

@@ -32,6 +32,8 @@ export interface AdaptiveWorkspaceActions {
   /** Shows the sidebar, setting aside the keyboard or an inspector that took its room. */
   readonly revealPrimarySidebar: () => void;
   readonly setPrimarySidebarVisible: (visible: boolean) => void;
+  /** Closes the thread list an upright phone's page slid aside for; false when it wasn't open. */
+  readonly closeThreadList: () => boolean;
   /**
    * Opens a workspace tab with its list and, with columns, the page it last showed. `keepPages`
    * keeps listed pages such as the new-chat flow on top, for a split expanding rather than a switch.
@@ -52,6 +54,8 @@ interface AdaptiveWorkspaceLayoutValue extends AdaptiveWorkspaceActions {
   readonly workspacePageWidth?: number | null;
   /** The window inside the side insets the workspace keeps clear of. */
   readonly workspaceWidth?: number;
+  /** An upright phone: a page over the list slides aside for it, so its bar has no Back. */
+  readonly threadListSlides?: boolean;
 }
 
 /** Changes as panes toggle and the keyboard comes and goes; read it only where that shows. */
@@ -95,6 +99,7 @@ export const AdaptiveWorkspaceContext = createContext<AdaptiveWorkspaceLayoutVal
   togglePrimarySidebar: () => undefined,
   revealPrimarySidebar: () => undefined,
   setPrimarySidebarVisible: () => undefined,
+  closeThreadList: () => false,
   openWorkspaceTab: () => undefined,
   setAuxiliaryPaneWidth: () => undefined,
   nativeInspectorWidth: 0,

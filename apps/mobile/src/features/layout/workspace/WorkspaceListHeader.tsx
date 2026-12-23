@@ -40,7 +40,7 @@ function SidebarColumnHeader(
   }, [searchValue, sidebar.visible, onSearchActiveChange]);
   useHardwareKeyboardCommand("focusSearch", () => {
     // An iPhone in portrait keeps this sidebar mounted off screen; Home has the search there.
-    if (!layout.usesSplitView) return false;
+    if (!layout.usesSplitView && !sidebar.visible) return false;
     const focus = () => searchBarRef.current?.focus();
     if (!sidebar.visible) {
       sidebar.onRequestVisibility();

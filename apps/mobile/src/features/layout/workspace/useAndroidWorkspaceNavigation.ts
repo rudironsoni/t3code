@@ -3,6 +3,7 @@ import { Keyboard, Platform } from "react-native";
 
 import { useHardwareBack } from "../../../lib/backHandler";
 import { returnToAndroidWorkspaceList } from "../../../lib/android-workspace-navigation";
+import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 
 export function useWorkspaceBackNavigation() {
   const navigation = useNavigation();
@@ -16,9 +17,11 @@ export function useWorkspaceBackNavigation() {
 /** Off for a screen drawn inside the inspector, whose own Back goes back within it. */
 export function useAndroidWorkspaceBack(enabled = true) {
   const goBack = useWorkspaceBackNavigation();
+  const { closeThreadList } = useAdaptiveWorkspaceLayout();
   useHardwareBack(enabled && Platform.OS === "android", () => {
     if (Keyboard.isVisible()) Keyboard.dismiss();
-    else goBack();
+    // Here rather than in a listener of its own: this one is newer after a sheet closes.
+    else if (!closeThreadList()) goBack();
     return true;
   });
   return goBack;
