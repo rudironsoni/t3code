@@ -31,6 +31,8 @@ vi.mock("@react-navigation/native", async () => {
 import { InspectorTabWindowContext } from "../layout/inspector-bar-store";
 import {
   fileReturnToThread,
+  ThreadPanelListContext,
+  type ThreadPanelListMode,
   useOpenThreadInspector,
   useReturnToThread,
 } from "./thread-inspector-navigation";
@@ -49,6 +51,7 @@ function setup(
   fullscreen = false,
   inspectorSupported = true,
   inTabWindow = false,
+  list: ThreadPanelListMode | null = null,
 ) {
   harness.inspectorSupported = inspectorSupported;
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -106,7 +109,9 @@ function setup(
   act(() =>
     root.render(
       <InspectorTabWindowContext value={inTabWindow}>
-        <Probe />
+        <ThreadPanelListContext value={list}>
+          <Probe />
+        </ThreadPanelListContext>
       </InspectorTabWindowContext>,
     ),
   );
@@ -184,6 +189,15 @@ it("keeps a thread opened from a list in a phone's panel window, remembering the
   expect(screen.state.routes.at(-1)).toMatchObject({
     key: screen.parentKey,
     params: { ...screen.source, inspector: sideChat },
+  });
+});
+
+it("remembers the panel list a row opens a preview from, so Back returns to it", () => {
+  using screen = setup(false, false, false, true, "links");
+  expect(screen.open({ type: "terminal", ...screen.source })).toBe(true);
+  expect(screen.state.routes.at(-1)).toMatchObject({
+    key: screen.parentKey,
+    params: { inspector: { type: "terminal", from: "links" } },
   });
 });
 

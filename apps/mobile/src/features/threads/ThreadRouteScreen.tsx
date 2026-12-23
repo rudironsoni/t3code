@@ -199,7 +199,12 @@ import { useThreadDevicePreviewCount } from "../../state/device";
 import { useThreadServerBrowserTabCount } from "../../state/preview";
 import { useStartSideChat } from "./useStartSideChat";
 import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
-import type { ThreadInspectorMode, ThreadInspectorTarget } from "./thread-inspector-navigation";
+import {
+  ThreadPanelListContext,
+  type ThreadInspectorMode,
+  type ThreadInspectorTarget,
+  type ThreadPanelListMode,
+} from "./thread-inspector-navigation";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import {
   forgetWorkspaceThread,
@@ -1196,29 +1201,33 @@ function ThreadRouteContent(
         )}
       </InspectorSheetContext.Consumer>
     ) : null;
+  // What a preview opened from a list opens in turn, such as a link in a side chat, goes back to
+  // the same list: it is always a list, never the preview, so Back cannot loop.
   const renderPreviewInspector = (target: ThreadInspectorTarget) => (
-    <ThreadInspectorPreviewWhileVisible
-      target={target}
-      onBack={target.from ? () => openInspectorMode(target.from!) : undefined}
-      renderThread={(screen) => <ThreadRouteScreen {...screen} />}
-      onClose={toggleAuxiliaryPane}
-      onOpen={(inspector) => {
-        if (
-          inspector.type === "thread" &&
-          inspector.environmentId === environmentId &&
-          inspector.threadId === threadId
-        ) {
-          toggleAuxiliaryPane();
-          return;
-        }
-        navigation.setParams({
-          inspector:
-            target.from && inspector.from === undefined
-              ? { ...inspector, from: target.from }
-              : inspector,
-        });
-      }}
-    />
+    <ThreadPanelListContext value={target.from ?? null}>
+      <ThreadInspectorPreviewWhileVisible
+        target={target}
+        onBack={target.from ? () => openInspectorMode(target.from!) : undefined}
+        renderThread={(screen) => <ThreadRouteScreen {...screen} />}
+        onClose={toggleAuxiliaryPane}
+        onOpen={(inspector) => {
+          if (
+            inspector.type === "thread" &&
+            inspector.environmentId === environmentId &&
+            inspector.threadId === threadId
+          ) {
+            toggleAuxiliaryPane();
+            return;
+          }
+          navigation.setParams({
+            inspector:
+              target.from && inspector.from === undefined
+                ? { ...inspector, from: target.from }
+                : inspector,
+          });
+        }}
+      />
+    </ThreadPanelListContext>
   );
   // A tab whose surface went away (its last side chat, task or link) closes back to the chat.
   if (
@@ -1269,6 +1278,10 @@ function ThreadRouteContent(
   }
   // A thread opened from one of the panel's lists goes back to it.
   const backPane = previewTarget?.from;
+  const listPane = (key: ThreadPanelListMode, render: () => ReactNode) => ({
+    key,
+    render: () => <ThreadPanelListContext value={key}>{render()}</ThreadPanelListContext>,
+  });
   const inspectorContent: InspectorContent | null =
     inspectorMode === null
       ? null
@@ -1292,21 +1305,21 @@ function ThreadRouteContent(
             })),
             { key: "files", render: renderFilesInspector, prewarm: true },
             { key: "git", render: renderGitInspector, prewarm: true },
-            { key: "agents", render: renderAgentsInspector },
+            listPane("agents", renderAgentsInspector),
             ...(inspectorMode === "links" ||
             panelTabs.tabs.includes("links") ||
             backPane === "links"
-              ? [{ key: "links", render: renderLinksInspector }]
+              ? [listPane("links", renderLinksInspector)]
               : []),
             ...(inspectorMode === "side-chats" ||
             panelTabs.tabs.includes("side-chats") ||
             backPane === "side-chats"
-              ? [{ key: "side-chats", render: renderSideChatsInspector }]
+              ? [listPane("side-chats", renderSideChatsInspector)]
               : []),
             ...(inspectorMode === "background" ||
             panelTabs.tabs.includes("background") ||
             backPane === "background"
-              ? [{ key: "background", render: renderBackgroundInspector }]
+              ? [listPane("background", renderBackgroundInspector)]
               : []),
             ...(props.renderInspector ? [{ key: "route", render: props.renderInspector }] : []),
           ],
@@ -1610,8 +1623,10 @@ function ThreadRouteContent(
     panelPreviews.set(key, {
       label: target.tab.label,
       icon: THREAD_PREVIEW_TAB_ICONS[target.tab.icon],
+      // Chosen by hand, it is not on its way back to the list it was last opened from.
       onPress: () => {
-        navigation.setParams({ inspector: target });
+        const { from: _from, ...shown } = target;
+        navigation.setParams({ inspector: shown });
         showInspector();
       },
     });

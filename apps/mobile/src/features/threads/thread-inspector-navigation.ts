@@ -46,15 +46,20 @@ export const ThreadInspectorNavigationContext = createContext<
   ((target: ThreadInspectorTarget) => void) | null
 >(null);
 
+/** The panel list a component is drawn in, so whatever it opens in the panel goes back to it. */
+export const ThreadPanelListContext = createContext<ThreadPanelListMode | null>(null);
+
 export function useOpenThreadInspector() {
   const navigation = useNavigation();
   const { fileInspector } = useWorkspacePaneState();
   const openInInspector = use(ThreadInspectorNavigationContext);
   const inTabWindow = use(InspectorTabWindowContext);
+  const list = use(ThreadPanelListContext);
   return (
     source: { readonly environmentId: string; readonly threadId: string },
-    target: ThreadInspectorTarget,
+    opened: ThreadInspectorTarget,
   ) => {
+    const target = list !== null && opened.from === undefined ? { ...opened, from: list } : opened;
     // A thread's own panel window always has room for its previews, and threads opened from one of
     // its lists stay in it so Back returns to the list; elsewhere threads need the column.
     const panelTarget = target.type !== "thread" && target.type !== "linkedThread";
