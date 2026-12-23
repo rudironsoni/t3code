@@ -97,7 +97,7 @@ it("keeps local work unlinked and Personal Team capabilities explicit", async ()
   ]);
   expect(config.updates?.enabled).toBe(false);
   expect(config.updates?.url).toBeUndefined();
-  expect(config.extra?.eas.projectId).toBeUndefined();
+  expect(config.extra?.eas.projectId).toBe("00000000-0000-0000-0000-000000000000");
   expect(config.plugins?.some((p) => Array.isArray(p) && p[0] === "expo-widgets")).toBe(false);
   expect(config.plugins).toContainEqual([
     "expo-sharing",
