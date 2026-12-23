@@ -3,6 +3,7 @@ import { Keyboard, Pressable, StyleSheet, useWindowDimensions, View } from "reac
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   runOnJS,
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -89,6 +90,22 @@ export function SidePanel(props: {
   const [narrow, setNarrow] = useState(props.open);
   if (!props.open && narrow) setNarrow(false);
   const { open, onClose } = props;
+  // UIKit measures a page opened while its strip is aside as if that part were off screen, and a
+  // transform's end doesn't make it measure again, so its scroll bar would stay in the middle of the
+  // page. Moving the page by a hair for one frame does.
+  const [returned, setReturned] = useState(false);
+  useAnimatedReaction(
+    () => progress.get() === 0,
+    (home, wasHome) => {
+      if (home && wasHome === false) runOnJS(setReturned)(true);
+    },
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- puts the page back a frame after UIKit was made to measure it
+  useEffect(() => {
+    if (!returned) return;
+    const frame = requestAnimationFrame(() => setReturned(false));
+    return () => cancelAnimationFrame(frame);
+  }, [returned]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the Reanimated slide when the panel opens or closes
   useEffect(() => {
     // The keyboard would stay over the panel the page slid away under it.
@@ -135,6 +152,7 @@ export function SidePanel(props: {
         collapsable={false}
         style={[
           { flex: 1 },
+          returned ? { top: StyleSheet.hairlineWidth } : null,
           beside && narrow
             ? {
                 width: windowWidth - width,
