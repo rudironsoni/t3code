@@ -201,6 +201,8 @@ function PaneScreen(props: {
     <Animated.View
       // Flattening it when shown would move its mounted children, which crashes Android.
       collapsable={false}
+      // The screen under it stays drawn, and a sheet's own background lets some of it through.
+      className="bg-screen"
       style={[StyleSheet.absoluteFill, { opacity: props.visible ? 1 : 0 }, swipeStyle]}
       pointerEvents={active ? "auto" : "none"}
       accessibilityElementsHidden={!active}
