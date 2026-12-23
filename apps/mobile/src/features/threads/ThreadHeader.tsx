@@ -134,14 +134,19 @@ export function ThreadHeader(props: {
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const actions: AppBarAction[] = [];
+  // Beside the chat the open panel draws its own close button at its bar's end, so the chat's
+  // would be a second identical icon.
+  const panelBeside = props.panel?.open === true && panes.auxiliaryPaneVisible;
   if (props.panel) {
-    actions.push({
-      accessibilityLabel: props.panel.open ? gt`Close panel` : gt`Open panel`,
-      icon: "sidebar.right",
-      selected: props.panel.open,
-      separateBackground: false,
-      onPress: props.panel.onToggle,
-    });
+    if (!panelBeside) {
+      actions.push({
+        accessibilityLabel: props.panel.open ? gt`Close panel` : gt`Open panel`,
+        icon: "sidebar.right",
+        selected: props.panel.open,
+        separateBackground: false,
+        onPress: props.panel.onToggle,
+      });
+    }
   } else if (props.hasThreadCwd) {
     actions.push({
       accessibilityLabel: filesVisible ? gt`Close files` : gt`Open files`,
