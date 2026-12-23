@@ -162,7 +162,8 @@ export function InspectorTabPanes(props: {
   const panes = useMountedInspectorPanes(props.content);
   return panes.map((pane) => {
     const active = pane.key === props.content?.active;
-    const shown = active || pane.key === props.content?.back?.pane;
+    const back = !active && pane.key === props.content?.back?.pane ? props.content.back : null;
+    const shown = active || back !== null;
     return (
       <Animated.View
         key={pane.key}
@@ -181,7 +182,7 @@ export function InspectorTabPanes(props: {
             <PaneScreenContent
               pane={pane}
               resetKeys={props.content?.resetKeys}
-              strip={props.content?.strip}
+              strip={back?.strip ?? props.content?.strip}
               onClose={props.onClose}
             />
           </Stack.Screen>
