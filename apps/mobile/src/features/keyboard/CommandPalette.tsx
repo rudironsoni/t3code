@@ -804,6 +804,7 @@ export function CommandPalette(props: {
                     autoCorrect={false}
                     autoCapitalize="none"
                     clearButtonMode="while-editing"
+                    disableFullscreenUI
                     className="min-h-[34px] flex-1 px-0 py-0 font-sans text-base text-foreground"
                     value={query}
                     onChangeText={(value) => {
