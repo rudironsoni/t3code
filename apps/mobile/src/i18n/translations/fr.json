@@ -6425,6 +6425,7 @@
   "6412eceb5b20f04d": "Garde les commits et ajoute un commit de fusion.",
   "150f968e128f81fd": "Ajoute les commits sans commit de fusion.",
   "f540512317e4ec1a": "Ajoute les commits tels quels. La branche doit contenir la base.",
+  "30b4bbcb8cf6365d": "Chat actuel",
   "96e36e0333af5535": "Fils clos",
   "d640091c26cf252c": "Vidéo",
   "89225c450ff7f5a6": ["Le contenu de certains fichiers n’est pas disponible. Ouvrez la ", ["term", "select", { "cr": "demande de modification", "mr": "merge request", "other": "pull request" }], " chez son fournisseur pour voir toutes les modifications."],
