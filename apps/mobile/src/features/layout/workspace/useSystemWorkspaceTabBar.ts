@@ -1,7 +1,7 @@
 import { isDuoDevice } from "../../../lib/device-type";
 import { Platform } from "react-native";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../native/native-glass";
-import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
+import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "../adaptive-workspace-context";
 import { useDeviceType, useNativeLayoutMetrics } from "../../../native/native-layout-metrics";
 import { useWorkspaceTabControls, useWorkspaceTabsSelector } from "./WorkspaceTabsContext";
 import { workspaceUsesColumns } from "./workspace-tabs-state";
@@ -26,6 +26,20 @@ export function useSidebarWorkspaceTabs(): "dock" | "picker" | "toolbar" | null 
   if (deviceType === "duo-unfolded" && (metrics?.verticalBarEdge ?? "none") === "none")
     return "picker";
   return (metrics?.verticalBarEdge ?? "none") === "none" ? "toolbar" : null;
+}
+
+/** An iPhone's thread sidebar holds the workspace's tab bar, Settings among its tabs. */
+export function usePhoneSidebarDock() {
+  const deviceType = useDeviceType();
+  const workspace = useWorkspaceTabControls();
+  return Platform.OS === "ios" && deviceType === "phone" && workspace !== null;
+}
+
+/** The sidebar in view has compose beside its tabs, so the page next to it needs none. */
+export function useSidebarHasCompose() {
+  const tabs = useSidebarWorkspaceTabs();
+  const { panes } = useWorkspacePaneState();
+  return tabs === "picker" || (tabs === "dock" && panes.primarySidebarVisible);
 }
 
 export function useCompactWorkspaceTabs() {
