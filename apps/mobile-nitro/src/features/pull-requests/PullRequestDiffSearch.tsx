@@ -5,14 +5,21 @@ import {
 } from "@t3tools/client-runtime/diff-rows";
 import { msg } from "gt-i18n";
 import { useMemo, useState } from "react";
+import { Platform } from "nitro-ui-core";
 import { Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
+import { usePaneControls } from "../../navigation/paneControls.ts";
+import { useIOSChromePosture } from "../../ui/chromePosture.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme } from "../../ui/theme.ts";
 import type { NativeReviewDiffRow } from "../review/nativeReviewDiffTypes.ts";
+import { useShortWindow } from "./useShortWindow.ts";
+
+/** The floating bar's height with its gap above and below. */
+const SEARCH_BAR_CLEARANCE = 60;
 
 /** Finds text in the diff's lines, folded files included, and walks from one match to the next. */
 export function usePullRequestDiffSearch(
@@ -68,17 +75,61 @@ function StepButton(props: {
   );
 }
 
-/** Floats at the top of the diff while searching, above the reach of the keyboard. */
-export function PullRequestDiffSearchBar(props: {
-  readonly search: ReturnType<typeof usePullRequestDiffSearch>;
+/**
+ * Where the diff shows its place among the matches: a bar floating over the top of the code, or the
+ * navigation bar on an iPhone held landscape, where the keyboard leaves two or three lines of code.
+ */
+export function usePullRequestDiffSearchControls(
+  search: ReturnType<typeof usePullRequestDiffSearch>,
   /** Files are still being read, so the count can grow. */
+  loading: boolean,
+) {
+  const m = useMessages();
+  const inPane = usePaneControls() !== null;
+  const shortWindow = useShortWindow();
+  const posture = useIOSChromePosture();
+  const { query, step, index, count } = search;
+  if (query === "") return { header: null, bar: null, clearance: 0 };
+  const status =
+    count > 0
+      ? m(msg`${{ position: index + 1 }} of ${{ total: count }}`)
+      : loading
+        ? m(msg("Searching…"))
+        : m(msg("No matches"));
+  // Android's search field takes the bar's place, and a Duo's rail folds its buttons into a menu.
+  if (Platform.OS === "ios" && posture === "phone" && shortWindow && !inPane) {
+    const header = {
+      title: { text: status },
+      actions: {
+        items:
+          count === 0
+            ? []
+            : [
+                { id: "previous", title: m(msg("Previous match")), systemImage: "chevron.up" },
+                { id: "next", title: m(msg("Next match")), systemImage: "chevron.down" },
+              ],
+        onSelect: (id: string) => step(id === "previous" ? -1 : 1),
+      },
+    };
+    return { header, bar: null, clearance: 0 };
+  }
+  return {
+    header: null,
+    bar: <SearchBar status={status} count={count} step={step} loading={loading} />,
+    clearance: SEARCH_BAR_CLEARANCE,
+  };
+}
+
+function SearchBar(props: {
+  readonly status: string;
+  readonly count: number;
+  readonly step: (delta: 1 | -1) => void;
   readonly loading: boolean;
 }) {
   const theme = useTheme();
   const m = useMessages();
   const insets = useSafeArea("top", "right");
-  const { query, step, index, count } = props.search;
-  if (query === "") return null;
+  const { count, step } = props;
   return (
     <View
       layout={{
@@ -96,11 +147,7 @@ export function PullRequestDiffSearchBar(props: {
     >
       <View layout={{ paddingRight: 4 }}>
         <Text fontSize={14} fontWeight="medium" color={theme.foreground} numberOfLines={1}>
-          {count === 0
-            ? props.loading
-              ? m(msg("Searching…"))
-              : m(msg("No matches"))
-            : m(msg`${{ position: index + 1 }} of ${{ total: count }}`)}
+          {props.status}
         </Text>
         {props.loading && count > 0 ? (
           <Text fontSize={11} color={theme.secondary} numberOfLines={1}>
