@@ -15,6 +15,7 @@ import { openSettings } from "../../settings/settings-navigation";
 import { ThreadNavigationSidebar } from "../../threads/ThreadNavigationSidebar";
 import { useOpenThreadPullRequests } from "../../threads/use-open-thread-pull-requests";
 import { useSelectWorkspaceDetail } from "./useSelectWorkspaceDetail";
+import { useSidebarThreadSearch } from "./useSidebarThreadSearch";
 import { readNewThreadProject } from "../../../state/new-thread-project";
 
 type Route = { readonly name: string; readonly params?: object };
@@ -45,9 +46,9 @@ function selectedThreadKey(state: { readonly index: number; readonly routes: rea
 /** The thread list in the workspace's sidebar column. */
 export function WorkspaceThreadSidebar(props: { readonly width?: number }) {
   const navigation = useNavigation();
-  const { layout, setPrimarySidebarSearchQuery, revealPrimarySidebar, openWorkspaceTab } =
-    useAdaptiveWorkspaceLayout();
-  const { panes, primarySidebarSearchQuery } = useWorkspacePaneState();
+  const { layout, revealPrimarySidebar, openWorkspaceTab } = useAdaptiveWorkspaceLayout();
+  const { panes } = useWorkspacePaneState();
+  const search = useSidebarThreadSearch();
   const selectDetail = useSelectWorkspaceDetail();
   const openThreadPullRequests = useOpenThreadPullRequests();
   const selectedThread = useNavigationState(selectedThreadKey);
@@ -95,8 +96,8 @@ export function WorkspaceThreadSidebar(props: { readonly width?: number }) {
       }
       onOpenThread={selectThreadRoute}
       onOpenThreadPullRequests={openThreadPullRequests}
-      onSearchQueryChange={setPrimarySidebarSearchQuery}
-      searchQuery={primarySidebarSearchQuery}
+      onSearchQueryChange={search.setQuery}
+      searchQuery={search.query}
     />
   );
 }
