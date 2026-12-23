@@ -20,7 +20,7 @@ import { deriveSharedTopBand } from "../../lib/reserved-regions";
 import { isDarkThemeColor, themeColorWithAlpha } from "../../lib/mobileTheme";
 import { AppBar } from "../../components/ui/AppBar";
 import { useBarInset, useBarOverlap } from "../../components/ui/useBarInset";
-import { InspectorStripContext, useInspectorMaximizeIcon } from "../layout/inspector-bar-store";
+import { InspectorStripContext } from "../layout/inspector-bar-store";
 import { WorkspaceColumnMetricsContext } from "../../native/v5-workspace-context";
 import { isDuoDevice } from "../../lib/device-type";
 import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
@@ -34,8 +34,6 @@ type BrowserBarProps = {
   readonly onBack: () => void;
   readonly onReload: () => void;
   readonly onSubmit: (value: string) => void;
-  /** In the inspector pane, opens the page full screen. */
-  readonly onMaximize?: () => void;
   readonly trailing?: ReactNode;
   /** The page's theme or background color; the app's sheet color until the page reports one. */
   readonly pageColor?: string | null;
@@ -125,7 +123,6 @@ function BrowserBar(
   },
 ) {
   const gt = useGT();
-  const maximize = useInspectorMaximizeIcon();
   const [draft, setDraft] = useState<string | null>(null);
   const layout = useBrowserBarLayout(props.inPane, props.underPanelBar);
   const reduceMotion = useReducedMotion();
@@ -246,14 +243,6 @@ function BrowserBar(
             </Glass>
           </View>
           {props.trailing}
-          {props.onMaximize ? (
-            <RoundButton
-              icon={maximize.icon}
-              label={maximize.maximized ? gt`Restore panel` : gt`Maximize page`}
-              ink={ink}
-              onPress={props.onMaximize}
-            />
-          ) : null}
         </View>
       </Animated.View>
       <Animated.View

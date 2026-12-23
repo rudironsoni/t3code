@@ -51,7 +51,7 @@ export function useInspectorBarSlot() {
   return { store, slot };
 }
 
-/** Where the panel can grow over the page in place, its panes' Maximize does that instead. */
+/** The panel growing over the page in place; its bar draws Maximize on every tab. */
 export const InspectorMaximizeContext = createContext<{
   readonly maximized: boolean;
   readonly toggle: () => void;
