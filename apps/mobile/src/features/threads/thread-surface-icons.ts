@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import type { ThreadSurfaceId } from "./thread-surfaces";
@@ -24,9 +25,9 @@ export const THREAD_PREVIEW_TAB_ICONS: Record<
   pullRequest: PullRequestGlyph.pullRequest,
 };
 
-/** Menus take SF Symbols only; the diff icon is a drawn one. */
+/** iOS menus take SF Symbols only, and the diff icon is a drawn one; Android draws its own. */
 export function threadSurfaceMenuIcon(id: ThreadSurfaceId) {
-  if (id === "diffs") return "plus.forwardslash.minus";
+  if (id === "diffs") return Platform.OS === "ios" ? "plus.forwardslash.minus" : "file.diff";
   const icon = THREAD_SURFACE_ICONS[id];
   return typeof icon === "string" ? icon : icon.ios;
 }
