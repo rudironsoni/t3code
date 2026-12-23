@@ -1,7 +1,6 @@
 import { useGT } from "gt-react-native";
 import { use, useEffect, useRef, useState } from "react";
 import {
-  Platform,
   Pressable,
   ScrollView,
   useWindowDimensions,
@@ -179,7 +178,7 @@ export function ThreadPanelTabStrip(props: {
           actions={more.map((id) => ({
             id,
             title: surfaceLabels[id],
-            ...(Platform.OS === "ios" ? { image: threadSurfaceMenuIcon(id) } : {}),
+            image: threadSurfaceMenuIcon(id),
             attributes: { disabled: props.entries[id]?.disabled === true },
           }))}
           onPressAction={({ nativeEvent }) =>
