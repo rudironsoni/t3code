@@ -3628,6 +3628,18 @@ function feedContentEnd(state: ReturnType<LegendListRef["getState"]>): number | 
   return position === undefined ? undefined : position + state.sizeAtIndex(last);
 }
 
+/** The `expandedWorkRows` keys whose folds can hide text find matches in `entry`. */
+function findDisclosureRowIds(entry: ThreadFeedEntry, sourceId: string): string[] {
+  if (entry.type === "message") {
+    const { id, role } = entry.message;
+    return role === "user" ? [`agent:${id}`, `automation:${id}`, `message:${id}`] : [];
+  }
+  if (entry.type !== "activity-group") return [];
+  return entry.activities
+    .filter(({ projectedItem: { item } }) => item.id === sourceId)
+    .map((activity) => activity.id);
+}
+
 const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
 
 function DisclosureRow(props: {
@@ -3790,15 +3802,23 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     readonly expandedWorkRows: Record<string, boolean>;
     readonly runFolds: RunFolds;
     readonly revealedMessageId: MessageId | null;
+    readonly openedFindEntryId: string | null;
   }>({
     copiedRowId: null,
     expandedWorkGroups: {},
     expandedWorkRows: {},
     runFolds: INITIAL_RUN_FOLDS,
     revealedMessageId: null,
+    openedFindEntryId: null,
   });
-  const { copiedRowId, expandedWorkGroups, expandedWorkRows, runFolds, revealedMessageId } =
-    interactionState;
+  const {
+    copiedRowId,
+    expandedWorkGroups,
+    expandedWorkRows,
+    runFolds,
+    revealedMessageId,
+    openedFindEntryId,
+  } = interactionState;
   const expandedTurnIds = runFolds.expandedRunIds;
   const markdownLinkRequest = useRef<AbortController | null>(null);
   const onInlinePlaybackStart = () => {
@@ -4699,6 +4719,24 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     : undefined;
   if (jumpEntry?.type === "message" && revealedMessageId !== jumpEntry.message.id) {
     setInteractionState((current) => ({ ...current, revealedMessageId: jumpEntry.message.id }));
+  }
+  // A fold can hide the words find matched, so find opens the row it lands on, once: landing on it
+  // again after a rotation keeps a fold the user has closed since.
+  if (props.findEntryId === undefined) {
+    if (openedFindEntryId !== null) {
+      setInteractionState((current) => ({ ...current, openedFindEntryId: null }));
+    }
+  } else if (
+    jumpEntry &&
+    jumpToEntryId === props.findEntryId &&
+    openedFindEntryId !== jumpToEntryId
+  ) {
+    const opened = findDisclosureRowIds(jumpEntry, jumpToEntryId).map((id) => [id, true]);
+    setInteractionState((current) => ({
+      ...current,
+      openedFindEntryId: jumpToEntryId,
+      expandedWorkRows: { ...current.expandedWorkRows, ...Object.fromEntries(opened) },
+    }));
   }
   const [appendPendingTurn] = useState(createPendingTurnAppender);
   const { presentation: basePresentedFeed, failedRunIds } = useThreadFeedPresentation(
