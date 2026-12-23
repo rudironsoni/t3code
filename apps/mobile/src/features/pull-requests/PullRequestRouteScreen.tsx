@@ -67,6 +67,7 @@ import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
 import { AppBar, type AppBarMenu } from "../../components/ui/AppBar";
 import { useContentTopInset } from "../../components/ui/useBarInset";
@@ -126,6 +127,7 @@ import {
 } from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
+import { usePullRequestToolbarHeight } from "./usePullRequestToolbarHeight";
 import { usePullRequestActingEnvironment } from "./usePullRequestActingEnvironment";
 import { usePullRequestCheckout } from "./usePullRequestCheckout";
 import { usePullRequestLinking } from "./usePullRequestLinking";
@@ -545,8 +547,11 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
   const navigation = useNavigation();
   const gt = useGT();
   const messages = useMessages();
+  const insets = useSafeAreaInsets();
+  const [measuredToolbarHeight, setToolbarHeight] = usePullRequestToolbarHeight(insets.bottom);
   const contentTopInset = useContentTopInset();
   // Only iOS lists run under the bottom safe area; Android's floating toolbar pads its own.
+  const contentBottomInset = Platform.OS === "ios" ? insets.bottom : 0;
   // A link's query lands on this route; only the pull request's own fields go further.
   const params = useMemo(() => pullRequestParams(route.params), [route.params]);
   usePullRequestEnvironmentFallback(params);
@@ -970,8 +975,9 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
     params,
     menu: pullRequestMenu,
     onOpenFiles: openFiles,
+    onHeightChange: setToolbarHeight,
   });
-  const contentBottomInset = Platform.OS === "ios" ? controls.bottomInset : 0;
+  const toolbarHeight = controls.compact ? insets.bottom : measuredToolbarHeight;
   // Built outside the tab map: an update that leaves a tab's body as it was hands its list the
   // same element, so the list skips re-rendering the body.
   const overviewBody = (
@@ -1140,7 +1146,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
                   contentContainerStyle={{
                     paddingHorizontal: 16,
                     paddingTop: 8,
-                    paddingBottom: 24 + (Platform.OS === "android" ? controls.bottomInset : 0),
+                    paddingBottom: 24 + (Platform.OS === "android" ? toolbarHeight : 0),
                     // Short tabs must still be tall enough to preserve the collapsed header.
                     minHeight: Math.max(
                       0,
@@ -1255,18 +1261,16 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
               </View>
             ))}
         </ScreenContent>
-        <View collapsable={false}>
-          {controls.toolbar}
-          {checkout.busyMessage ? (
-            <View
-              pointerEvents="none"
-              className="absolute inset-x-6 bottom-full z-50"
-              style={{ marginBottom: controls.bottomInset + 12 }}
-            >
-              <Toast message={checkout.busyMessage} busy singleLine />
-            </View>
-          ) : null}
-        </View>
+        {controls.toolbar}
+        {checkout.busyMessage ? (
+          <View
+            pointerEvents="none"
+            className="absolute inset-x-6 z-50"
+            style={{ bottom: Math.max(toolbarHeight, insets.bottom) + 12 }}
+          >
+            <Toast message={checkout.busyMessage} busy singleLine />
+          </View>
+        ) : null}
       </View>
     </PullRequestMarkdownRepository>
   );
