@@ -397,12 +397,17 @@ export function IssuesScreen(
   const content = (
     <View className={sidebar ? "flex-1 bg-drawer" : "flex-1 bg-screen"}>
       <LegendList
+        // A sideways phone reports no inset until its bar is measured, and an empty list mounted
+        // before that never moves its start below the bar.
+        key={contentTopInset > 0 ? "inset" : "unmeasured"}
         ref={listRef}
         data={entries}
         extraData={selectedKey}
         keyExtractor={rowKey}
         estimatedItemSize={84}
         drawDistance={1_000}
+        // Otherwise error lines arriving above the rows scroll the filters under the header.
+        maintainVisibleContentPosition={false}
         onEndReached={() => void loadMore()}
         onEndReachedThreshold={0.5}
         refreshControl={
