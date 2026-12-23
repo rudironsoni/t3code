@@ -512,23 +512,39 @@ it("folds settled subagent wakes into the response that launched them", () => {
     }),
     reply("watch-update", "watch", 13, 9),
   ]);
-  const shown = (foldBackgroundUpdates: boolean) =>
+  const present = (foldBackgroundUpdates: boolean, expandedRunIds: ReadonlySet<RunId>) =>
     deriveThreadFeedPresentation(
       watched,
       latestRun("completed"),
-      new Set(),
+      expandedRunIds,
       new Set(),
       null,
       false,
       undefined,
       { toolCallVisibility: "showAll", revealedMessageId: null, foldBackgroundUpdates },
-    ).map((entry) => entry.id);
+    );
+  const shown = (foldBackgroundUpdates: boolean) =>
+    present(foldBackgroundUpdates, new Set()).map((entry) => entry.id);
   const has = (ids: string[], id: string) => ids.some((entry) => entry.includes(id));
   expect(has(shown(false), "watch-update")).toBe(true);
   expect(has(shown(true), "launched")).toBe(true);
   expect(has(shown(true), "final")).toBe(true);
   for (const hidden of ["ack-a", "watch-notice", "watch-update"]) {
     expect(has(shown(true), hidden)).toBe(false);
+  }
+  // Find in thread opens the fold that hides its match.
+  for (const match of ["ack-a", "watch-update"]) {
+    const foldRunId = messageFoldRunId(
+      watched,
+      match,
+      present(true, new Set()),
+      latestRun("completed"),
+      { toolCallVisibility: "showAll", foldBackgroundUpdates: true },
+    );
+    expect(foldRunId).toBe(runId);
+    expect(
+      present(true, new Set([foldRunId!])).some((row) => threadFeedEntryMatchesSource(row, match)),
+    ).toBe(true);
   }
 });
 
