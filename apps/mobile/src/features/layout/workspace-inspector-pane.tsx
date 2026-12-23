@@ -16,7 +16,7 @@ import { BackHandler, View } from "react-native";
 import type { WorkspacePaneLayout } from "../../lib/layout";
 import { WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
 import { WorkspacePaneDivider } from "./workspace-pane-divider";
-import { InspectorMaximizeContext } from "./inspector-bar-store";
+import { InspectorBackContext, InspectorMaximizeContext } from "./inspector-bar-store";
 import { InspectorTabPanes } from "./inspector-host";
 import type { InspectorContent } from "./inspector-panes";
 
@@ -65,12 +65,11 @@ export function WorkspaceInspectorPane(props: {
       }),
     );
   }, [maximized, grow]);
-  // A thread opened from a list in the column goes back to that list, as in the phone's window.
-  // A maximized column is restored first.
+  // A pane opened from a list in the column goes back to that list, as in the phone's panel. A
+  // maximized column is restored first.
   const hasBack = inspectorVisible && (maximized || props.content?.back !== undefined);
-  const goBack = useEffectEvent(() =>
-    maximized ? setMaximized(false) : props.content?.back?.go(),
-  );
+  const back = () => (maximized ? setMaximized(false) : props.content?.back?.go());
+  const goBack = useEffectEvent(back);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Android's back button while the column is maximized or shows a pane opened from a list
   useEffect(() => {
     if (!hasBack) return;
@@ -185,7 +184,9 @@ export function WorkspaceInspectorPane(props: {
                 <InspectorMaximizeContext
                   value={{ maximized, toggle: () => setMaximized((current) => !current) }}
                 >
-                  <InspectorTabPanes content={props.content} onClose={props.onClose} />
+                  <InspectorBackContext value={hasBack ? back : null}>
+                    <InspectorTabPanes content={props.content} onClose={props.onClose} />
+                  </InspectorBackContext>
                 </InspectorMaximizeContext>
               </View>
             </SafeAreaInsetsContext>

@@ -49,6 +49,8 @@ export function ThreadInspectorPreview(props: {
   // A panel that can grow over the page does that, keeping the pane as it is; otherwise the pane's
   // surface opens as a page of its own.
   const panelMaximize = use(InspectorMaximizeContext);
+  // A maximized panel is restored before a pane opened from a list goes back to it.
+  const onBack = props.onBack && (panelMaximize?.maximized ? panelMaximize.toggle : props.onBack);
   const { target } = props;
   const maximizeDevice = (deviceKey: string | null) => {
     props.onOpen({ ...target, deviceKey: deviceKey ?? undefined });
@@ -106,7 +108,7 @@ export function ThreadInspectorPreview(props: {
             key={`${target.linked.viaEnvironmentId}:${target.environmentId}:${target.threadId}`}
             thread={target}
             linked={target.linked}
-            onBack={props.onBack}
+            onBack={onBack}
           />
         ) : target.type === "device" ? (
           <DevicePreviewScreen
@@ -157,7 +159,7 @@ export function ThreadInspectorPreview(props: {
                 props.renderThread({
                   route,
                   inspectorPresentation: {
-                    ...(props.onBack ? { onBack: props.onBack } : {}),
+                    ...(onBack ? { onBack } : {}),
                     onMaximize: () =>
                       panelMaximize
                         ? panelMaximize.toggle()
