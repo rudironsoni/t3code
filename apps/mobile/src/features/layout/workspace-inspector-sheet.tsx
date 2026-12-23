@@ -156,7 +156,8 @@ function InspectorTabs(props: {
                 <InspectorSwipeBackContext value={swipeRefs}>
                   <InspectorTabPanes
                     content={props.content}
-                    onClose={() => close()}
+                    // Drawn as the bar's back arrow, so it goes where the swipe goes.
+                    onClose={goBack}
                     // Going back slides the pane off the list it came from, not the window off the chat.
                     {...(back ? { activeStyle: swipeStyle } : {})}
                   />
