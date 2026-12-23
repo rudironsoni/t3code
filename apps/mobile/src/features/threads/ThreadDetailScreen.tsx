@@ -297,6 +297,8 @@ export interface ThreadDetailScreenProps {
   readonly onCloseSideChats?: (() => void) | undefined;
   readonly onCloseBackground?: (() => void) | undefined;
   readonly onOpenAgentsInspector?: () => void;
+  /** Opens the panel's Background work tab; without it the page opens as a sheet. */
+  readonly onOpenBackgroundInspector?: () => void;
   readonly contentPresentation: ThreadContentPresentation;
   /** The thread's cached messages are checking in; see `ThreadFeedProps.syncing`. */
   readonly syncing?: boolean;
@@ -931,6 +933,10 @@ function ThreadDetailBody(
       onOpen: () => {
         Keyboard.dismiss();
         props.onCloseBackground?.();
+        if (props.onOpenBackgroundInspector) {
+          props.onOpenBackgroundInspector();
+          return;
+        }
         navigation.navigate("ThreadBackgroundWork", {
           environmentId: props.environmentId,
           threadId: props.selectedThread.id,

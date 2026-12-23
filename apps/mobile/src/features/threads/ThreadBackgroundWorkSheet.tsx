@@ -151,8 +151,7 @@ export function ThreadBackgroundWorkSheet({
       isInspector ? StackActions.push("Thread", params) : StackActions.replace("Thread", params),
     );
   };
-  // In the panel its bar appears after it mounts; a scroll view registered with that bar keeps its
-  // inset from animating in as the bar arrives.
+  // In the panel it scrolls under the pane's bar, registered with it as the Agents list is.
   const Scroll = isInspector ? NativeScrollView : ScrollView;
   return (
     <View collapsable={false} className={isInspector ? "flex-1 bg-screen" : "flex-1 bg-sheet"}>
