@@ -6,16 +6,14 @@ import * as Schema from "effect/Schema";
 
 export type StorePlatform = "ios" | "android";
 
-const APP_STORE_PAGE = "https://apps.apple.com/app/id6787819824";
-const PLAY_STORE_PAGE = "https://play.google.com/store/apps/details?id=com.t3tools.t3code";
-
-export const storePageUrl = (platform: StorePlatform): string =>
-  platform === "ios" ? APP_STORE_PAGE : PLAY_STORE_PAGE;
-
-export const storeReviewUrl = (platform: StorePlatform): string =>
+/**
+ * R3 Code has no App Store listing, so iOS is never offered an update and has no page of its own.
+ * Never link upstream's listing here: it installs a different app.
+ */
+export const storePageUrl = (platform: StorePlatform, appId: string): string =>
   platform === "ios"
-    ? `${APP_STORE_PAGE}?action=write-review`
-    : `${PLAY_STORE_PAGE}&showAllReviews=true`;
+    ? "https://apps.apple.com"
+    : `https://play.google.com/store/apps/details?id=${encodeURIComponent(appId)}`;
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
