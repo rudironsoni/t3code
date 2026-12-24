@@ -38,10 +38,10 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import type { SettingsTarget } from "./settings-environment-filter";
 import type { useProviderInstanceEditor } from "./useProviderInstanceEditor";
 
-type Save = ReturnType<typeof useProviderInstanceEditor>["save"];
+export type SaveProviderInstance = ReturnType<typeof useProviderInstanceEditor>["save"];
 
 /** A form's save: closes it once saved, and otherwise shows why under the value. */
-function useFormSave(save: Save, onClose: () => void) {
+export function useFormSave(save: SaveProviderInstance, onClose: () => void) {
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   return {
@@ -218,7 +218,7 @@ export function SecretValueSections(props: {
 export function ProviderSecretSheet(props: {
   readonly environment: SettingsTarget;
   readonly setting: ProviderSecretSetting;
-  readonly onSave: Save;
+  readonly onSave: SaveProviderInstance;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -343,7 +343,7 @@ export function ProviderVariableSheet(props: {
   readonly environment: SettingsTarget;
   readonly description: ProviderInstanceDescription;
   readonly name: string | null;
-  readonly onSave: Save;
+  readonly onSave: SaveProviderInstance;
   readonly onClose: () => void;
 }) {
   const gt = useGT();

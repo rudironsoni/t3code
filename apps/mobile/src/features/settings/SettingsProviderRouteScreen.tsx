@@ -66,6 +66,7 @@ import {
   ProviderEnvironmentSection,
   ProviderSetupSections,
 } from "./ProviderFields";
+import { CustomModelSheet, ProviderCustomModelsSection } from "./ProviderCustomModels";
 import { ProviderSecretSheet, ProviderVariableSheet } from "./ProviderSecretSheets";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import { leaveSettingsPage } from "./settings-navigation";
@@ -242,6 +243,7 @@ function ProviderDetail(props: {
   const [sheet, setSheet] = useState<
     | { readonly kind: "secret"; readonly id: string }
     | { readonly kind: "variable"; readonly name: string | null }
+    | { readonly kind: "model"; readonly slug: string | null }
     | null
   >(null);
   const showReason = useReasonAlert();
@@ -516,6 +518,11 @@ function ProviderDetail(props: {
             onApply={(next) => void saveNow(next)}
           />
         )}
+        <ProviderCustomModelsSection
+          description={description}
+          disabled={disabled}
+          onOpenModel={(slug) => setSheet({ kind: "model", slug })}
+        />
         <ProviderEnvironmentSection
           description={description}
           disabled={disabled}
@@ -546,6 +553,13 @@ function ProviderDetail(props: {
           environment={environment}
           description={description}
           name={sheet.name}
+          onSave={save}
+          onClose={closeSheet}
+        />
+      ) : sheet?.kind === "model" ? (
+        <CustomModelSheet
+          description={description}
+          slug={sheet.slug}
           onSave={save}
           onClose={closeSheet}
         />

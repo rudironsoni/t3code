@@ -68,6 +68,7 @@
     "./provider-instance-saves": "./src/providerInstanceSaves.ts",
     "./provider-instance-settings": "./src/providerInstanceSettings.ts",
     "./provider-secret-forms": "./src/providerSecretForms.ts",
+    "./custom-models": "./src/customModels.ts",
     "./provider-settings-form": "./src/providerSettingsForm.ts",
     "./provider-status": "./src/providerStatus.ts",
     "./providers-matrix": "./src/providersMatrix.ts",
