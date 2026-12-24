@@ -16,12 +16,14 @@ import { buildProjectThreadStartTurnInput } from "../../lib/projectThreadStartTu
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
 import { useWorktreeSetup } from "./use-worktree-setup";
 import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
+import { useRegisterPanelSwipe } from "../layout/workspace-panel-swipe";
 import { AppBar, type AppBarMenu, type AppBarMenuItem } from "../../components/ui/AppBar";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import {
   CommonActions,
   StackActions,
+  useFocusEffect,
   useIsFocused,
   useNavigation,
   useRoute,
@@ -30,6 +32,7 @@ import {
 import {
   createContext,
   use,
+  useCallback,
   useEffect,
   useEffectEvent,
   useRef,
@@ -1652,21 +1655,33 @@ function ThreadRouteContent(
       else surfaceEntries?.[next.active]?.onPress();
     }
   };
-  // The header's panel button: closes an open panel, or reopens its last tab or the first surface.
-  const togglePanel = () => {
-    if (panelShown) {
-      toggleAuxiliaryPane();
-      return;
-    }
-    const usable = (id: ThreadPanelTabId) =>
+  // The tab an opening panel shows: its last one, or the first surface.
+  const reopenTab = threadPanelTabToReopen(
+    panelTabs,
+    (id: ThreadPanelTabId) =>
       isThreadPreviewTabId(id)
         ? panelPreviews.has(id)
-        : id !== "chat" && surfaceEntries?.[id] !== undefined && !surfaceEntries[id].disabled;
-    const last = threadPanelTabToReopen(panelTabs, usable, THREAD_SURFACE_ORDER);
-    if (last === undefined) return;
-    if (isThreadPreviewTabId(last)) panelPreviews.get(last)?.onPress();
-    else surfaceEntries?.[last]?.onPress();
+        : id !== "chat" && surfaceEntries?.[id] !== undefined && !surfaceEntries[id].disabled,
+    THREAD_SURFACE_ORDER,
+  );
+  const openPanel = () => {
+    if (reopenTab === undefined) return;
+    if (isThreadPreviewTabId(reopenTab)) panelPreviews.get(reopenTab)?.onPress();
+    else surfaceEntries?.[reopenTab]?.onPress();
   };
+  const togglePanel = () => {
+    if (panelShown) toggleAuxiliaryPane();
+    else openPanel();
+  };
+  const registerPanelSwipe = useRegisterPanelSwipe();
+  const openPanelFromSwipe = useStableCallback(openPanel);
+  const canSwipePanel = surfaceEntries !== undefined && !panelShown && reopenTab !== undefined;
+  useFocusEffect(
+    useCallback(() => {
+      if (!canSwipePanel) return;
+      return registerPanelSwipe(openPanelFromSwipe);
+    }, [canSwipePanel, openPanelFromSwipe, registerPanelSwipe]),
+  );
   const handleEditFailedCreation = async () => {
     const creation = selectedThreadCreation?.message;
     if (!creation?.creation || routeThreadIdentity === null) {
