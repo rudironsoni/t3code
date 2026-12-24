@@ -4,7 +4,7 @@ import {
   type ComposerContextId,
   type PullRequestContextMetadata,
   type ReviewCommentContextRecord,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/composerContext";
 import {
   sanitizeComposerContextLabel,
   toKindScopedComposerContextId,

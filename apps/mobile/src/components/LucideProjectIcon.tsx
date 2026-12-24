@@ -1,5 +1,5 @@
 import { lucideIconSvg } from "@t3tools/client-runtime/lucide-icon";
-import type { ProjectIconOverride } from "@t3tools/contracts";
+import type { ProjectIconOverride } from "@t3tools/contracts/project";
 import { SvgXml } from "react-native-svg";
 import type { ReactNode } from "react";
 import { useResolveClassNames } from "uniwind";

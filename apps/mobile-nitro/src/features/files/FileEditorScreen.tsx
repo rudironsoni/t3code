@@ -7,7 +7,7 @@ import {
 import { projectEntryPath } from "@t3tools/client-runtime/project-entry-path";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { fileBasename } from "@t3tools/shared/path";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 import { useLayoutEffect, useRef, useState } from "react";

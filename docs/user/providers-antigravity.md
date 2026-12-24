@@ -8,9 +8,9 @@ Click **Set up** next to Antigravity on the Welcome page. It turns Antigravity o
 
 To set it up from Settings:
 
-1. Open **Settings → Providers**, choose your environment, and enable **Antigravity**. On mobile, use **Add provider** if it is not listed.
+1. Open **Settings → Providers**, choose your environment, and enable **Antigravity**.
 2. If you do not already have a compatible `agy` on `PATH`, install the managed runtime (requires 1.25+ GiB free disk space; supports macOS Apple Silicon/Intel, Linux x64/ARM64 glibc/musl, and Windows x64/ARM64). Skip this step when a compatible `PATH` runtime is active.
-3. Click **Sign in** and complete browser sign-in. Wait for T3 Code to confirm access and load models.
+3. Click **Sign in** and complete browser sign-in. Wait for T3 Code to confirm access and load models. (Once installed, you can also sign in from mobile.)
 
 - **Remote sign-in**: Paste the temporary code (or full URL) from Google's completion page into T3 Code's code field.
 - **Manual binary**: T3 Code prefers a compatible `agy` on `PATH` and falls back to the managed runtime. To pin a specific executable, install [Antigravity CLI](https://antigravity.google/docs/getting-started) and set **Binary path**.

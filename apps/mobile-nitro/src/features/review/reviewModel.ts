@@ -7,11 +7,11 @@ import {
 import { diffTextsWithPatch, hideWhitespaceChanges } from "@t3tools/client-runtime/diff-whitespace";
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { turnChanges, turnHasChanges } from "@t3tools/client-runtime/state/thread-repositories";
-import type { ReviewDiffPreviewSource } from "@t3tools/contracts";
+import type { ReviewDiffPreviewSource } from "@t3tools/contracts/review";
 import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
 import { createTwoFilesPatch } from "diff";
 import * as Arr from "effect/Array";
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import * as Order from "effect/Order";
 import { msg, plural, part } from "gt-i18n";
 
@@ -620,7 +620,7 @@ export function getReviewSectionIdForCheckpoint(
 export function getReadyReviewCheckpoints(
   checkpoints: ReadonlyArray<ThreadCheckpointSummary>,
 ): ReadonlyArray<ThreadCheckpointSummary> {
-  return pipe(
+  return Function.pipe(
     checkpoints,
     // A plain folder holding repositories never has a ready checkpoint of its own.
     Arr.filter((checkpoint) => checkpoint.status === "ready" || turnHasChanges(checkpoint)),
@@ -782,7 +782,7 @@ export function buildReviewParsedDiff(
         rawFiles.set(header, rawFiles.has(header) ? null : rawFile);
       }
     }
-    const files = pipe(
+    const files = Function.pipe(
       parsedPatches,
       Arr.flatMap((patch) => patch.files),
       Arr.map((file, index) =>

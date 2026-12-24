@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestRef,
   PullRequestStack,
   PullRequestMergeMethod,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
 import {
   pullRequestStackRebaseConfirmation,
   pullRequestStackRebaseScope,

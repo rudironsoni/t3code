@@ -1,5 +1,5 @@
 import { useIsFocused, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { type ReactNode, use } from "react";
 import { View } from "react-native";
 

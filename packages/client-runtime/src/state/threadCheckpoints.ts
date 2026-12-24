@@ -1,18 +1,20 @@
-import { findProviderHandoffAtRewindBoundary } from "@t3tools/contracts";
 import type {
   CheckpointId,
   CommandId,
-  OrchestrationV2Checkpoint,
-  OrchestrationV2ProviderTurn,
-  OrchestrationV2UserMessageInputIntent,
   RunAttemptId,
   CheckpointRef,
   CheckpointScopeId,
   MessageId,
-  OrchestrationV2CheckpointFileTotals,
-  OrchestrationV2ThreadProjection,
   RunId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import {
+  findProviderHandoffAtRewindBoundary,
+  type OrchestrationV2Checkpoint,
+  type OrchestrationV2CheckpointFileTotals,
+  type OrchestrationV2ProviderTurn,
+  type OrchestrationV2ThreadProjection,
+  type OrchestrationV2UserMessageInputIntent,
+} from "@t3tools/contracts/orchestrationV2";
 import { msg } from "gt-i18n";
 import { translatableError } from "../errors/translatable.ts";
 import * as DateTime from "effect/DateTime";

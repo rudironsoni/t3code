@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { previewLoadFailure } from "@t3tools/client-runtime/state/previewTabs";
 import { normalizePreviewUrl, previewPdfAssetUrl } from "@t3tools/shared/preview";
 import type { PreviewStreamControl } from "@t3tools/client-runtime/preview/server-browser-stream";

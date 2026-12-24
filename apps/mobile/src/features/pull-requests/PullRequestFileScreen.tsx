@@ -40,7 +40,7 @@ import {
 } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RegistryContext } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { pullRequestDiffSectionTitle } from "@t3tools/client-runtime/pull-request-handoff";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { clearTappedReviewLine } from "../review/reviewCommentSelection";

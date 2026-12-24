@@ -1,8 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { resolvePickableEnvironments } from "@t3tools/client-runtime/pull-request-environments";
 import { pullRequestReviewKey } from "@t3tools/client-runtime/pull-request-review-drafts";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { use, useMemo } from "react";
 
 import { appAtomRegistry } from "../../state/atom-registry";

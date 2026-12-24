@@ -5,7 +5,8 @@ import {
   saveWorkspaceFileEdit,
 } from "@t3tools/client-runtime/mobile-file-editor";
 import { projectEntryPath } from "@t3tools/client-runtime/project-entry-path";
-import { type EnvironmentId, type ProjectWriteFileInput } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectWriteFileInput } from "@t3tools/contracts/project";
 import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";

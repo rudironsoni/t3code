@@ -1,10 +1,7 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import {
-  ComposerContextId,
-  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-  type ElementContextDetails,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { PROVIDER_SEND_TURN_MAX_IMAGE_BYTES } from "@t3tools/contracts/chatAttachment";
+import { ComposerContextId, type ElementContextDetails } from "@t3tools/contracts/composerContext";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import { type M, msg } from "gt-react-native";
 

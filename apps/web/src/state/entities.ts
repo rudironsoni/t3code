@@ -25,22 +25,16 @@ import {
   parseThreadKey,
   threadKey,
 } from "@t3tools/client-runtime/state/entities";
+import type { EnvironmentId, NodeId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ThreadIssueLink } from "@t3tools/contracts/issue";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type {
-  ModelSelection,
-  ScopedProjectRef,
-  ScopedThreadRef,
-  ThreadIssueLink,
-} from "@t3tools/contracts";
-import type {
-  EnvironmentId,
-  NodeId,
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2ThreadShell,
-  ThreadId,
-  TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentProjects } from "./projects";
 import { useEnvironmentQuery } from "./query";

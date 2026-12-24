@@ -1,4 +1,4 @@
-import { MAX_WORKFLOW_SKIPPED_RUNS_KEPT } from "@t3tools/contracts";
+import { MAX_WORKFLOW_SKIPPED_RUNS_KEPT } from "@t3tools/contracts/settings";
 
 /** apps/mobile's NEW_FILE: what a new definitions file starts as. */
 export const NEW_WORKFLOW_FILE = `const { workflow } = T3;

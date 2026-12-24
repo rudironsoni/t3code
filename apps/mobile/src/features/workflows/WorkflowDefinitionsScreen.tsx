@@ -1,12 +1,12 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { executeAtomQuery, settlePromise } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthFilesystemReadScope,
-  type EnvironmentId,
-  type WorkflowDefinitionFile,
-  type WorkflowDefinitionFiles,
-  type WorkflowDefinitionProblem,
-} from "@t3tools/contracts";
+import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  WorkflowDefinitionFile,
+  WorkflowDefinitionFiles,
+  WorkflowDefinitionProblem,
+} from "@t3tools/contracts/workflow";
 import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useContext, useRef, useState } from "react";

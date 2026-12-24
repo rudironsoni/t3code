@@ -28,21 +28,22 @@ import { executeAtomQuery, runAtomCommand } from "@t3tools/client-runtime/state/
 import { workflowRunsAboutPullRequest } from "@t3tools/client-runtime/workflows";
 import { parsePullRequestAnchor, pullRequestLinkCommit } from "@t3tools/shared/pullRequestAnchor";
 import { pullRequestArtifactDocument } from "@t3tools/shared/pullRequestArtifact";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestActivity,
   PullRequestComment,
   PullRequestCommit,
   PullRequestConversationThread,
   PullRequestDetail,
   PullRequestListEntry,
-  PullRequestReviewGuideStop,
   PullRequestStack,
   PullRequestSummary,
-  SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
+import type { PullRequestReviewGuideStop } from "@t3tools/contracts/pullRequestReviewGuide";
+import type { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import {
   createContext,
   memo,
@@ -85,6 +86,7 @@ import {
   formatQueryError,
   pullRequests,
 } from "../../state/forge.ts";
+import { preferencesAtom, savePreferences } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentThreadShells, projectAtomOrNone } from "../../state/threads.ts";
 import { fileIconName, Icon } from "../../ui/Icon.tsx";
@@ -940,19 +942,18 @@ export function PullRequestScreen(props?: { readonly params?: DetailRoutes["Pull
   );
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const visibility = useAtomValue(activityVisibility);
-  const [view, setView] = useState({
-    kind: DEFAULT_ACTIVITY_FILTER.kind,
-    newestFirst: DEFAULT_ACTIVITY_FILTER.newestFirst,
-  });
+  const newestFirst = useAtomValue(preferencesAtom).pullRequestNewestFirst;
+  const [kind, setKind] = useState(DEFAULT_ACTIVITY_FILTER.kind);
   // Bots and resolved conversations a followed link shows, until the reader filters again.
   const [revealed, setRevealed] = useState({ bots: false, resolved: false });
   const filter: ActivityFilter = useMemo(
     () => ({
-      ...view,
+      kind,
+      newestFirst,
       bots: visibility.bots || revealed.bots,
       resolved: visibility.resolved || revealed.resolved,
     }),
-    [view, visibility, revealed],
+    [kind, newestFirst, visibility, revealed],
   );
   const link = useMemo(() => parsePullRequestAnchor(params.navigationUrl), [params.navigationUrl]);
   const linkKey =
@@ -968,7 +969,7 @@ export function PullRequestScreen(props?: { readonly params?: DetailRoutes["Pull
     setShownLink(linkKey);
     if (link?.kind === "timeline" || link?.kind === "commits") {
       setSection("activity");
-      setView({ ...view, kind: link.kind === "commits" ? "commits" : "all" });
+      setKind(link.kind === "commits" ? "commits" : "all");
       if (link.kind === "timeline") setRevealed({ bots: true, resolved: true });
     } else if (link?.kind === "checks" || link?.kind === "summary") {
       setSection("overview");
@@ -1573,7 +1574,9 @@ export function PullRequestScreen(props?: { readonly params?: DetailRoutes["Pull
           appAtomRegistry.set(activityVisibility, { ...saved, resolved: next.resolved });
           setRevealed((current) => ({ ...current, resolved: false }));
         }
-        setView({ kind: next.kind, newestFirst: next.newestFirst });
+        if (next.newestFirst !== filter.newestFirst)
+          void savePreferences({ pullRequestNewestFirst: next.newestFirst });
+        setKind(next.kind);
       },
       openFile,
       loadMoreFiles: diff.error === null ? diff.loadMore : diff.retry,
@@ -1599,6 +1602,7 @@ export function PullRequestScreen(props?: { readonly params?: DetailRoutes["Pull
       diff.loadMore,
       diff.retry,
       filter.bots,
+      filter.newestFirst,
       filter.resolved,
       guide,
       m,

@@ -1,4 +1,4 @@
-import type { PullRequestDetail, PullRequestMergeMethod } from "@t3tools/contracts";
+import type { PullRequestDetail, PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
 import { msg, part, plural, select, type M } from "gt-i18n";
 
 import { changeRequestTermKind, type ChangeRequestTermKind } from "./changeRequestTerm.ts";

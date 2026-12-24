@@ -137,6 +137,7 @@ export function start(configuration: PreviewStreamConfiguration) {
   let touch: {
     start: PointerEvent;
     last: PointerEvent;
+    readonly startedInPage: boolean;
     panning: boolean;
   } | null = null;
   let lastTap: {
@@ -401,7 +402,11 @@ export function start(configuration: PreviewStreamConfiguration) {
     if (!event.isPrimary) return;
     event.preventDefault();
     if (inspection) {
-      if (inspection.timeout === undefined && event.button === 0) {
+      if (
+        inspection.timeout === undefined &&
+        event.button === 0 &&
+        pagePoint(event.clientX, event.clientY, false)
+      ) {
         inspection.pointer = event;
         canvas.setPointerCapture(event.pointerId);
       }
@@ -420,8 +425,8 @@ export function start(configuration: PreviewStreamConfiguration) {
       send(mouseInput(event, point, "down", button));
       return;
     }
-    touch = { start: event, last: event, panning: false };
     const point = pagePoint(event.clientX, event.clientY, false);
+    touch = { start: event, last: event, startedInPage: point !== null, panning: false };
     if (!point) {
       probe = null;
       return;
@@ -538,7 +543,11 @@ export function start(configuration: PreviewStreamConfiguration) {
     if (!ended || ended.start.pointerId !== event.pointerId) return;
     touch = null;
     const answered = probe;
-    if (cancelled || ended.panning) {
+    // A release can land past the slop with no pointermove before it.
+    const moved =
+      Math.hypot(event.clientX - ended.start.clientX, event.clientY - ended.start.clientY) >=
+      TAP_SLOP_PX;
+    if (cancelled || ended.panning || moved || !ended.startedInPage) {
       if (answered) answered.end = "panned";
       return;
     }

@@ -1,7 +1,7 @@
 import { pullRequestCommentPreview } from "@t3tools/client-runtime/pull-request-markdown";
 import type { PendingReviewComment } from "@t3tools/client-runtime/pull-request-review-drafts";
 import type { DiffRow } from "@t3tools/client-runtime/review-guide-tour";
-import type { PullRequestReviewGuideStop } from "@t3tools/contracts";
+import type { PullRequestReviewGuideStop } from "@t3tools/contracts/pullRequestReviewGuide";
 import { msg, plural, part } from "gt-i18n";
 import { Fragment } from "react";
 import { Text, View } from "nitro-ui-renderer";

@@ -22,7 +22,8 @@ import {
 } from "./adaptive-workspace-context";
 import { threadSelectionDeferral } from "./deferred-navigation";
 import { uuidv4 } from "../../lib/uuid";
-import { EnvironmentId, ThreadId, type SidebarProjectGroupingMode } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { SidebarProjectGroupingMode } from "@t3tools/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import {
   CommonActions,
@@ -55,7 +56,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import {
   constrainAuxiliaryPaneWidth,
@@ -1225,44 +1226,44 @@ function AdaptiveWorkspaceLayoutContent(
     ],
   );
 
-  const withInspectorSheet = (page: ReactNode) => (
-    <WorkspaceInspectorSheet
-      open={inspectorSheetOpen}
-      onClose={dismissInspectorSheet}
-      content={workspaceInspector?.content}
-      routeKey={workspaceInspector?.routeKey}
-    >
-      {page}
-    </WorkspaceInspectorSheet>
-  );
   const disablePanelSwipe =
     props.workspaceRouteName !== "Thread" ||
     inspectorSheetOpen ||
     panes.auxiliaryPaneVisible ||
     (threadList.list !== null && threadList.list.phase !== "closed");
+  const withInspectorSheet = (page: ReactNode) => (
+    <WorkspacePanelSwipe disabled={disablePanelSwipe} rightInset={rightInset}>
+      <WorkspaceInspectorSheet
+        open={inspectorSheetOpen}
+        onClose={dismissInspectorSheet}
+        content={workspaceInspector?.content}
+        routeKey={workspaceInspector?.routeKey}
+      >
+        {page}
+      </WorkspaceInspectorSheet>
+    </WorkspacePanelSwipe>
+  );
   if (nativeWorkspace) {
     return (
-      <WorkspacePanelSwipe disabled={disablePanelSwipe} rightInset={rightInset}>
-        <HomeListOptionsProvider
-          projectGroupingMode={projectGroupingMode}
-          savedFilters={props.savedThreadListFilters}
-        >
-          <AdaptiveWorkspaceContext value={contextValue}>
-            <WorkspacePaneStateContext value={paneState}>
-              <NativeWorkspaceInspectorContext
-                value={{
-                  routeKey: workspaceInspector?.routeKey,
-                  // Without a column the sheet shows it; the hidden native column must not mount it too.
-                  content: fileInspector.supported ? workspaceInspector?.content : undefined,
-                  visible: inspectorColumnTargetWidth > 0,
-                }}
-              >
-                {withInspectorSheet(props.children)}
-              </NativeWorkspaceInspectorContext>
-            </WorkspacePaneStateContext>
-          </AdaptiveWorkspaceContext>
-        </HomeListOptionsProvider>
-      </WorkspacePanelSwipe>
+      <HomeListOptionsProvider
+        projectGroupingMode={projectGroupingMode}
+        savedFilters={props.savedThreadListFilters}
+      >
+        <AdaptiveWorkspaceContext value={contextValue}>
+          <WorkspacePaneStateContext value={paneState}>
+            <NativeWorkspaceInspectorContext
+              value={{
+                routeKey: workspaceInspector?.routeKey,
+                // Without a column the sheet shows it; the hidden native column must not mount it too.
+                content: fileInspector.supported ? workspaceInspector?.content : undefined,
+                visible: inspectorColumnTargetWidth > 0,
+              }}
+            >
+              {withInspectorSheet(props.children)}
+            </NativeWorkspaceInspectorContext>
+          </WorkspacePaneStateContext>
+        </AdaptiveWorkspaceContext>
+      </HomeListOptionsProvider>
     );
   }
   const renderSidebar = (sidebar?: ReactNode) =>
@@ -1528,31 +1529,29 @@ function AdaptiveWorkspaceLayoutContent(
     );
 
   return (
-    <WorkspacePanelSwipe disabled={disablePanelSwipe} rightInset={rightInset}>
-      <HomeListOptionsProvider
-        projectGroupingMode={projectGroupingMode}
-        savedFilters={props.savedThreadListFilters}
-      >
-        <AdaptiveWorkspaceContext value={contextValue}>
-          <WorkspacePaneStateContext value={paneState}>
-            <WindowHingeContext value={windowHinge}>
-              {usesPresentationHost ? (
-                <WorkspaceColumnsRendererContext
-                  value={(children, sidebar) =>
-                    withThreadList(renderColumns(children, sidebar), sidebar)
-                  }
-                >
-                  {props.children}
-                </WorkspaceColumnsRendererContext>
-              ) : (
-                <View className="flex-1 bg-screen">
-                  {withThreadList(renderColumns(props.children))}
-                </View>
-              )}
-            </WindowHingeContext>
-          </WorkspacePaneStateContext>
-        </AdaptiveWorkspaceContext>
-      </HomeListOptionsProvider>
-    </WorkspacePanelSwipe>
+    <HomeListOptionsProvider
+      projectGroupingMode={projectGroupingMode}
+      savedFilters={props.savedThreadListFilters}
+    >
+      <AdaptiveWorkspaceContext value={contextValue}>
+        <WorkspacePaneStateContext value={paneState}>
+          <WindowHingeContext value={windowHinge}>
+            {usesPresentationHost ? (
+              <WorkspaceColumnsRendererContext
+                value={(children, sidebar) =>
+                  withThreadList(renderColumns(children, sidebar), sidebar)
+                }
+              >
+                {props.children}
+              </WorkspaceColumnsRendererContext>
+            ) : (
+              <View className="flex-1 bg-screen">
+                {withThreadList(renderColumns(props.children))}
+              </View>
+            )}
+          </WindowHingeContext>
+        </WorkspacePaneStateContext>
+      </AdaptiveWorkspaceContext>
+    </HomeListOptionsProvider>
   );
 }

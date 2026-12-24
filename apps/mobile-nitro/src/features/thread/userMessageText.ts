@@ -1,9 +1,9 @@
 import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
 import type {
-  ComposerContextRecord,
   OrchestrationMessageContext,
+  ComposerContextRecord,
   ResponseContextRecord,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/composerContext";
 import { collectAssistantCitations } from "@t3tools/shared/assistantCitations";
 import {
   collectComposerContextReferences,

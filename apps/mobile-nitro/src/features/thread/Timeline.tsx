@@ -15,6 +15,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-subagents";
 import {
   resolveUserMessageFileCards,
+  resolveUserMessageDelivery,
   resolveUserMessagePresentation,
   splitUserMessageFileQuotes,
   withoutVoiceReferences,
@@ -46,21 +47,19 @@ import {
   type ToolGroupSummaryKind,
   toolGroupAction,
 } from "@t3tools/client-runtime/work-log/presentation";
-import {
-  type AssistantCitation,
-  type ChatAttachment,
-  type ComposerContextRecord,
-  type EnvironmentId,
-  isThreadMoveMessage,
-  MessageId,
-  type OrchestrationMessageContext,
-  type OrchestrationV2ProjectedTurnItem,
-  type ResponseContextRecord,
-  type ReviewCommentContextRecord,
-  type RunId,
-  type ScopedThreadRef,
-  type ThreadGuestMessage,
-} from "@t3tools/contracts";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
+import { type EnvironmentId, type RunId, MessageId } from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type {
+  ComposerContextRecord,
+  OrchestrationMessageContext,
+  ResponseContextRecord,
+  ReviewCommentContextRecord,
+} from "@t3tools/contracts/composerContext";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ThreadGuestMessage } from "@t3tools/contracts/guestShare";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+import { isThreadMoveMessage } from "@t3tools/contracts/orchestratorMcp";
 import {
   assistantCitationLabel,
   assistantCitationsToPlainText,
@@ -76,7 +75,8 @@ import { blankCodexQuestionFences } from "@t3tools/shared/codexQuestionBlocks";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, plural, part } from "gt-i18n";
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useSecondClock } from "../../lib/useSecondClock.ts";
@@ -96,10 +96,11 @@ import { useScheduledTaskTitle } from "../../state/server.ts";
 import { environmentThreadDetails, environmentThreadShells } from "../../state/threads.ts";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
+import { resolveUserMessageIntentBadge } from "./userMessageIntentBadge.ts";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { Shimmer } from "../../ui/Shimmer.tsx";
+import { colorWithAlpha, type Theme, useTheme } from "../../ui/theme.ts";
 import { useAppearanceTypography } from "../../ui/fonts.ts";
-import { type Theme, useTheme } from "../../ui/theme.ts";
 import { useTextScale } from "../../ui/typography.ts";
 import { alert, prompt } from "../../ui/uikit.ts";
 import { AgentRequestCard, isAgentRequestActivityGroup } from "./AgentRequestCards.tsx";
@@ -111,8 +112,12 @@ import {
   openQuoteAssistantMessageSheet,
 } from "./AssistantCitationSheet.tsx";
 import { contextLinksJson } from "./composerChips.ts";
-import { ForkButton } from "./ForkButton.tsx";
-import { LabeledIconButton } from "./LabeledIconButton.tsx";
+import {
+  ACTION_GLYPH,
+  ForkButton,
+  messageActionLayout,
+  useMessageActionScale,
+} from "./ForkButton.tsx";
 import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle.tsx";
 import {
   MessageMarkdown,
@@ -208,6 +213,8 @@ export interface TimelineRow {
   /** Expanded work rows among this entry's activities, joined, so a toggle redraws the cell. */
   readonly expandedRowIds: ReadonlyArray<string>;
   readonly showAssistantMeta: boolean;
+  /** A steer straight after another steer; only the first of them is labelled. */
+  readonly continuesSteer?: boolean;
   readonly compactionActive: boolean;
   readonly foldLoadFailed?: boolean;
   readonly worktreeSetupFold?: WorktreeSetupCardProps | null;
@@ -399,6 +406,13 @@ const USER_META_LAYOUT = {
   gap: 4,
   marginRight: 2,
 } as const;
+const DELIVERY_BADGE_LAYOUT = { flexDirection: "row", alignItems: "center", gap: 4 } as const;
+const DELIVERY_NOTE_LAYOUT = {
+  ...DELIVERY_BADGE_LAYOUT,
+  justifyContent: "flex-end",
+  marginTop: 4,
+  marginRight: 2,
+} as const;
 const ASSISTANT_META_LAYOUT = { flexDirection: "row", alignItems: "center", gap: 4 } as const;
 const CITATION_CHIP_LAYOUT = {
   flexDirection: "row",
@@ -494,17 +508,15 @@ function getTimelineThemeStyles(theme: Theme): TimelineThemeStyles {
 export const CopyButton = memo(function CopyButton(props: {
   readonly text: string;
   readonly size?: number;
-  /** Spoken name; "Copy message" when left out. */
-  readonly label?: string;
+  readonly title?: string;
 }) {
+  const theme = useTheme();
   const m = useMessages();
+  const scale = useMessageActionScale();
   const [copiedText, setCopiedText] = useState<string | null>(null);
   const copied = copiedText === props.text && props.text.length > 0;
   return (
-    <LabeledIconButton
-      icon={copied ? "checkmark" : "doc.on.doc"}
-      label={copied ? m(msg("Copied")) : (props.label ?? m(msg("Copy message")))}
-      size={props.size ?? 28}
+    <Pressable
       onPress={() => {
         const text = props.text;
         if (text.length === 0) return;
@@ -515,7 +527,15 @@ export const CopyButton = memo(function CopyButton(props: {
           COPY_FEEDBACK_MS,
         );
       }}
-    />
+      accessibilityTitle={copied ? m(msg("Copied")) : (props.title ?? m(msg("Copy message")))}
+      layout={messageActionLayout(props.size ?? 28, scale)}
+    >
+      <Icon
+        name={copied ? "checkmark" : "doc.on.doc"}
+        size={ACTION_GLYPH * scale}
+        color={theme.iconSubtle}
+      />
+    </Pressable>
   );
 });
 
@@ -665,11 +685,7 @@ function UserMessageBubbleContent(props: {
               layout={CITATION_CHIP_LAYOUT}
               style={{ background: `${theme.userBubbleForeground}20`, cornerRadius: 10 }}
             >
-              <Icon
-                name="arrow.uturn.backward"
-                size={11 * glyphScale}
-                color={theme.userBubbleForeground}
-              />
+              <Icon name="arrow.uturn.backward" size={11} color={theme.userBubbleForeground} />
               <Text
                 fontSize={12}
                 fontWeight="medium"
@@ -687,7 +703,7 @@ function UserMessageBubbleContent(props: {
               onPress={() => openAssistantCitationSheet({ citation: match.citation })}
               layout={CITATION_CHIP_LAYOUT}
               style={{
-                background: `${theme.userBubbleForeground}20`,
+                background: colorWithAlpha(theme.userBubbleForeground, 0x20 / 255),
                 cornerRadius: 10,
               }}
             >
@@ -722,7 +738,7 @@ function UserMessageBubbleContent(props: {
                   }
             }
             cornerRadius={14}
-            background={`${theme.userBubbleForeground}26`}
+            background={colorWithAlpha(theme.userBubbleForeground, 0x26 / 255)}
           />
         ) : (
           <AttachmentFileCard
@@ -753,10 +769,56 @@ function UserMessageBubbleContent(props: {
   );
 }
 
+/**
+ * How a user message was sent and whether it arrived, drawn beside its time. As a `note` it is a
+ * line of its own under an automation prompt, drawn only when there is a problem, as in apps/mobile.
+ */
+function DeliveryBadge(props: {
+  readonly message: Extract<ThreadFeedEntry, { type: "message" }>["message"];
+  readonly continuesSteer: boolean;
+  readonly note?: boolean;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  const badge = resolveUserMessageIntentBadge(
+    resolveUserMessageDelivery({
+      intent: props.message.inputIntent,
+      status: props.message.projectedItem?.item.status,
+      continuesSteer: props.continuesSteer,
+    }),
+    m,
+  );
+  if (badge === null) return null;
+  if (props.note === true && badge.problemLabel === undefined) return null;
+  return (
+    <View layout={props.note === true ? DELIVERY_NOTE_LAYOUT : DELIVERY_BADGE_LAYOUT}>
+      {badge.label !== null ? (
+        <Icon name="arrow.uturn.forward" size={12} color={theme.iconSubtle} />
+      ) : null}
+      {badge.label !== null ? (
+        <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
+          {badge.problemLabel === undefined ? badge.label : `${badge.label} ·`}
+        </Text>
+      ) : null}
+      {badge.problemLabel !== undefined ? (
+        <Text fontSize={12} fontWeight="medium" color={theme.danger}>
+          {badge.problemLabel}
+        </Text>
+      ) : null}
+      {props.note === true ? null : (
+        <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
+          ·
+        </Text>
+      )}
+    </View>
+  );
+}
+
 /** Automation prompts are long, repeated runbooks; a folded bubble keeps them out of the way. */
 const AutomationMessage = memo(function AutomationMessage(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "message" }>;
   readonly expanded: boolean;
+  readonly continuesSteer: boolean;
 }) {
   const theme = useTheme();
   const styles = getTimelineThemeStyles(theme);
@@ -853,6 +915,7 @@ const AutomationMessage = memo(function AutomationMessage(props: {
             </View>
           ) : null}
         </View>
+        <DeliveryBadge message={message} continuesSteer={props.continuesSteer} note />
         {modelSwitch ? (
           <ThreadModelSwitchNote
             environmentId={threadRef.environmentId}
@@ -884,23 +947,27 @@ const AutomationMessage = memo(function AutomationMessage(props: {
 
 /** "Edit from here" for a sent message; apart so rewind availability re-renders only this button. */
 function EditFromHereButton(props: { readonly message: ThreadFeedMessage }) {
+  const theme = useTheme();
   const m = useMessages();
   const { threadRef, onRewind } = useActions();
+  const actionScale = useMessageActionScale();
   const canRewind = useContext(TimelineRewindContext);
   const rewindable = useIsRewindTarget(threadRef, props.message.id, canRewind);
   if (!canRewind || !rewindable) return null;
   return (
-    <LabeledIconButton
-      icon="pencil"
-      label={m(msg("Edit from here"))}
-      size={28}
+    <Pressable
       onPress={() => onRewind(props.message)}
-    />
+      accessibilityTitle={m(msg("Edit from here"))}
+      layout={messageActionLayout(28, actionScale)}
+    >
+      <Icon name="pencil" size={ACTION_GLYPH * actionScale} color={theme.iconSubtle} />
+    </Pressable>
   );
 }
 
 const UserMessage = memo(function UserMessage(props: {
   readonly entry: Extract<TimelineRow["entry"], { type: "message" }>;
+  readonly continuesSteer: boolean;
 }) {
   const theme = useTheme();
   const styles = getTimelineThemeStyles(theme);
@@ -1078,6 +1145,7 @@ const UserMessage = memo(function UserMessage(props: {
           />
         ) : null}
         <View layout={USER_META_LAYOUT}>
+          <DeliveryBadge message={message} continuesSteer={props.continuesSteer} />
           <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
             {formatMessageTime(message.createdAt)}
           </Text>
@@ -1097,6 +1165,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
 }) {
   const theme = useTheme();
   const m = useMessages();
+  const actionScale = useMessageActionScale();
   const { threadRef, workspaceRoot, canQuote, onQuote, onReply } = useActions();
   const { message } = props.entry;
   const embedWidth = useTimelineEmbedWidth();
@@ -1151,10 +1220,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
         <View layout={ASSISTANT_META_LAYOUT}>
           <CopyButton text={text} size={30} />
           {canQuote && hasText ? (
-            <LabeledIconButton
-              icon="text.bubble"
-              label={m(msg("Quote message"))}
-              size={30}
+            <Pressable
               onPress={() =>
                 openQuoteAssistantMessageSheet({
                   environmentId: threadRef.environmentId,
@@ -1164,18 +1230,27 @@ const AssistantMessage = memo(function AssistantMessage(props: {
                   onCite: onQuote,
                 })
               }
-            />
+              accessibilityTitle={m(msg("Quote message"))}
+              layout={messageActionLayout(30, actionScale)}
+            >
+              <Icon name="text.bubble" size={ACTION_GLYPH * actionScale} color={theme.iconSubtle} />
+            </Pressable>
           ) : null}
           {canQuote && hasText && !message.streaming && message.projectedItem ? (
-            <LabeledIconButton
-              icon="arrow.uturn.backward"
-              label={m(msg("Reply to this response"))}
-              size={30}
+            <Pressable
               onPress={() => onReply(message)}
-            />
+              accessibilityTitle={m(msg("Reply to this response"))}
+              layout={messageActionLayout(30, actionScale)}
+            >
+              <Icon
+                name="arrow.uturn.backward"
+                size={ACTION_GLYPH * actionScale}
+                color={theme.iconSubtle}
+              />
+            </Pressable>
           ) : null}
           {message.projectedItem ? (
-            <ForkButton threadRef={threadRef} projectedItem={message.projectedItem} size={30} />
+            <ForkButton threadRef={threadRef} projectedItem={message.projectedItem} />
           ) : null}
           <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
             {formatMessageTime(message.updatedAt)}
@@ -1743,12 +1818,14 @@ function useOpenAgentThread() {
 /** apps/mobile's ThreadReadWorkLogLink: the arrow on a thread-read row that opens the thread read. */
 function ThreadReadLink(props: { readonly target: ScopedThreadRef }) {
   const theme = useTheme();
+  const m = useMessages();
   const glyphScale = useGlyphScale();
   const { threadRef } = useActions();
   const openLink = useThreadLinkPress(threadRef);
   return (
     <Pressable
       onPress={() => openLink(hostedThreadLink(props.target))}
+      accessibilityTitle={m(msg("Open thread"))}
       layout={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}
     >
       <Icon name="arrow.up.right" size={12 * glyphScale} color={theme.iconSubtle} />
@@ -1882,7 +1959,7 @@ const WorkRow = memo(function WorkRow(props: {
             <Icon
               name={icon}
               size={14 * glyphScale}
-              color={tone ?? (failed ? `${theme.danger}66` : theme.iconSubtle)}
+              color={tone ?? (failed ? colorWithAlpha(theme.danger, 0x66 / 255) : theme.iconSubtle)}
             />
           </View>
           {commandNotice ? (
@@ -1944,7 +2021,13 @@ const WorkRow = memo(function WorkRow(props: {
               : m(msg("Sign in"))}
         </Text>
       ) : null}
-      {failed ? <Icon name="xmark" size={11 * glyphScale} color={`${theme.danger}66`} /> : null}
+      {failed ? (
+        <Icon
+          name="xmark"
+          size={11 * glyphScale}
+          color={colorWithAlpha(theme.danger, 0x66 / 255)}
+        />
+      ) : null}
       <View layout={workSlotLayouts(glyphScale).chevron}>
         {canExpand ? <Chevron expanded={expanded} collapsed="down" size={11} /> : null}
       </View>
@@ -1972,6 +2055,7 @@ const WorkRow = memo(function WorkRow(props: {
 
 function ProposedPlan(props: { readonly planId: string; readonly markdown: string }) {
   const theme = useTheme();
+  const actionScale = useMessageActionScale();
   const m = useMessages();
   const { threadRef, workspaceRoot, canQuote, onQuote } = useActions();
   const onCite = useCiteSelection(MessageId.make(props.planId));
@@ -2023,12 +2107,9 @@ function ProposedPlan(props: { readonly planId: string; readonly markdown: strin
           <Text fontSize={16} fontWeight="bold" color={theme.foreground} layout={{ flex: 1 }}>
             {proposedPlanTitle(props.markdown) ?? m(msg("Proposed plan"))}
           </Text>
-          <CopyButton text={contents} size={30} label={m(msg("Copy plan"))} />
+          <CopyButton text={contents} size={30} title={m(msg("Copy plan"))} />
           {canQuote ? (
-            <LabeledIconButton
-              icon="text.bubble"
-              label={m(msg("Quote message"))}
-              size={30}
+            <Pressable
               onPress={() =>
                 openQuoteAssistantMessageSheet({
                   environmentId: threadRef.environmentId,
@@ -2038,7 +2119,11 @@ function ProposedPlan(props: { readonly planId: string; readonly markdown: strin
                   onCite: onQuote,
                 })
               }
-            />
+              accessibilityTitle={m(msg("Quote message"))}
+              layout={messageActionLayout(30, actionScale)}
+            >
+              <Icon name="text.bubble" size={ACTION_GLYPH * actionScale} color={theme.iconSubtle} />
+            </Pressable>
           ) : null}
         </View>
         <MessageMarkdown
@@ -2278,10 +2363,11 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
           <AutomationMessage
             entry={entry}
             expanded={props.row.expandedRowIds.includes(automationRowId(entry.message.id))}
+            continuesSteer={props.row.continuesSteer === true}
           />
         );
       }
-      return <UserMessage entry={entry} />;
+      return <UserMessage entry={entry} continuesSteer={props.row.continuesSteer === true} />;
     case "run-fold":
       return (
         <RunFold
@@ -2310,8 +2396,10 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
 }
 
 function SentMessageEntry(props: { readonly itemId: string; readonly text: string }) {
-  const m = useMessages();
+  const theme = useTheme();
+  const actionScale = useMessageActionScale();
   const { threadRef, workspaceRoot, canQuote, onQuote } = useActions();
+  const m = useMessages();
   const onCite = useCiteSelection(MessageId.make(props.itemId));
   const hasText = props.text.trim().length > 0;
   return (
@@ -2326,10 +2414,7 @@ function SentMessageEntry(props: { readonly itemId: string; readonly text: strin
         <View layout={ASSISTANT_META_LAYOUT}>
           <CopyButton text={props.text} size={30} />
           {canQuote ? (
-            <LabeledIconButton
-              icon="text.bubble"
-              label={m(msg("Quote message"))}
-              size={30}
+            <Pressable
               onPress={() =>
                 openQuoteAssistantMessageSheet({
                   environmentId: threadRef.environmentId,
@@ -2339,7 +2424,11 @@ function SentMessageEntry(props: { readonly itemId: string; readonly text: strin
                   onCite: onQuote,
                 })
               }
-            />
+              accessibilityTitle={m(msg("Quote message"))}
+              layout={messageActionLayout(30, actionScale)}
+            >
+              <Icon name="text.bubble" size={ACTION_GLYPH * actionScale} color={theme.iconSubtle} />
+            </Pressable>
           ) : null}
         </View>
       ) : null}

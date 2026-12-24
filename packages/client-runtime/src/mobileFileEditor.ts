@@ -2,11 +2,11 @@ import {
   type ProjectReadFileResult,
   ProjectWriteFileError,
   type ProjectWriteFileInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/project";
 import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
 import { isHostPath } from "@t3tools/shared/path";
 import * as Schema from "effect/Schema";
-import type { AsyncResult } from "effect/reactivity";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { squashAtomCommandFailure } from "./state/runtime.ts";
 
@@ -48,10 +48,9 @@ export function fileEditorDocument(original: string) {
 }
 
 /**
- * Writes only if the host still holds one of `replaces`, so an edit never overwrites a change made
- * since the editor opened: the text the edit started from, and any this editor already tried to
- * save, which a dropped connection may have delivered without its answer. The server compares and writes in one step (`ifRevisions`). Servers older than
- * that field ignore it and replace anything, so the read first catches all but a last-moment change.
+ * Writes only if the host still holds one of `replaces`: the text the edit started from, or one
+ * this editor already sent, as a dropped connection may have delivered it without its answer.
+ * Servers that predate `ifRevisions` ignore it and replace anything, so the read comes first.
  */
 export async function saveWorkspaceFileEdit<ReadError, WriteError>(options: {
   readonly replaces: readonly string[];

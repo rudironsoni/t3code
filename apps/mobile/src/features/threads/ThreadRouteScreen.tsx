@@ -44,20 +44,17 @@ import {
 import { msg, useGT, useMessages } from "gt-react-native";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  isProviderNativeSubagentThread,
-  MessageId,
-  type RunId,
-  ThreadId,
-  type ProjectScript,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { EnvironmentId, MessageId, ThreadId, type RunId } from "@t3tools/contracts/baseSchemas";
+import { isProviderNativeSubagentThread } from "@t3tools/contracts/orchestrationV2";
+import type { ProjectScript } from "@t3tools/contracts/project";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import {
   projectScriptCwd,
   projectScriptRuntimeEnv,
@@ -1698,25 +1695,27 @@ function ThreadRouteContent(
       else surfaceEntries?.[next.active]?.onPress();
     }
   };
-  const openPanel = () => {
-    const usable = (id: ThreadPanelTabId) =>
+  // The tab an opening panel shows: its last one, or the first surface.
+  const reopenTab = threadPanelTabToReopen(
+    panelTabs,
+    (id: ThreadPanelTabId) =>
       isThreadPreviewTabId(id)
         ? panelPreviews.has(id)
-        : id !== "chat" && surfaceEntries?.[id] !== undefined && !surfaceEntries[id].disabled;
-    const last = threadPanelTabToReopen(panelTabs, usable, THREAD_SURFACE_ORDER);
-    if (last === undefined) return;
-    if (isThreadPreviewTabId(last)) panelPreviews.get(last)?.onPress();
-    else surfaceEntries?.[last]?.onPress();
+        : id !== "chat" && surfaceEntries?.[id] !== undefined && !surfaceEntries[id].disabled,
+    THREAD_SURFACE_ORDER,
+  );
+  const openPanel = () => {
+    if (reopenTab === undefined) return;
+    if (isThreadPreviewTabId(reopenTab)) panelPreviews.get(reopenTab)?.onPress();
+    else surfaceEntries?.[reopenTab]?.onPress();
   };
   const togglePanel = () => {
     if (panelShown) toggleAuxiliaryPane();
     else openPanel();
   };
   const registerPanelSwipe = useRegisterPanelSwipe();
-  const openPanelFromSwipe = useStableCallback(() => {
-    if (!panelShown) openPanel();
-  });
-  const canSwipePanel = surfaceEntries !== undefined && !panelShown;
+  const openPanelFromSwipe = useStableCallback(openPanel);
+  const canSwipePanel = surfaceEntries !== undefined && !panelShown && reopenTab !== undefined;
   useFocusEffect(
     useCallback(() => {
       if (!canSwipePanel) return;

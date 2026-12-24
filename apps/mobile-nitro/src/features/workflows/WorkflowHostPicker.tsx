@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { connectionCatalogDisplayUrl } from "@t3tools/client-runtime/connection";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { msg } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
 

@@ -1,22 +1,19 @@
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
-import { providerClients } from "@t3tools/client-runtime/provider-clients";
-import {
-  type EnvironmentId,
-  type ModelSelection,
-  type ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderModel,
-  type ServerSettings,
-  type TextGeneratorConfig,
-  type TextGeneratorKind,
-  type TextGeneratorModel,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@t3tools/contracts/server";
+import type {
+  ServerSettings,
+  TextGeneratorConfig,
+  TextGeneratorKind,
+  TextGeneratorModel,
+} from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import { getMessages, mSource, msg, useMessages } from "gt-react";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import {
   deriveProviderInstanceEntries,
@@ -91,29 +88,6 @@ export function textGeneratorBrand(config: Pick<TextGeneratorConfig, "kind" | "b
   if (host === "api.openai.com") return ProviderDriverKind.make("openai");
   if (url?.port === "11434" || host.includes("ollama")) return ProviderDriverKind.make("ollama");
   return ProviderDriverKind.make("openaiCompatible");
-}
-
-/**
- * A new text generator id. Selections name a text generator by the same id as a provider
- * instance, so it must not match a configured instance, a driver's default instance, or
- * another text generator.
- */
-export function nextTextGeneratorId(
-  base: string,
-  settings: Pick<ServerSettings, "providerInstances" | "textGenerators">,
-  providers: ReadonlyArray<Pick<ServerProvider, "instanceId">>,
-): ProviderInstanceId {
-  const taken = new Set<string>([
-    ...Object.keys(settings.providerInstances),
-    ...Object.keys(settings.textGenerators),
-    ...providers.map((provider) => provider.instanceId),
-    ...providerClients.definitions.map((definition) => definition.driverKind),
-  ]);
-  let id = base;
-  for (let suffix = 2; taken.has(id); suffix += 1) {
-    id = `${base}-${suffix}`;
-  }
-  return ProviderInstanceId.make(id);
 }
 
 type ModelsKey = readonly [

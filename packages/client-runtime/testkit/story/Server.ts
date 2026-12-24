@@ -1,25 +1,26 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
-  ProviderDriverKind,
-  ProviderInstanceId,
   ServerLifecycleStreamEvent,
   ServerSelfUpdateError,
   ServerSelfUpdateProgressEvent,
-  ServerSettings,
+  type ServerConfig,
+  type ServerLifecycleStreamEvent as ServerLifecycleStreamEventType,
+  type ServerLifecycleStreamReadyEvent,
+  type ServerSelfUpdateOutcome,
+} from "@t3tools/contracts/server";
+import { ServerSettings } from "@t3tools/contracts/settings";
+import {
   USAGE_CONTRACT_VERSION,
   UsageDay,
   UsagePricing,
   UsageReadError,
   UsageSummary,
   UsageSummaryInput,
-  WS_METHODS,
-  type EnvironmentId,
-  type ExecutionEnvironmentDescriptor,
-  type ServerConfig,
-  type ServerLifecycleStreamEvent as ServerLifecycleStreamEventType,
-  type ServerLifecycleStreamReadyEvent,
-  type ServerSelfUpdateOutcome,
   type UsageSource,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/usage";
 import { expect } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
@@ -29,7 +30,9 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
 
@@ -374,7 +377,7 @@ const runCommandImpl = <Payload, A, E>(
   registry: AtomRegistry.AtomRegistry,
   command: Parameters<typeof runAtomCommand<Payload, A, E>>[1],
   payload: Payload,
-): Effect.Effect<A, ClientStoryStepError> =>
+): Effect.Effect<void, ClientStoryStepError> =>
   Effect.promise((signal) =>
     runAtomCommand(registry, command, payload, {
       reportFailure: false,
@@ -383,7 +386,7 @@ const runCommandImpl = <Payload, A, E>(
     }),
   ).pipe(
     Effect.flatMap((result) => {
-      if (AsyncResult.isSuccess(result)) return Effect.succeed(result.value);
+      if (AsyncResult.isSuccess(result)) return Effect.void;
       const cause = Cause.squash(result.cause);
       return Effect.fail(
         new ClientStoryStepError({
@@ -647,57 +650,6 @@ export const Server = {
     );
   },
 
-  concurrentProviderInstalls(host: HostRef): StoryStep {
-    return doStep("install two providers with a duplicate request", (state) =>
-      Effect.gen(function* () {
-        const { atoms, registry } = booted(state);
-        const install = (id: string) =>
-          runCommandImpl("startProviderInstall", registry, atoms.startProviderInstall, {
-            environmentId: host.environmentId,
-            input: { instanceId: ProviderInstanceId.make(id) },
-          });
-        const results = yield* Effect.all(
-          [install("codex"), install("codex"), install("antigravity")],
-          { concurrency: "unbounded" },
-        );
-        expect(results.map((result) => result.driver)).toEqual(["codex", "codex", "antigravity"]);
-      }),
-    );
-  },
-
-  toggleDuringProviderUpdate(host: HostRef): StoryStep {
-    return doStep("toggle Codex during an OpenCode update", (state) =>
-      Effect.gen(function* () {
-        const { atoms, registry } = booted(state);
-        const started = yield* Deferred.make<void>();
-        state
-          .host(host)
-          .setRpcHandler(WS_METHODS.serverUpdateProvider, () =>
-            Deferred.succeed(started, undefined).pipe(Effect.asVoid),
-          );
-        const environmentId = host.environmentId;
-        yield* Effect.forkChild(
-          runCommandImpl("updateProvider", registry, atoms.updateProvider, {
-            environmentId,
-            input: { provider: ProviderDriverKind.make("opencode") },
-          }),
-        );
-        yield* Deferred.await(started);
-        yield* runCommandImpl("mutateProviderInstance", registry, atoms.mutateProviderInstance, {
-          environmentId,
-          input: {
-            patch: {},
-            providerInstanceMutation: {
-              operation: "upsert",
-              instanceId: ProviderInstanceId.make("codex"),
-              instance: { driver: ProviderDriverKind.make("codex"), enabled: false },
-            },
-          },
-        });
-      }),
-    );
-  },
-
   runCommand<K extends ServerCommandKey>(
     host: HostRef,
     key: K,
@@ -716,7 +668,7 @@ export const Server = {
           >
         >[1],
         { environmentId: host.environmentId, input },
-      ).pipe(Effect.asVoid);
+      );
     });
   },
 

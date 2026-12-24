@@ -1,5 +1,5 @@
 import { promptLinkSearchFromQuery } from "../features/prompt-links/prompt-link-model.ts";
-import type { SourceControlProviderKind } from "@t3tools/contracts";
+import type { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 
 import type { ServerSettingsPage, SettingsRoutes } from "../routes.ts";
 
@@ -88,6 +88,7 @@ export type SettingsLinkScreen =
   | { readonly name: "Settings" }
   | { readonly name: "Environments" }
   | { readonly name: "Environment"; readonly environmentId: string }
+  | { readonly name: "AccessClient"; readonly clientKey: string }
   | { readonly name: "AddEnvironment"; readonly pairingUrl?: string }
   | { readonly name: "ServerSettings"; readonly page: ServerSettingsPage }
   | { readonly name: "ScheduledTaskNew"; readonly environmentId?: string }
@@ -101,8 +102,22 @@ export type SettingsLinkScreen =
       readonly name: Exclude<
         keyof SettingsRoutes,
         | "Environment"
+        | "AccessEnvironment"
+        | "AccessClient"
+        | "PairingLink"
         | "AddEnvironment"
         | "ServerSettings"
+        | "ProviderEnvironments"
+        | "Provider"
+        | "ProviderSecret"
+        | "ProviderVariable"
+        | "AddProvider"
+        | "AddProviderEnvironments"
+        | "AddProviderAgent"
+        | "AddProviderDetails"
+        | "AddProviderSecret"
+        | "AddProviderVariable"
+        | "AddProviderSignIn"
         | "Labs"
         | "SourceControlProvider"
         | "VoiceModels"
@@ -110,13 +125,9 @@ export type SettingsLinkScreen =
         | "ScheduledTask"
         | "ScheduledTaskBranch"
         | "ScheduledTaskThread"
+        | "ToolsServer"
         | "McpServer"
         | "McpServerVariable"
-        | "Provider"
-        | "AddProvider"
-        | "NewProvider"
-        | "AcpRegistry"
-        | "TextGenerator"
         | "Project"
         | "LicenseDetail"
         | "OverflowChats"
@@ -135,6 +146,7 @@ const IGNORED_LIFECYCLE_LINK =
 const SETTINGS_PAGES: Readonly<Record<string, SettingsLinkScreen>> = {
   "": { name: "Settings" },
   environments: { name: "Environments" },
+  access: { name: "Access" },
   "environment-new": { name: "AddEnvironment" },
   notifications: { name: "Notifications" },
   appearance: { name: "Appearance" },

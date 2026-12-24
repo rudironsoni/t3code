@@ -2,12 +2,10 @@ import { backgroundCompactionDescription } from "@t3tools/client-runtime/contrac
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  isManagedSettingPath,
-  type ServerSettingsPatch,
-} from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
+import type { ServerSettingsPatch } from "@t3tools/contracts/settings";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 import { useRoute } from "nitro-ui-navigation";
@@ -42,7 +40,6 @@ type MachineBetaSetting =
   | "deleteOldToolCalls"
   | "threadGroupsEnabled"
   | "backgroundCompactionEnabled"
-  | "mcpGatewayEnabled"
   | "workflowsEnabled";
 
 const updateSettings = (environmentId: EnvironmentId, patch: ServerSettingsPatch) =>
@@ -244,25 +241,6 @@ export function LabsScreen() {
         </GroupedSection>
       )}
       {workflowsFirst ? null : workflowSections}
-      {environments.length === 0 ? null : (
-        <GroupedSection
-          key="mcp-gateway"
-          title={m(msg`Beta: ${{ feature: m(msg("MCP gateway")) }}`)}
-          footer={m(
-            msg(
-              "T3 Code handles HTTP MCP sign-in. Sign in again here if you signed in elsewhere. Once T3 Code knows the tools, Claude starts command servers on first use. To start a server every session, use Settings → Tools. Changes apply when the agent restarts.",
-            ),
-          )}
-        >
-          {environments.map((entry) => (
-            <MachineBetaRow
-              key={entry.environmentId}
-              environment={entry}
-              setting="mcpGatewayEnabled"
-            />
-          ))}
-        </GroupedSection>
-      )}
       {environments.length === 0 ? (
         <Note key="empty">{m(msg("Connect an environment to try its betas."))}</Note>
       ) : null}

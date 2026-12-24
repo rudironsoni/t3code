@@ -4,10 +4,10 @@ import {
   type ProjectReadFileResult,
   ProjectWriteFileError,
   type ProjectWriteFileInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/project";
 import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   canEditWorkspaceFile,
   canEditWorkspacePath,

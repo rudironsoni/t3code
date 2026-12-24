@@ -744,6 +744,53 @@ index ac64704d592b58ccd93892d6ad761c7319eec60f..55d4c5fdfd33196cd4882199507c7b10
    let width: CGFloat
    let height: CGFloat
    let contain: Bool
+diff --git a/Sources/NitroUIRenderer/Components/List/HybridListView.swift b/Sources/NitroUIRenderer/Components/List/HybridListView.swift
+index cc7d74d95406bdfcf3ea792f859fa3802947307c..a4d3061c56efda66fb5eee5d57ac03eb4adf146b 100644
+--- a/Sources/NitroUIRenderer/Components/List/HybridListView.swift
++++ b/Sources/NitroUIRenderer/Components/List/HybridListView.swift
+@@ -131,9 +131,10 @@ final class HybridListView: HybridListViewSpec {
+   }
+ 
+   func clearDataSource() throws {
++    // The rows stay: the list may be on a screen that is still animating out. If it gets another
++    // data source instead, its first snapshot reconfigures or removes every one of them.
+     view.collectionView.disconnectRenderer()
+-    pendingUpdate = .clear
+-    try scheduleApply()
++    pendingUpdate = nil
+   }
+ 
+   func setFrame(frame: Frame) throws {
+@@ -160,14 +161,22 @@ final class HybridListView: HybridListViewSpec {
+   private func applyPendingUpdates() {
+     isApplyScheduled = false
+     let collectionView = view.collectionView
+-    let crossAxisChanged = collectionView.updateFrame(
+-      view.bounds, estimatedItemSize: estimatedItemSize, contentPadding: contentPadding
+-    )
+-    if let update = pendingUpdate {
+-      pendingUpdate = nil
+-      collectionView.apply(update, crossAxisChanged: crossAxisChanged)
++    let update = pendingUpdate
++    pendingUpdate = nil
++    let apply = { [self] in
++      let crossAxisChanged = collectionView.updateFrame(
++        view.bounds, estimatedItemSize: estimatedItemSize, contentPadding: contentPadding
++      )
++      if let update {
++        collectionView.apply(update, crossAxisChanged: crossAxisChanged)
++      } else {
++        collectionView.updateContentLayout(crossAxisChanged: crossAxisChanged)
++      }
++    }
++    if update != nil || collectionView.frame.size != view.bounds.size {
++      collectionView.holdingPosition(apply)
+     } else {
+-      collectionView.updateContentLayout(crossAxisChanged: crossAxisChanged)
++      apply()
+     }
+   }
+ }
 diff --git a/Sources/NitroUIRenderer/Components/List/NativeListCell.swift b/Sources/NitroUIRenderer/Components/List/NativeListCell.swift
 index 7a200d3d72630a7b0c61063fe0391c5630e8ee88..6d091eecbb207aa358b17ccd8c5845a1deee4415 100644
 --- a/Sources/NitroUIRenderer/Components/List/NativeListCell.swift
@@ -1377,8 +1424,153 @@ index 2cff4bcb5a48e0c54830fad217fa65b1406efdaa..52b1c8c1daa44c505346fd7ed6bfc835
 +    if entries.count > 64 { entries.removeFirst(entries.count - 64) }
    }
  }
+diff --git a/Sources/NitroUIRenderer/Components/List/NativeListLayout.swift b/Sources/NitroUIRenderer/Components/List/NativeListLayout.swift
+new file mode 100644
+index 0000000000000000000000000000000000000000..8800cea510aebfa9e37776c2c16005f56e2549be
+--- /dev/null
++++ b/Sources/NitroUIRenderer/Components/List/NativeListLayout.swift
+@@ -0,0 +1,129 @@
++internal import UIKit
++
++/// Stacks rows vertically at the heights the list last measured, or its estimate for new rows.
++///
++/// UICollectionViewFlowLayout keeps its own copy of self-sized heights. When a chat grew it could
++/// briefly lay out from a stale copy, putting the row being read at the top of the content.
++final class NativeListLayout: UICollectionViewLayout {
++  /// `heights[i]` is row i's height and `starts[i]` its top edge. `starts` has one more entry, the content's end.
++  private var heights: [CGFloat] = []
++  private var starts: [CGFloat] = [0]
++  private var needsReload = true
++
++  var insets = UIEdgeInsets.zero {
++    didSet {
++      if insets != oldValue { invalidateLayout() }
++    }
++  }
++
++  private var list: NativeListCollectionView? { collectionView as? NativeListCollectionView }
++
++  private final class RowContext: UICollectionViewLayoutInvalidationContext {}
++
++  override func prepare() {
++    super.prepare()
++    reloadIfNeeded()
++  }
++
++  private func reloadIfNeeded() {
++    guard needsReload, let list else { return }
++    needsReload = false
++    heights = list.rowHeights()
++    starts = [insets.top]
++    starts.reserveCapacity(heights.count + 1)
++    updateStarts(from: 0)
++  }
++
++  private func updateStarts(from row: Int) {
++    starts.removeSubrange((row + 1)...)
++    var end = starts[row]
++    for height in heights[row...] {
++      end += height
++      starts.append(end)
++    }
++  }
++
++  override func invalidateLayout(with context: UICollectionViewLayoutInvalidationContext) {
++    // Everything but a resized row (new data, width or insets) reads the heights again.
++    if !(context is RowContext) { needsReload = true }
++    super.invalidateLayout(with: context)
++  }
++
++  override var collectionViewContentSize: CGSize {
++    reloadIfNeeded()
++    let end = (starts.last ?? insets.top) + insets.bottom
++    return CGSize(width: insets.left + (list?.crossAxisSize ?? 0) + insets.right, height: end)
++  }
++
++  override func layoutAttributesForItem(at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
++    reloadIfNeeded()
++    let row = indexPath.item
++    guard heights.indices.contains(row) else { return nil }
++    let attributes = UICollectionViewLayoutAttributes(forCellWith: indexPath)
++    attributes.frame = CGRect(x: insets.left, y: starts[row], width: list?.crossAxisSize ?? 0, height: heights[row])
++    return attributes
++  }
++
++  override func layoutAttributesForElements(in rect: CGRect) -> [UICollectionViewLayoutAttributes]? {
++    reloadIfNeeded()
++    // The first row that ends below the top of the rect.
++    var low = 0
++    var high = heights.count
++    while low < high {
++      let middle = (low + high) / 2
++      if starts[middle + 1] > rect.minY { high = middle } else { low = middle + 1 }
++    }
++    var result: [UICollectionViewLayoutAttributes] = []
++    while low < heights.count, starts[low] < rect.maxY {
++      if let attributes = layoutAttributesForItem(at: IndexPath(item: low, section: 0)) { result.append(attributes) }
++      low += 1
++    }
++    return result
++  }
++
++  override func shouldInvalidateLayout(forBoundsChange newBounds: CGRect) -> Bool {
++    newBounds.size != collectionView?.bounds.size
++  }
++
++  override func shouldInvalidateLayout(
++    forPreferredLayoutAttributes preferredAttributes: UICollectionViewLayoutAttributes,
++    withOriginalAttributes originalAttributes: UICollectionViewLayoutAttributes
++  ) -> Bool {
++    let row = originalAttributes.indexPath.item
++    guard heights.indices.contains(row) else { return false }
++    return abs(preferredAttributes.size.height - heights[row]) > 0.5
++  }
++
++  override func invalidationContext(
++    forPreferredLayoutAttributes preferredAttributes: UICollectionViewLayoutAttributes,
++    withOriginalAttributes originalAttributes: UICollectionViewLayoutAttributes
++  ) -> UICollectionViewLayoutInvalidationContext {
++    let context = RowContext()
++    resize(originalAttributes.indexPath, to: preferredAttributes.size.height, in: context, keepsPlace: true)
++    return context
++  }
++
++  /// A row that changed size while on screen.
++  func resizeRow(at indexPath: IndexPath, to height: CGFloat) {
++    guard !needsReload, heights.indices.contains(indexPath.item), abs(height - heights[indexPath.item]) > 0.5 else { return }
++    let context = RowContext()
++    // At rest the list puts the held row back itself, from where it was before this resize.
++    let isScrolling = collectionView.map { $0.isTracking || $0.isDecelerating } ?? false
++    resize(indexPath, to: height, in: context, keepsPlace: isScrolling)
++    invalidateLayout(with: context)
++  }
++
++  private func resize(_ indexPath: IndexPath, to height: CGFloat, in context: RowContext, keepsPlace: Bool) {
++    let row = indexPath.item
++    guard let list, heights.indices.contains(row) else { return }
++    let delta = height - heights[row]
++    heights[row] = height
++    updateStarts(from: row)
++    context.contentSizeAdjustment = CGSize(width: 0, height: delta)
++    // Moving the offset here, unlike setting it, does not fight a fling's deceleration.
++    let rest = -list.adjustedContentInset.top
++    if keepsPlace, list.contentOffset.y > rest + 1, !list.isPinnedToEnd, list.isAboveHeldRow(indexPath) {
++      context.contentOffsetAdjustment = CGPoint(x: 0, y: max(rest - list.contentOffset.y, delta))
++    }
++  }
++}
+diff --git a/Sources/NitroUIRenderer/Components/List/NativeListUpdate.swift b/Sources/NitroUIRenderer/Components/List/NativeListUpdate.swift
+index 5d76f4497f913f17a6cdc9bb960e27db8483a457..985e210388c9e4816b695920f789d56f49e0414a 100644
+--- a/Sources/NitroUIRenderer/Components/List/NativeListUpdate.swift
++++ b/Sources/NitroUIRenderer/Components/List/NativeListUpdate.swift
+@@ -7,5 +7,4 @@ enum NativeListUpdate {
+     renderer: any Callback<(Double, any HybridViewSpec, String, Double), Void>,
+     onApplied: any Callback<(), Void>
+   )
+-  case clear
+ }
 diff --git a/Sources/NitroUIRenderer/Components/TextInput/HybridTextInput.swift b/Sources/NitroUIRenderer/Components/TextInput/HybridTextInput.swift
-index 2c888df47875060857e816a82afd7b2c9efb8ae3..aa162f1823415d8273913bbb5397e11a7c6c142e 100644
+index 2c888df47875060857e816a82afd7b2c9efb8ae3..b80a11f8bdf2955e8193e6f5207f6fb64c274d6a 100644
 --- a/Sources/NitroUIRenderer/Components/TextInput/HybridTextInput.swift
 +++ b/Sources/NitroUIRenderer/Components/TextInput/HybridTextInput.swift
 @@ -32,6 +32,7 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
@@ -1389,10 +1581,15 @@ index 2c888df47875060857e816a82afd7b2c9efb8ae3..aa162f1823415d8273913bbb5397e11a
    }
  
    var text: String {
-@@ -55,10 +56,44 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
+@@ -55,10 +56,49 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
      }
    }
  
++  var verbatim: Bool {
++    get { return view.verbatim }
++    set { view.verbatim = newValue }
++  }
++
 +  var returnKeyType: TextInputReturnKeyType? {
 +    didSet { view.setReturnKey(Self.uiReturnKey(returnKeyType)) }
 +  }
@@ -1435,7 +1632,7 @@ index 2c888df47875060857e816a82afd7b2c9efb8ae3..aa162f1823415d8273913bbb5397e11a
      if self.text == text {
        pendingText = nil
 diff --git a/Sources/NitroUIRenderer/Components/TextInput/MultilineTextInputView.swift b/Sources/NitroUIRenderer/Components/TextInput/MultilineTextInputView.swift
-index b71f9da1fab742becc9363b053d78a4cc332ef4b..94bbda41a8e9d2cdf98cd7fddb68cab75a524ec4 100644
+index b71f9da1fab742becc9363b053d78a4cc332ef4b..3c72458441e4436e080c16e48028b423921ab516 100644
 --- a/Sources/NitroUIRenderer/Components/TextInput/MultilineTextInputView.swift
 +++ b/Sources/NitroUIRenderer/Components/TextInput/MultilineTextInputView.swift
 @@ -2,6 +2,8 @@ internal import UIKit
@@ -1447,7 +1644,27 @@ index b71f9da1fab742becc9363b053d78a4cc332ef4b..94bbda41a8e9d2cdf98cd7fddb68cab7
    private let placeholderLabel = UILabel()
    private var onChange: (() -> Void)?
  
-@@ -39,6 +41,27 @@ final class MultilineTextInputView: UITextView, NativeTextInput, UITextViewDeleg
+@@ -23,6 +25,19 @@ final class MultilineTextInputView: UITextView, NativeTextInput, UITextViewDeleg
+     set { textContainerInset = newValue }
+   }
+ 
++  var verbatim = false {
++    didSet {
++      guard verbatim != oldValue else { return }
++      autocapitalizationType = verbatim ? .none : .sentences
++      autocorrectionType = verbatim ? .no : .default
++      spellCheckingType = verbatim ? .no : .default
++      smartInsertDeleteType = verbatim ? .no : .default
++      smartDashesType = verbatim ? .no : .default
++      smartQuotesType = verbatim ? .no : .default
++      if #available(iOS 17.0, *) { inlinePredictionType = verbatim ? .no : .default }
++    }
++  }
++
+   func observeChanges(_ listener: @escaping () -> Void) {
+     onChange = listener
+     delegate = self
+@@ -39,6 +54,27 @@ final class MultilineTextInputView: UITextView, NativeTextInput, UITextViewDeleg
      placeholderLabel.isHidden = hasText
    }
  
@@ -1476,7 +1693,7 @@ index b71f9da1fab742becc9363b053d78a4cc332ef4b..94bbda41a8e9d2cdf98cd7fddb68cab7
      let textSize = super.sizeThatFits(size)
      guard hasText == false else { return textSize }
 diff --git a/Sources/NitroUIRenderer/Components/TextInput/NativeTextInput.swift b/Sources/NitroUIRenderer/Components/TextInput/NativeTextInput.swift
-index 0dc19b43a40da09dffd7dc6904efa67c3af4f75e..29599ae2f2e5a0ab4c83b2cc8f3fc9cd1c8ac4cc 100644
+index 0dc19b43a40da09dffd7dc6904efa67c3af4f75e..27c964b4a672c467cb0b10ab8ca7643b16097747 100644
 --- a/Sources/NitroUIRenderer/Components/TextInput/NativeTextInput.swift
 +++ b/Sources/NitroUIRenderer/Components/TextInput/NativeTextInput.swift
 @@ -1,4 +1,4 @@
@@ -1485,9 +1702,11 @@ index 0dc19b43a40da09dffd7dc6904efa67c3af4f75e..29599ae2f2e5a0ab4c83b2cc8f3fc9cd
  
  /// The UIKit surface shared by the single-line and multiline implementations.
  protocol NativeTextInput: UITextInput {
-@@ -7,7 +7,41 @@ protocol NativeTextInput: UITextInput {
+@@ -6,8 +6,43 @@ protocol NativeTextInput: UITextInput {
+   var placeholder: String? { get set }
    var font: UIFont? { get set }
    var contentInsets: UIEdgeInsets { get set }
++  var verbatim: Bool { get set }
    var onBeforeTextChange: ((NSRange, String) -> Bool)? { get set }
 +  var onSubmitEditing: (() -> Void)? { get set }
  
@@ -1528,10 +1747,30 @@ index 0dc19b43a40da09dffd7dc6904efa67c3af4f75e..29599ae2f2e5a0ab4c83b2cc8f3fc9cd
 +  }
  }
 diff --git a/Sources/NitroUIRenderer/Components/TextInput/SingleLineTextInputView.swift b/Sources/NitroUIRenderer/Components/TextInput/SingleLineTextInputView.swift
-index fd36617c9fa4bdc6e3f8da75e3ac8ac0936f8957..18350c1c6388b19bc1989c68fbb2783875eb9a57 100644
+index fd36617c9fa4bdc6e3f8da75e3ac8ac0936f8957..039e9d3dd433d496d4c6f200bbcbde9059106a30 100644
 --- a/Sources/NitroUIRenderer/Components/TextInput/SingleLineTextInputView.swift
 +++ b/Sources/NitroUIRenderer/Components/TextInput/SingleLineTextInputView.swift
-@@ -19,10 +19,52 @@ final class SingleLineTextInputView: UITextField, NativeTextInput, UITextFieldDe
+@@ -10,6 +10,19 @@ final class SingleLineTextInputView: UITextField, NativeTextInput, UITextFieldDe
+     set { text = newValue }
+   }
+ 
++  var verbatim = false {
++    didSet {
++      guard verbatim != oldValue else { return }
++      autocapitalizationType = verbatim ? .none : .sentences
++      autocorrectionType = verbatim ? .no : .default
++      spellCheckingType = verbatim ? .no : .default
++      smartInsertDeleteType = verbatim ? .no : .default
++      smartDashesType = verbatim ? .no : .default
++      smartQuotesType = verbatim ? .no : .default
++      if #available(iOS 17.0, *) { inlinePredictionType = verbatim ? .no : .default }
++    }
++  }
++
+   func observeChanges(_ listener: @escaping () -> Void) {
+     onChange = listener
+     delegate = self
+@@ -19,10 +32,52 @@ final class SingleLineTextInputView: UITextField, NativeTextInput, UITextFieldDe
  
    func updatePlaceholder() {}
  
@@ -3121,7 +3360,7 @@ index 945081000bda76cb86de3c93b04c544d1a8550e6..c30213408dfc8bdb10eb46cd65541efc
    }
  
 diff --git a/android/src/main/java/com/margelo/nitro/renderer/HybridTextInput.kt b/android/src/main/java/com/margelo/nitro/renderer/HybridTextInput.kt
-index c9b2da4d758a340dc79f65dce072599e1d92e8fa..a027e5406c84e3c74bfb6bc011db4754d1a889e6 100644
+index c9b2da4d758a340dc79f65dce072599e1d92e8fa..2e76719e5884b961d8c6dbd880ba63a093cae422 100644
 --- a/android/src/main/java/com/margelo/nitro/renderer/HybridTextInput.kt
 +++ b/android/src/main/java/com/margelo/nitro/renderer/HybridTextInput.kt
 @@ -1,8 +1,9 @@
@@ -3163,10 +3402,18 @@ index c9b2da4d758a340dc79f65dce072599e1d92e8fa..a027e5406c84e3c74bfb6bc011db4754
    }
  
    override val text: String
-@@ -67,6 +82,37 @@ private constructor(
+@@ -67,6 +82,45 @@ private constructor(
        contentSizeChanged()
      }
  
++  // Without a capitals flag Android never capitalizes, so only suggestions need turning off.
++  override var verbatim: Boolean
++    get() = (editor.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
++    set(value) {
++      if (value == verbatim) return
++      editor.inputType = editor.inputType xor InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
++    }
++
 +  override var returnKeyType: TextInputReturnKeyType? = null
 +    set(value) {
 +      if (field == value) return
@@ -3201,7 +3448,7 @@ index c9b2da4d758a340dc79f65dce072599e1d92e8fa..a027e5406c84e3c74bfb6bc011db4754
    override val isFocused: Boolean
      get() = editor.hasFocus()
  
-@@ -89,6 +135,10 @@ private constructor(
+@@ -89,6 +143,10 @@ private constructor(
      beforeChange = callback
    }
  
@@ -3212,7 +3459,7 @@ index c9b2da4d758a340dc79f65dce072599e1d92e8fa..a027e5406c84e3c74bfb6bc011db4754
    override fun focus(): Boolean {
      val focused = editor.requestFocus()
      if (focused) {
-@@ -162,7 +212,6 @@ private constructor(
+@@ -162,7 +220,6 @@ private constructor(
    companion object : HybridTextInputSpec.Companion {
      fun create(multiline: Boolean): HybridTextInput {
        val editor = NativeTextInputView(AndroidHost.context)
@@ -4241,7 +4488,7 @@ index c05102af11e9ada4a04df955c6266256a00e8c4f..355760334c85c6e61e9084503c33e8fb
    "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JVariant_HybridImageSpec_HybridImageLoaderSpec.cpp"
    "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/NitroUIRendererCxxModule.cpp"
 diff --git a/nitrogen/generated/android/c++/JHybridTextInputSpec.cpp b/nitrogen/generated/android/c++/JHybridTextInputSpec.cpp
-index 7e084aeef896a27e21fcb5b19d784aeba8581f6c..0d884065d70ff43095de65f2e04be1210337408d 100644
+index 7e084aeef896a27e21fcb5b19d784aeba8581f6c..93ff2653c268357074839fd04a595feff8db3924 100644
 --- a/nitrogen/generated/android/c++/JHybridTextInputSpec.cpp
 +++ b/nitrogen/generated/android/c++/JHybridTextInputSpec.cpp
 @@ -13,6 +13,7 @@
@@ -4252,10 +4499,11 @@ index 7e084aeef896a27e21fcb5b19d784aeba8581f6c..0d884065d70ff43095de65f2e04be121
  #include <NitroUIRenderer/private/JListenerSubscription.hpp>
  #include <NitroUIRenderer/private/JCallback_std__string_TextInputEdit.hpp>
  #include <NitroModules/JNIConverter+Callback.hpp>
-@@ -34,9 +35,12 @@ namespace margelo::nitro::renderer {
+@@ -34,9 +35,13 @@ namespace margelo::nitro::renderer {
        clazz.registerHybridProperty("selectedTextRange", &JHybridTextInputSpec::getSelectedTextRange);
        clazz.registerHybridProperty("markedTextRange", &JHybridTextInputSpec::getMarkedTextRange);
        clazz.registerHybridProperty("placeholder", &JHybridTextInputSpec::getPlaceholder, &JHybridTextInputSpec::setPlaceholder);
++      clazz.registerHybridProperty("verbatim", &JHybridTextInputSpec::getVerbatim, &JHybridTextInputSpec::setVerbatim);
 +      clazz.registerHybridProperty("returnKeyType", &JHybridTextInputSpec::getReturnKeyType, &JHybridTextInputSpec::setReturnKeyType);
 +      clazz.registerHybridProperty("autoCorrect", &JHybridTextInputSpec::getAutoCorrect, &JHybridTextInputSpec::setAutoCorrect);
        clazz.registerHybridProperty("isFocused", &JHybridTextInputSpec::getIsFocused);
@@ -4265,10 +4513,19 @@ index 7e084aeef896a27e21fcb5b19d784aeba8581f6c..0d884065d70ff43095de65f2e04be121
        clazz.registerHybridMethod("focus", &JHybridTextInputSpec::focus);
        clazz.registerHybridMethod("blur", &JHybridTextInputSpec::blur);
        clazz.registerHybridMethod("addOnTextChangedListener", &JHybridTextInputSpec::addOnTextChangedListener);
-@@ -107,6 +111,24 @@ namespace margelo::nitro::renderer {
+@@ -107,6 +112,33 @@ namespace margelo::nitro::renderer {
      static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<jni::JString>> /* placeholder */)>("setPlaceholder");
      __method(_javaPart, placeholder);
    }
++  jboolean JHybridTextInputSpec::getVerbatim() {
++    static const auto __method = CxxPart::getClass()->getMethod<jboolean()>("getVerbatim");
++    auto __result = __method(_javaPart);
++    return __result;
++  }
++  void JHybridTextInputSpec::setVerbatim(jboolean verbatim) {
++    static const auto __method = CxxPart::getClass()->getMethod<void(jboolean /* verbatim */)>("setVerbatim");
++    __method(_javaPart, verbatim);
++  }
 +  jni::local_ref<JOptional<JTextInputReturnKeyType>> JHybridTextInputSpec::getReturnKeyType() {
 +    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<JTextInputReturnKeyType>>()>("getReturnKeyType");
 +    auto __result = __method(_javaPart);
@@ -4290,7 +4547,7 @@ index 7e084aeef896a27e21fcb5b19d784aeba8581f6c..0d884065d70ff43095de65f2e04be121
    jboolean JHybridTextInputSpec::getIsFocused() {
      static const auto __method = CxxPart::getClass()->getMethod<jboolean()>("isFocused");
      auto __result = __method(_javaPart);
-@@ -122,6 +144,10 @@ namespace margelo::nitro::renderer {
+@@ -122,6 +154,10 @@ namespace margelo::nitro::renderer {
      static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::renderer::JCallback_std__string_TextInputEdit::JavaPart>>> /* callback */)>("setOnBeforeTextChange");
      __method(_javaPart, callback);
    }
@@ -4372,7 +4629,7 @@ index 0000000000000000000000000000000000000000..0a6cd77965733fb2a08b522b55ae294f
 +
 +} // namespace margelo::nitro
 diff --git a/nitrogen/generated/android/c++/include/NitroUIRenderer/private/JHybridTextInputSpec.hpp b/nitrogen/generated/android/c++/include/NitroUIRenderer/private/JHybridTextInputSpec.hpp
-index 7e893f6faf7fda0ea6e1111d6ec00a85e6ce62df..d13a1a381bc054b18baf5e42e1bb683d30cca0a6 100644
+index 7e893f6faf7fda0ea6e1111d6ec00a85e6ce62df..cd40302bf1a9bd29d3a86cbbcddfa38ef3bae15a 100644
 --- a/nitrogen/generated/android/c++/include/NitroUIRenderer/private/JHybridTextInputSpec.hpp
 +++ b/nitrogen/generated/android/c++/include/NitroUIRenderer/private/JHybridTextInputSpec.hpp
 @@ -19,6 +19,7 @@
@@ -4383,10 +4640,12 @@ index 7e893f6faf7fda0ea6e1111d6ec00a85e6ce62df..d13a1a381bc054b18baf5e42e1bb683d
  #include <NitroUIRenderer/private/JListenerSubscription.hpp>
  #include <NitroUIRenderer/private/JCallback_std__string_TextInputEdit.hpp>
  #include <NitroModules/JNIConverter+Callback.hpp>
-@@ -74,12 +75,17 @@ namespace margelo::nitro::renderer {
+@@ -74,12 +75,19 @@ namespace margelo::nitro::renderer {
      jni::local_ref<JOptional<JTextRange>> getMarkedTextRange();
      jni::local_ref<JOptional<jni::JString>> getPlaceholder();
      void setPlaceholder(const jni::local_ref<JOptional<jni::JString>>& placeholder);
++    jboolean getVerbatim();
++    void setVerbatim(jboolean verbatim);
 +    jni::local_ref<JOptional<JTextInputReturnKeyType>> getReturnKeyType();
 +    void setReturnKeyType(const jni::local_ref<JOptional<JTextInputReturnKeyType>>& returnKeyType);
 +    jni::local_ref<JOptional<jni::JBoolean>> getAutoCorrect();
@@ -4500,13 +4759,19 @@ index 0000000000000000000000000000000000000000..c759dd07c3a0805d1678347734c930be
 +
 +} // namespace margelo::nitro
 diff --git a/nitrogen/generated/android/kotlin/com/margelo/nitro/renderer/HybridTextInputSpec.kt b/nitrogen/generated/android/kotlin/com/margelo/nitro/renderer/HybridTextInputSpec.kt
-index 5a566ca0c4102987a1bb235c965637a6d89f499b..9ccd8603714018c8a27875056c153fc095bd29c8 100644
+index 5a566ca0c4102987a1bb235c965637a6d89f499b..ae1c47a1ed171873cc932ddfa2548db8b67b1f92 100644
 --- a/nitrogen/generated/android/kotlin/com/margelo/nitro/renderer/HybridTextInputSpec.kt
 +++ b/nitrogen/generated/android/kotlin/com/margelo/nitro/renderer/HybridTextInputSpec.kt
-@@ -49,6 +49,18 @@ abstract class HybridTextInputSpec: HybridViewSpec() {
+@@ -49,6 +49,24 @@ abstract class HybridTextInputSpec: HybridViewSpec() {
    @set:Keep
    abstract var placeholder: String?
  
++  @get:DoNotStrip
++  @get:Keep
++  @set:DoNotStrip
++  @set:Keep
++  abstract var verbatim: Boolean
++
 +  @get:DoNotStrip
 +  @get:Keep
 +  @set:DoNotStrip
@@ -4522,7 +4787,7 @@ index 5a566ca0c4102987a1bb235c965637a6d89f499b..9ccd8603714018c8a27875056c153fc0
    @get:DoNotStrip
    @get:Keep
    abstract val isFocused: Boolean
-@@ -62,6 +74,10 @@ abstract class HybridTextInputSpec: HybridViewSpec() {
+@@ -62,6 +80,10 @@ abstract class HybridTextInputSpec: HybridViewSpec() {
    @Keep
    abstract fun setOnBeforeTextChange(callback: Callback<(edit: TextInputEdit) -> String>?): Unit
  
@@ -4611,13 +4876,21 @@ index c99aed9dc589b27163e6ad3f69d2da4629325def..b7412b7b182ef457292641fa4e60b178
  namespace NitroUIRenderer { class TextInputEdit; }
  // Forward declaration of `TextInputChange` to properly resolve imports.
 diff --git a/nitrogen/generated/apple/c++/HybridTextInputSpecSwift.cpp b/nitrogen/generated/apple/c++/HybridTextInputSpecSwift.cpp
-index 5c8f57255d5afa82c11588c7691a86f55368720c..8bfd986d5e3548ae0c65b8f0352cd23b96a2b000 100644
+index 5c8f57255d5afa82c11588c7691a86f55368720c..396f06eeb2680002557483d922f19b7d1ccaae4a 100644
 --- a/nitrogen/generated/apple/c++/HybridTextInputSpecSwift.cpp
 +++ b/nitrogen/generated/apple/c++/HybridTextInputSpecSwift.cpp
-@@ -42,6 +42,22 @@ namespace margelo::nitro::renderer {
+@@ -42,6 +42,30 @@ namespace margelo::nitro::renderer {
      return _swiftPart.setPlaceholder(placeholder);
    }
  
++  bool HybridTextInputSpecSwift::getVerbatim() {
++    return _swiftPart.getVerbatim();
++  }
++
++  void HybridTextInputSpecSwift::setVerbatim(bool verbatim) {
++    return _swiftPart.setVerbatim(verbatim);
++  }
++
 +  swift::Optional<::NitroUIRenderer::TextInputReturnKeyType> HybridTextInputSpecSwift::getReturnKeyType() {
 +    return _swiftPart.getReturnKeyType();
 +  }
@@ -4637,7 +4910,7 @@ index 5c8f57255d5afa82c11588c7691a86f55368720c..8bfd986d5e3548ae0c65b8f0352cd23b
    bool HybridTextInputSpecSwift::getIsFocused() {
      return _swiftPart.getIsFocused();
    }
-@@ -62,6 +78,13 @@ namespace margelo::nitro::renderer {
+@@ -62,6 +86,13 @@ namespace margelo::nitro::renderer {
      }
    }
  
@@ -4651,10 +4924,11 @@ index 5c8f57255d5afa82c11588c7691a86f55368720c..8bfd986d5e3548ae0c65b8f0352cd23b
    bool HybridTextInputSpecSwift::focus() {
      auto __result = _swiftPart.focus();
      if (__result.hasError()) [[unlikely]] {
-@@ -121,9 +144,12 @@ namespace margelo::nitro::renderer {
+@@ -121,9 +152,13 @@ namespace margelo::nitro::renderer {
        clazz.registerHybridProperty("selectedTextRange", &HybridTextInputSpecSwift::getSelectedTextRange);
        clazz.registerHybridProperty("markedTextRange", &HybridTextInputSpecSwift::getMarkedTextRange);
        clazz.registerHybridProperty("placeholder", &HybridTextInputSpecSwift::getPlaceholder, &HybridTextInputSpecSwift::setPlaceholder);
++      clazz.registerHybridProperty("verbatim", &HybridTextInputSpecSwift::getVerbatim, &HybridTextInputSpecSwift::setVerbatim);
 +      clazz.registerHybridProperty("returnKeyType", &HybridTextInputSpecSwift::getReturnKeyType, &HybridTextInputSpecSwift::setReturnKeyType);
 +      clazz.registerHybridProperty("autoCorrect", &HybridTextInputSpecSwift::getAutoCorrect, &HybridTextInputSpecSwift::setAutoCorrect);
        clazz.registerHybridProperty("isFocused", &HybridTextInputSpecSwift::getIsFocused);
@@ -4729,13 +5003,15 @@ index 0000000000000000000000000000000000000000..e90f02395c1f751bf83035589790a127
 +
 +} // namespace margelo::nitro
 diff --git a/nitrogen/generated/apple/c++/include/NitroUIRenderer/private/HybridTextInputSpecSwift.hpp b/nitrogen/generated/apple/c++/include/NitroUIRenderer/private/HybridTextInputSpecSwift.hpp
-index 97b51892f34917eca50a0eb576f33f654c3cd04a..0c0537bb2df21c588d58c8e8bceb7e92e1637fb7 100644
+index 97b51892f34917eca50a0eb576f33f654c3cd04a..892a72a1fa6ec93299c123693e609951d16e6893 100644
 --- a/nitrogen/generated/apple/c++/include/NitroUIRenderer/private/HybridTextInputSpecSwift.hpp
 +++ b/nitrogen/generated/apple/c++/include/NitroUIRenderer/private/HybridTextInputSpecSwift.hpp
-@@ -62,10 +62,15 @@ namespace margelo::nitro::renderer {
+@@ -62,10 +62,17 @@ namespace margelo::nitro::renderer {
      swift::Optional<::NitroUIRenderer::TextRange> getMarkedTextRange();
      swift::Optional<swift::String> getPlaceholder();
      void setPlaceholder(const swift::Optional<swift::String>& placeholder);
++    bool getVerbatim();
++    void setVerbatim(bool verbatim);
 +    swift::Optional<::NitroUIRenderer::TextInputReturnKeyType> getReturnKeyType();
 +    void setReturnKeyType(const swift::Optional<::NitroUIRenderer::TextInputReturnKeyType>& returnKeyType);
 +    swift::Optional<bool> getAutoCorrect();
@@ -4798,13 +5074,14 @@ index 0000000000000000000000000000000000000000..5603edb895d9ccf04c7a8662930b9c68
 +
 +} // namespace margelo::nitro
 diff --git a/nitrogen/generated/apple/swift/HybridTextInputSpec.swift b/nitrogen/generated/apple/swift/HybridTextInputSpec.swift
-index 20ea9a695dd49b31ff1304e0dc5d862fb608f55a..20b8c2cfd7e5f07c1ded2f6b4df25ab4a8478815 100644
+index 20ea9a695dd49b31ff1304e0dc5d862fb608f55a..64e2de777ed8d660ca5cfca590e7347d12c7145a 100644
 --- a/nitrogen/generated/apple/swift/HybridTextInputSpec.swift
 +++ b/nitrogen/generated/apple/swift/HybridTextInputSpec.swift
-@@ -18,11 +18,14 @@ public protocol HybridTextInputSpec_protocol: HybridTextInputSpec_base, HybridOb
+@@ -18,11 +18,15 @@ public protocol HybridTextInputSpec_protocol: HybridTextInputSpec_base, HybridOb
    var selectedTextRange: TextRange? { get }
    var markedTextRange: TextRange? { get }
    var placeholder: String? { get set }
++  var verbatim: Bool { get set }
 +  var returnKeyType: TextInputReturnKeyType? { get set }
 +  var autoCorrect: Bool? { get set }
    var isFocused: Bool { get }
@@ -4817,13 +5094,22 @@ index 20ea9a695dd49b31ff1304e0dc5d862fb608f55a..20b8c2cfd7e5f07c1ded2f6b4df25ab4
    func blur() throws -> Bool
    func addOnTextChangedListener(listener: any Callback<(/* change */ TextInputChange), Void>) throws -> ListenerSubscription
 diff --git a/nitrogen/generated/apple/swift/HybridTextInputSpec_cxx.swift b/nitrogen/generated/apple/swift/HybridTextInputSpec_cxx.swift
-index f60cd1d0798a5fccabdc1138824ba82ed17e982e..5eb19c4867cca73fe2b4111b08e51fcd5932fc39 100644
+index f60cd1d0798a5fccabdc1138824ba82ed17e982e..350abdcad8365f437db8bf4cb5a93938ddb6036c 100644
 --- a/nitrogen/generated/apple/swift/HybridTextInputSpec_cxx.swift
 +++ b/nitrogen/generated/apple/swift/HybridTextInputSpec_cxx.swift
-@@ -160,6 +160,24 @@ public final class HybridTextInputSpec_cxx: HybridViewSpec_cxx {
+@@ -160,6 +160,33 @@ public final class HybridTextInputSpec_cxx: HybridViewSpec_cxx {
      __implementation.placeholder = placeholder
    }
  
++  public final func getVerbatim() -> Bool {
++    let value = __implementation.verbatim
++    return value
++  }
++
++  public final func setVerbatim(verbatim: Bool) -> Void {
++    __implementation.verbatim = verbatim
++  }
++
 +  public final func getReturnKeyType() -> TextInputReturnKeyType? {
 +    let value = __implementation.returnKeyType
 +    return value
@@ -4845,7 +5131,7 @@ index f60cd1d0798a5fccabdc1138824ba82ed17e982e..5eb19c4867cca73fe2b4111b08e51fcd
    public final func getIsFocused() -> Bool {
      let value = __implementation.isFocused
      return value
-@@ -185,6 +203,15 @@ public final class HybridTextInputSpec_cxx: HybridViewSpec_cxx {
+@@ -185,6 +212,15 @@ public final class HybridTextInputSpec_cxx: HybridViewSpec_cxx {
      }
    }
  
@@ -6589,7 +6875,7 @@ index 1e1005aa5d60255c736777a30169685cbea355da..8c3d1f05ead7712801197a0505135735
      />
    )
 diff --git a/src/components/TextInput/TextInputHost.ts b/src/components/TextInput/TextInputHost.ts
-index d44d3f763202b060c5a53898610f5d56f80f4ff4..a07110efe682c037f429f09514a3098038721527 100644
+index d44d3f763202b060c5a53898610f5d56f80f4ff4..6b30a9e89b0da793ac697ae1e378fc1ff3117500 100644
 --- a/src/components/TextInput/TextInputHost.ts
 +++ b/src/components/TextInput/TextInputHost.ts
 @@ -2,6 +2,7 @@ import { Application } from '../../hybrids'
@@ -6600,10 +6886,12 @@ index d44d3f763202b060c5a53898610f5d56f80f4ff4..a07110efe682c037f429f09514a30980
  
  /** Construction and view props for the internal TextInput host. */
  export type TextInputHostProps = Omit<SharedViewProps, 'children'> & {
-@@ -11,6 +12,10 @@ export type TextInputHostProps = Omit<SharedViewProps, 'children'> & {
+@@ -11,6 +12,12 @@ export type TextInputHostProps = Omit<SharedViewProps, 'children'> & {
    initialText: string
    /** The text displayed while empty. */
    placeholder?: string
++  /** Turns off automatic capitals, corrections and suggestions. */
++  verbatim?: boolean
 +  /** The keyboard's return key label. */
 +  returnKeyType?: TextInputReturnKeyType
 +  /** Whether the keyboard autocorrects and checks spelling. */
@@ -6611,10 +6899,14 @@ index d44d3f763202b060c5a53898610f5d56f80f4ff4..a07110efe682c037f429f09514a30980
  }
  
  /** Internal host for the React TextInput component. */
-@@ -23,4 +28,10 @@ export const TextInputHost = registerView('TextInput', (props) => {
+@@ -23,4 +30,14 @@ export const TextInputHost = registerView('TextInput', (props) => {
    placeholder(input, value) {
      input.placeholder = value
    },
++  verbatim(input, value) {
++    input.verbatim = value ?? false
++  },
++
 +  returnKeyType(input, value) {
 +    input.returnKeyType = value
 +  },
@@ -6623,7 +6915,7 @@ index d44d3f763202b060c5a53898610f5d56f80f4ff4..a07110efe682c037f429f09514a30980
 +  },
  })
 diff --git a/src/components/TextInput/TextInputProps.ts b/src/components/TextInput/TextInputProps.ts
-index d326f0c505466e2bfaa6b89a6f7c66f807f802f4..6680def8dd6c8831d15159208368cf90a655b438 100644
+index d326f0c505466e2bfaa6b89a6f7c66f807f802f4..79a02adf544ef2feb40f8acdca6a531e0fed86d2 100644
 --- a/src/components/TextInput/TextInputProps.ts
 +++ b/src/components/TextInput/TextInputProps.ts
 @@ -1,5 +1,5 @@
@@ -6633,7 +6925,13 @@ index d326f0c505466e2bfaa6b89a6f7c66f807f802f4..6680def8dd6c8831d15159208368cf90
  import type { TextInputChange } from '../../specs/TextInput/TextInputChange'
  import type { TextInputEdit } from '../../specs/TextInput/TextInputEdit'
  import type { SharedViewProps } from '../View'
-@@ -14,6 +14,14 @@ export type TextInputProps = Omit<SharedViewProps, 'children'> & RefAttributes<T
+@@ -10,10 +10,20 @@ export type TextInputProps = Omit<SharedViewProps, 'children'> & RefAttributes<T
+   multiline?: boolean
+   /** The text displayed while empty. */
+   placeholder?: string
++  /** Turns off automatic capitals, corrections and suggestions, for names, paths and code. @default false */
++  verbatim?: boolean
+   /** Reports native text or marked-text changes, including provisional keyboard input. */
    onTextChanged?: (change: TextInputChange) => void
    /** Reports native selection or marked-text changes, including changes without a text edit. */
    onSelectionChanged?: (change: TextInputChange) => void
@@ -6734,7 +7032,7 @@ index 3447d5a31fd4697b7b9af81f14036bd85223a5d5..52f2274726b15a57021ba6ad652c5967
  export type { TextInputEdit } from './specs/TextInput/TextInputEdit'
  export type { ScrollEvent } from './specs/ScrollEvent'
 diff --git a/src/specs/TextInput/TextInput.nitro.ts b/src/specs/TextInput/TextInput.nitro.ts
-index d20153c8e6cf0b8b2d51f6ba3a4cffd602e7bdba..53a37bd9e30e6345ae8f99848cc73c55dc4af4ac 100644
+index d20153c8e6cf0b8b2d51f6ba3a4cffd602e7bdba..2a20118c2dfc97d6424b5d4f4996027dcd82e538 100644
 --- a/src/specs/TextInput/TextInput.nitro.ts
 +++ b/src/specs/TextInput/TextInput.nitro.ts
 @@ -8,6 +8,9 @@ import type { TextRange } from '../TextRange'
@@ -6747,10 +7045,15 @@ index d20153c8e6cf0b8b2d51f6ba3a4cffd602e7bdba..53a37bd9e30e6345ae8f99848cc73c55
  /** An editable view created by {@linkcode Application.createTextInput}. */
  @Android({ language: 'kotlin', allowMultipleImplementations: true })
  @iOS({ language: 'swift', allowMultipleImplementations: true })
-@@ -22,6 +25,10 @@ export declare class TextInput extends View {
+@@ -22,6 +25,15 @@ export declare class TextInput extends View {
    readonly markedTextRange?: TextRange
    /** The text displayed while empty. Defaults to undefined. */
    placeholder?: string
++  /**
++   * Whether the keyboard leaves the text as typed: no automatic capitals, corrections or
++   * suggestions. A change while focused applies the next time the keyboard opens. Defaults to false.
++   */
++  verbatim: boolean
 +  /** The keyboard's return key label. Defaults to undefined, the platform's own key. */
 +  returnKeyType?: TextInputReturnKeyType
 +  /** Whether the keyboard autocorrects and checks spelling. Defaults to undefined, the platform's own setting. */
@@ -6758,7 +7061,7 @@ index d20153c8e6cf0b8b2d51f6ba3a4cffd602e7bdba..53a37bd9e30e6345ae8f99848cc73c55
    /** Whether this input is the first responder. */
    readonly isFocused: boolean
  
-@@ -41,6 +48,12 @@ export declare class TextInput extends View {
+@@ -41,6 +53,12 @@ export declare class TextInput extends View {
     * A thrown error rejects the edit and is reported through the UI error handler.
     */
    setOnBeforeTextChange(callback: ((edit: TextInputEdit) => string) | undefined): void
@@ -6771,198 +7074,6 @@ index d20153c8e6cf0b8b2d51f6ba3a4cffd602e7bdba..53a37bd9e30e6345ae8f99848cc73c55
    /** Requests focus. Returns false when the input cannot become first responder. */
    focus(): boolean
    /** Ends editing. Returns whether the input is no longer first responder. */
-diff --git a/Sources/NitroUIRenderer/Components/List/HybridListView.swift b/Sources/NitroUIRenderer/Components/List/HybridListView.swift
-index cc7d74d95406bdfcf3ea792f859fa3802947307c..a4d3061c56efda66fb5eee5d57ac03eb4adf146b 100644
---- a/Sources/NitroUIRenderer/Components/List/HybridListView.swift
-+++ b/Sources/NitroUIRenderer/Components/List/HybridListView.swift
-@@ -131,9 +131,10 @@ final class HybridListView: HybridListViewSpec {
-   }
- 
-   func clearDataSource() throws {
-+    // The rows stay: the list may be on a screen that is still animating out. If it gets another
-+    // data source instead, its first snapshot reconfigures or removes every one of them.
-     view.collectionView.disconnectRenderer()
--    pendingUpdate = .clear
--    try scheduleApply()
-+    pendingUpdate = nil
-   }
- 
-   func setFrame(frame: Frame) throws {
-@@ -160,14 +161,22 @@ final class HybridListView: HybridListViewSpec {
-   private func applyPendingUpdates() {
-     isApplyScheduled = false
-     let collectionView = view.collectionView
--    let crossAxisChanged = collectionView.updateFrame(
--      view.bounds, estimatedItemSize: estimatedItemSize, contentPadding: contentPadding
--    )
--    if let update = pendingUpdate {
--      pendingUpdate = nil
--      collectionView.apply(update, crossAxisChanged: crossAxisChanged)
-+    let update = pendingUpdate
-+    pendingUpdate = nil
-+    let apply = { [self] in
-+      let crossAxisChanged = collectionView.updateFrame(
-+        view.bounds, estimatedItemSize: estimatedItemSize, contentPadding: contentPadding
-+      )
-+      if let update {
-+        collectionView.apply(update, crossAxisChanged: crossAxisChanged)
-+      } else {
-+        collectionView.updateContentLayout(crossAxisChanged: crossAxisChanged)
-+      }
-+    }
-+    if update != nil || collectionView.frame.size != view.bounds.size {
-+      collectionView.holdingPosition(apply)
-     } else {
--      collectionView.updateContentLayout(crossAxisChanged: crossAxisChanged)
-+      apply()
-     }
-   }
- }
-diff --git a/Sources/NitroUIRenderer/Components/List/NativeListLayout.swift b/Sources/NitroUIRenderer/Components/List/NativeListLayout.swift
-new file mode 100644
-index 0000000000000000000000000000000000000000..8800cea510aebfa9e37776c2c16005f56e2549be
---- /dev/null
-+++ b/Sources/NitroUIRenderer/Components/List/NativeListLayout.swift
-@@ -0,0 +1,129 @@
-+internal import UIKit
-+
-+/// Stacks rows vertically at the heights the list last measured, or its estimate for new rows.
-+///
-+/// UICollectionViewFlowLayout keeps its own copy of self-sized heights. When a chat grew it could
-+/// briefly lay out from a stale copy, putting the row being read at the top of the content.
-+final class NativeListLayout: UICollectionViewLayout {
-+  /// `heights[i]` is row i's height and `starts[i]` its top edge. `starts` has one more entry, the content's end.
-+  private var heights: [CGFloat] = []
-+  private var starts: [CGFloat] = [0]
-+  private var needsReload = true
-+
-+  var insets = UIEdgeInsets.zero {
-+    didSet {
-+      if insets != oldValue { invalidateLayout() }
-+    }
-+  }
-+
-+  private var list: NativeListCollectionView? { collectionView as? NativeListCollectionView }
-+
-+  private final class RowContext: UICollectionViewLayoutInvalidationContext {}
-+
-+  override func prepare() {
-+    super.prepare()
-+    reloadIfNeeded()
-+  }
-+
-+  private func reloadIfNeeded() {
-+    guard needsReload, let list else { return }
-+    needsReload = false
-+    heights = list.rowHeights()
-+    starts = [insets.top]
-+    starts.reserveCapacity(heights.count + 1)
-+    updateStarts(from: 0)
-+  }
-+
-+  private func updateStarts(from row: Int) {
-+    starts.removeSubrange((row + 1)...)
-+    var end = starts[row]
-+    for height in heights[row...] {
-+      end += height
-+      starts.append(end)
-+    }
-+  }
-+
-+  override func invalidateLayout(with context: UICollectionViewLayoutInvalidationContext) {
-+    // Everything but a resized row (new data, width or insets) reads the heights again.
-+    if !(context is RowContext) { needsReload = true }
-+    super.invalidateLayout(with: context)
-+  }
-+
-+  override var collectionViewContentSize: CGSize {
-+    reloadIfNeeded()
-+    let end = (starts.last ?? insets.top) + insets.bottom
-+    return CGSize(width: insets.left + (list?.crossAxisSize ?? 0) + insets.right, height: end)
-+  }
-+
-+  override func layoutAttributesForItem(at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
-+    reloadIfNeeded()
-+    let row = indexPath.item
-+    guard heights.indices.contains(row) else { return nil }
-+    let attributes = UICollectionViewLayoutAttributes(forCellWith: indexPath)
-+    attributes.frame = CGRect(x: insets.left, y: starts[row], width: list?.crossAxisSize ?? 0, height: heights[row])
-+    return attributes
-+  }
-+
-+  override func layoutAttributesForElements(in rect: CGRect) -> [UICollectionViewLayoutAttributes]? {
-+    reloadIfNeeded()
-+    // The first row that ends below the top of the rect.
-+    var low = 0
-+    var high = heights.count
-+    while low < high {
-+      let middle = (low + high) / 2
-+      if starts[middle + 1] > rect.minY { high = middle } else { low = middle + 1 }
-+    }
-+    var result: [UICollectionViewLayoutAttributes] = []
-+    while low < heights.count, starts[low] < rect.maxY {
-+      if let attributes = layoutAttributesForItem(at: IndexPath(item: low, section: 0)) { result.append(attributes) }
-+      low += 1
-+    }
-+    return result
-+  }
-+
-+  override func shouldInvalidateLayout(forBoundsChange newBounds: CGRect) -> Bool {
-+    newBounds.size != collectionView?.bounds.size
-+  }
-+
-+  override func shouldInvalidateLayout(
-+    forPreferredLayoutAttributes preferredAttributes: UICollectionViewLayoutAttributes,
-+    withOriginalAttributes originalAttributes: UICollectionViewLayoutAttributes
-+  ) -> Bool {
-+    let row = originalAttributes.indexPath.item
-+    guard heights.indices.contains(row) else { return false }
-+    return abs(preferredAttributes.size.height - heights[row]) > 0.5
-+  }
-+
-+  override func invalidationContext(
-+    forPreferredLayoutAttributes preferredAttributes: UICollectionViewLayoutAttributes,
-+    withOriginalAttributes originalAttributes: UICollectionViewLayoutAttributes
-+  ) -> UICollectionViewLayoutInvalidationContext {
-+    let context = RowContext()
-+    resize(originalAttributes.indexPath, to: preferredAttributes.size.height, in: context, keepsPlace: true)
-+    return context
-+  }
-+
-+  /// A row that changed size while on screen.
-+  func resizeRow(at indexPath: IndexPath, to height: CGFloat) {
-+    guard !needsReload, heights.indices.contains(indexPath.item), abs(height - heights[indexPath.item]) > 0.5 else { return }
-+    let context = RowContext()
-+    // At rest the list puts the held row back itself, from where it was before this resize.
-+    let isScrolling = collectionView.map { $0.isTracking || $0.isDecelerating } ?? false
-+    resize(indexPath, to: height, in: context, keepsPlace: isScrolling)
-+    invalidateLayout(with: context)
-+  }
-+
-+  private func resize(_ indexPath: IndexPath, to height: CGFloat, in context: RowContext, keepsPlace: Bool) {
-+    let row = indexPath.item
-+    guard let list, heights.indices.contains(row) else { return }
-+    let delta = height - heights[row]
-+    heights[row] = height
-+    updateStarts(from: row)
-+    context.contentSizeAdjustment = CGSize(width: 0, height: delta)
-+    // Moving the offset here, unlike setting it, does not fight a fling's deceleration.
-+    let rest = -list.adjustedContentInset.top
-+    if keepsPlace, list.contentOffset.y > rest + 1, !list.isPinnedToEnd, list.isAboveHeldRow(indexPath) {
-+      context.contentOffsetAdjustment = CGPoint(x: 0, y: max(rest - list.contentOffset.y, delta))
-+    }
-+  }
-+}
-diff --git a/Sources/NitroUIRenderer/Components/List/NativeListUpdate.swift b/Sources/NitroUIRenderer/Components/List/NativeListUpdate.swift
-index 5d76f4497f913f17a6cdc9bb960e27db8483a457..985e210388c9e4816b695920f789d56f49e0414a 100644
---- a/Sources/NitroUIRenderer/Components/List/NativeListUpdate.swift
-+++ b/Sources/NitroUIRenderer/Components/List/NativeListUpdate.swift
-@@ -7,5 +7,4 @@ enum NativeListUpdate {
-     renderer: any Callback<(Double, any HybridViewSpec, String, Double), Void>,
-     onApplied: any Callback<(), Void>
-   )
--  case clear
- }
 diff --git a/src/types/ReactRoot.ts b/src/types/ReactRoot.ts
 index fc727f6f58749db4c83bafbd057e0d0f61c53d35..eda375bad04b76489a092e46f533c1002bd52ec0 100644
 --- a/src/types/ReactRoot.ts

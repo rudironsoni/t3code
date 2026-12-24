@@ -12,8 +12,8 @@ import {
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  type PullRequestDetail,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { PullRequestDetail } from "@t3tools/contracts/pullRequest";
 import { fileBasename } from "@t3tools/shared/path";
 import { select, useGT, useMessages } from "gt-react-native";
 import { use, useRef, useState } from "react";

@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { PullRequestDetail } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { PullRequestDetail } from "@t3tools/contracts/pullRequest";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useCallback, useMemo, useState } from "react";
 
 import { useLocale, useMessages } from "../../i18n/messages.ts";

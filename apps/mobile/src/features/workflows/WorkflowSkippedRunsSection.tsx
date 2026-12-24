@@ -1,9 +1,9 @@
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import {
-  AuthSettingsWriteScope,
   DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT,
   MAX_WORKFLOW_SKIPPED_RUNS_KEPT,
-  isManagedSettingPath,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";

@@ -4,7 +4,7 @@ import {
   threadLinkMatcher,
   threadLinkPickerNotice,
 } from "@t3tools/client-runtime/thread-link-picker";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, select } from "gt-i18n";
 import { useState } from "react";
 import { useRoute } from "nitro-ui-navigation";

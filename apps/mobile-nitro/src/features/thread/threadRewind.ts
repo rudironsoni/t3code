@@ -15,14 +15,13 @@ import {
 } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { rewindFileRestore } from "@t3tools/client-runtime/state/thread-repositories";
 import type { ThreadFeedMessage } from "@t3tools/client-runtime/work-log/thread-feed";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { CommandId, type MessageId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
   type ChatAttachment,
-  CommandId,
-  type MessageId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { blankCodexQuestionFences } from "@t3tools/shared/codexQuestionBlocks";
 import { assistantMarkdownOpening } from "@t3tools/shared/markdownProseText";
 import {
@@ -31,7 +30,7 @@ import {
   stripAttachmentOnlyBootstrapPrompt,
 } from "@t3tools/shared/composerContextReferences";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 
 import { m as mNow } from "../../i18n/messages.ts";

@@ -3,7 +3,7 @@ import {
   appendHandoffToComposer,
   type PullRequestHandoff,
 } from "@t3tools/client-runtime/pull-request-handoff";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 import { queueComposerDraft } from "../features/thread/Composer.tsx";
 import { readComposerDraft, waitForComposerDraftsLoaded } from "./composerDrafts.ts";

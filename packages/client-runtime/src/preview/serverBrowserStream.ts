@@ -3,12 +3,12 @@ import { type DeviceHubAccess, withDeviceHubQuery } from "../device/hubAccess.ts
 import {
   PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE,
   PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE,
-  ElementContextDetails,
   type PreviewStreamHostSetup,
   type PreviewStreamInspectInput,
   type PreviewStreamInspection,
   type PreviewViewportSetting,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/preview";
+import { ElementContextDetails } from "@t3tools/contracts/composerContext";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { mSource, msg } from "gt-i18n";

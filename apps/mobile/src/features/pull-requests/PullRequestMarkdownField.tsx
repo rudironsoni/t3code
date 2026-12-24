@@ -1,5 +1,5 @@
 import { useFocusEffect } from "@react-navigation/native";
-import type { PullRequestDetail } from "@t3tools/contracts";
+import type { PullRequestDetail } from "@t3tools/contracts/pullRequest";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useCallback, useState } from "react";
 import { View } from "react-native";

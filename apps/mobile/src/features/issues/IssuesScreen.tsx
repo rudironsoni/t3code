@@ -14,15 +14,16 @@ import {
 } from "@t3tools/client-runtime/issue-list";
 import { issueTrackerDetailText } from "@t3tools/client-runtime/state/issue-trackers";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   IssueInvolvement,
   IssueListCursors,
   IssueListInput,
   IssueListSort,
   IssueListState,
-} from "@t3tools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+} from "@t3tools/contracts/issue";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";
 import { use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Keyboard, Platform, ScrollView, View } from "react-native";
@@ -272,6 +273,12 @@ export function IssuesScreen(
       ...group.errors.map((error) => `${error.projectTitle}: ${error.message}`),
     ]),
   ];
+  // The header names the projects that refused the search, so an empty list is not "No results".
+  const searchFailed =
+    query !== "" &&
+    scopedConnected.length > 0 &&
+    list.error === null &&
+    groups.some((group) => group.errors.length > 0);
 
   const paneRole = usePaneRole();
   const sidebar = props.sidebar === true || (primaryColumn !== null && paneRole === "sidebar");
@@ -610,7 +617,7 @@ export function IssuesScreen(
             <View className="items-center py-12">
               <AppActivityIndicator colorClassName="accent-icon" />
             </View>
-          ) : (
+          ) : searchFailed ? null : (
             <View className="px-8 py-12">
               <EmptyState
                 title={

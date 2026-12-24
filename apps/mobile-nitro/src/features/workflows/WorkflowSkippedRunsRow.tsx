@@ -1,12 +1,12 @@
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import { runAtomCommand, settlePromise } from "@t3tools/client-runtime/state/runtime";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import {
-  AuthSettingsWriteScope,
   DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT,
-  type EnvironmentId,
-  isManagedSettingPath,
   MAX_WORKFLOW_SKIPPED_RUNS_KEPT,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { msg } from "gt-i18n";
 import { useRef, useState } from "react";
 import { Text, TextInput, View } from "nitro-ui-renderer";

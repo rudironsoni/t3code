@@ -1,4 +1,5 @@
-import type { PullRequestRef, PullRequestStack, ThreadPullRequestLink } from "@t3tools/contracts";
+import type { PullRequestRef, PullRequestStack } from "@t3tools/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import { mSource, msg, part, plural, select, type M } from "gt-i18n";
 
 import type { ChangeRequestTermKind } from "./changeRequestTerm.ts";

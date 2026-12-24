@@ -1,13 +1,15 @@
 import {
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   type ComposerContextRecord,
-  type PullRequestCheck,
-  type PullRequestComment,
   type PullRequestContextMetadata,
-  type PullRequestReviewThread,
-  type PullRequestState,
   type ReviewCommentContextRecord,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/composerContext";
+import type {
+  PullRequestCheck,
+  PullRequestComment,
+  PullRequestReviewThread,
+  PullRequestState,
+} from "@t3tools/contracts/pullRequest";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import {
   parsePullRequestAnchor,

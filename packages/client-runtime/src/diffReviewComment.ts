@@ -1,5 +1,8 @@
 import type { FileDiffMetadata, SelectedLineRange, SelectionSide } from "@pierre/diffs";
-import type { PullRequestDiffSide, PullRequestReviewPosition } from "@t3tools/contracts";
+import type {
+  PullRequestDiffSide,
+  PullRequestReviewPosition,
+} from "@t3tools/contracts/pullRequest";
 import {
   type DiffExcerptLine,
   diffChangeMarker,

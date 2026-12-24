@@ -8,7 +8,8 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { AuthSourceControlWriteScope, type PullRequestDetail } from "@t3tools/contracts";
+import { AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
+import type { PullRequestDetail } from "@t3tools/contracts/pullRequest";
 import { fileBasename } from "@t3tools/shared/path";
 import { msg, select } from "gt-i18n";
 import { useRef, useState } from "react";

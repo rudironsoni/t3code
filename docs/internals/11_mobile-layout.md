@@ -26,8 +26,8 @@ screen never asks which platform or window width it is on.
      gets the column once the page keeps `INSPECTOR_MIN_MAIN_WIDTH` and the column
      `AUXILIARY_PANE_MIN_WIDTH` (in practice, held sideways); the sidebar steps aside for it.
    - A thread's surfaces (terminal, files, diffs, links, previews) open as panel tabs, from the
-     header's panel button or its More actions menu. The tab strip replaces the pane's title so
-     the panel keeps one bar. Where the column is supported the panel sits beside the chat.
+     header's panel button, its More actions menu, or a swipe left from the window's right edge.
+     The tab strip replaces the pane's title so the panel keeps one bar. Where the column is supported the panel sits beside the chat.
      Elsewhere it is a [side panel](../../apps/mobile/src/features/layout/side-panel.tsx) that
      keeps its panes while hidden: in portrait the page slides aside and a strip of it closes the
      panel, and what the panel opens closes it; in landscape the panel stays beside the page,
@@ -91,7 +91,10 @@ bottom edge):
   compose button over a screen. A feature never adds a bar's or a button's height.
 - **A tab bar beside content is a line, not an inset.** Beside the iPhone Duo's rail, and beside an
   Android split's sidebar bar, bottom chrome ends level with the bar instead of above it.
-  `bottomBarLine()` reports that line; `useFloatingBottom` applies it.
+  `bottomBarLine()` reports that line; `useFloatingBottom` applies it. The unfolded Duo's sidebar
+  has its own search toolbar on that line, so chrome and list ends there clear the toolbar. The
+  sidebar's safe area falls short of the toolbar's glass and touch area, so `bottomInsets.ts` treats
+  the toolbar as a minimum there. Do not pad lists for it elsewhere.
 - **Views hosted outside a screen** (window-level toasts and pills) cannot read a screen's safe
   area. On iOS they ask `BottomChrome.restingLine`, which measures the same bar and rail.
 

@@ -33,7 +33,9 @@ import { PREVIEW_BLOCK_TAGS } from "./pullRequestMarkdown.logic";
 import { markdownProseDirection, type TextDirection } from "~/textDirection";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import * as Schema from "effect/Schema";
-import type { AsyncResult } from "effect/reactivity";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
+import type { VcsRef } from "@t3tools/contracts/git";
 import {
   PullRequestDetail,
   PullRequestOperationError,
@@ -49,15 +51,15 @@ import {
   type PullRequestReaction,
   type PullRequestMergeMethod,
   type PullRequestRef,
-  type RepositoryIdentity,
   type PullRequestConversationThread,
   type PullRequestState,
   type PullRequestUpdateMethod,
-  SourceControlProviderKind,
-  type ThreadLinkedPullRequest,
-  type ThreadPullRequestLink,
-  type VcsRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import type {
+  ThreadLinkedPullRequest,
+  ThreadPullRequestLink,
+} from "@t3tools/contracts/threadPullRequest";
 import {
   resolveThreadCurrentPullRequestLink,
   threadPullRequestKeysEqual,
@@ -395,9 +397,13 @@ export function resolveThreadPanelPullRequestAction(
   return canPerformPullRequestAction(detail, "merge") ? "merge" : null;
 }
 
+// One saved order for the Summary comments and the Timeline, kept across pull requests.
+export const PULL_REQUEST_COMMENT_ORDER_STORAGE_KEY = "t3code:pull-request-comment-order:v1";
+export const PullRequestCommentOrderSchema = Schema.Literals(["newest", "oldest"]);
+
 export function orderPullRequestComments<T extends { readonly createdAt: string }>(
   comments: ReadonlyArray<T>,
-  order: "newest" | "oldest",
+  order: typeof PullRequestCommentOrderSchema.Type,
 ): ReadonlyArray<T> {
   return order === "newest" ? comments.toReversed() : comments;
 }

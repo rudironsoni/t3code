@@ -237,6 +237,8 @@ export function NavigationBar(props: {
    */
   readonly confirm?: {
     readonly label: string;
+    /** Goes on to another page, so it isn't drawn as a checkmark, which says it is done. */
+    readonly forward?: boolean;
     readonly onPress: () => void;
     readonly disabled?: boolean;
     readonly busyLabel?: string | undefined;
@@ -268,8 +270,8 @@ export function NavigationBar(props: {
 }) {
   const { search, filters, actions, title, menu, menus, confirm } = props;
   const inspectorPane = useInspectorPane();
-  const panelBar = useContext(PanelBarContext);
   const paneControls = usePaneControls();
+  const panelBar = useContext(PanelBarContext);
   const m = useMessages();
   const theme = useTheme();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -303,7 +305,13 @@ export function NavigationBar(props: {
     ...(props.menusFirst === true ? [] : inlineMenuActions),
     ...(confirm === undefined || confirm.disabled === true || confirm.busyLabel !== undefined
       ? []
-      : [{ id: CONFIRM_ACTION, title: confirm.label, systemImage: "checkmark" }]),
+      : [
+          {
+            id: CONFIRM_ACTION,
+            title: confirm.label,
+            systemImage: confirm.forward === true ? "arrow.right" : "checkmark",
+          },
+        ]),
     ...(paneControls === null
       ? []
       : [

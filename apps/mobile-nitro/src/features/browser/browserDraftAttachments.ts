@@ -3,8 +3,8 @@ import {
   ComposerContextId,
   type ComposerContextRecord,
   type ElementContextDetails,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/composerContext";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import { msg } from "gt-i18n";
 

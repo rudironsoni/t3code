@@ -4,7 +4,7 @@ import {
   type PullRequestComment,
   type PullRequestConversationThread,
   type PullRequestReviewThread,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
 import {
   parsePullRequestAnchor,
   pullRequestAnchorMatchesUrl,

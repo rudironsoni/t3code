@@ -1,5 +1,6 @@
-import type { OrchestrationV2SearchThreadInput, ScopedThreadRef } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2SearchThreadInput } from "@t3tools/contracts/orchestrationV2";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { Text, TextInput, type TextInputRef, View, type ViewRef } from "nitro-ui-renderer";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";

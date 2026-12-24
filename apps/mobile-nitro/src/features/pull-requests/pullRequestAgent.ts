@@ -20,13 +20,15 @@ import { normalizeThreadPullRequestKey } from "@t3tools/client-runtime/thread-pu
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  type ProjectId,
-  type PullRequestDetail,
-  type PullRequestLinkedThreadsResult,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { type ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  PullRequestDetail,
+  PullRequestLinkedThreadsResult,
+} from "@t3tools/contracts/pullRequest";
 import { markdownHtmlComments } from "@t3tools/shared/markdownHtmlComments";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, select } from "gt-i18n";
 import { useRef } from "react";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";

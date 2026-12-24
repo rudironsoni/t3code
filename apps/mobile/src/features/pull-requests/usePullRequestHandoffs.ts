@@ -5,7 +5,7 @@ import {
   type PullRequestFinding,
   type PullRequestHandoff,
 } from "@t3tools/client-runtime/pull-request-handoff";
-import type { PullRequestDetail } from "@t3tools/contracts";
+import type { PullRequestDetail } from "@t3tools/contracts/pullRequest";
 import { markdownHtmlComments } from "@t3tools/shared/markdownHtmlComments";
 import { useMessages } from "gt-react-native";
 import { Platform } from "react-native";

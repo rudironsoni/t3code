@@ -9,12 +9,10 @@ import {
   AuthSettingsWriteScope,
   AuthSourceControlWriteScope,
   AuthTerminalOperateScope,
-  EnvironmentId,
-  ScheduledTaskId,
-  ThreadId,
-  WS_METHODS,
-  type PeerLinkSummary,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { EnvironmentId, ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { PeerLinkSummary } from "@t3tools/contracts/peerLink";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { describe, expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -60,14 +58,6 @@ describe("Spec: Command Permissions and Scope Enforcement", () => {
         { method: WS_METHODS.serverRefreshProviders, scope: AuthOrchestrationReadScope },
         { method: WS_METHODS.serverReclaimDatabaseSpace, scope: AuthEnvironmentMaintainScope },
         { method: WS_METHODS.projectsWriteFile, scope: AuthFilesystemWriteScope },
-        { method: WS_METHODS.providerInstallStart, scope: AuthProvidersManageScope },
-        { method: WS_METHODS.providerInstallCancel, scope: AuthProvidersManageScope },
-        { method: WS_METHODS.providerInstallRemove, scope: AuthProvidersManageScope },
-        { method: WS_METHODS.serverPrepareAcpRegistryAgent, scope: AuthProvidersManageScope },
-        {
-          method: WS_METHODS.serverUninstallAcpRegistryManagedBinary,
-          scope: AuthProvidersManageScope,
-        },
         { method: WS_METHODS.providerMcpSignInStart, scope: AuthProvidersManageScope },
         { method: WS_METHODS.workflowsSaveDefinition, scope: AuthTerminalOperateScope },
         { method: WS_METHODS.peerLinksAnswerRequest, scope: AuthAccessWriteScope },

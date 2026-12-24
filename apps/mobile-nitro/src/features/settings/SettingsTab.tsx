@@ -23,6 +23,8 @@ import {
   LicenseDetailScreen,
   LicensesScreen,
 } from "./AboutScreens.tsx";
+import { AccessClientScreen } from "./AccessClientScreen.tsx";
+import { AccessEnvironmentScreen, AccessScreen } from "./AccessScreen.tsx";
 import { AddEnvironmentScreen } from "./AddEnvironmentScreen.tsx";
 import { AppearanceScreen } from "./AppearanceScreen.tsx";
 import { ArchiveScreen } from "./ArchiveScreen.tsx";
@@ -33,14 +35,21 @@ import { LabsScreen } from "./LabsScreen.tsx";
 import { McpServerScreen, McpServerVariableScreen } from "./McpServerScreen.tsx";
 import { NavigationTabsScreen } from "./NavigationTabsScreen.tsx";
 import { NotificationsScreen } from "./NotificationsScreen.tsx";
+import { PairingLinkScreen } from "./PairingLinkScreen.tsx";
 import { ChatScreen, GeneralScreen, KeyboardScreen, LanguageScreen } from "./PreferencePages.tsx";
 import { ProjectScreen, ProjectsScreen } from "./ProjectsScreen.tsx";
 import {
-  AcpRegistryScreen,
   AddProviderScreen,
-  NewProviderScreen,
-  ProviderScreen,
-} from "./ProviderSetupScreens.tsx";
+  AddProviderEnvironmentsScreen,
+  AddProviderAgentScreen,
+  AddProviderDetailsScreen,
+  AddProviderVariableScreen,
+  AddProviderSecretScreen,
+  AddProviderSignInScreen,
+} from "./AddProviderScreens.tsx";
+import { ProviderSecretScreen, ProviderVariableScreen } from "./ProviderSecretScreens.tsx";
+import { ProviderEnvironmentsScreen } from "./ProviderEnvironmentsScreen.tsx";
+import { ProviderScreen } from "./ProviderScreen.tsx";
 import { ProvidersScreen } from "./ProvidersScreen.tsx";
 import { ScheduledTaskBranchScreen, ScheduledTaskThreadScreen } from "./ScheduledTaskPickers.tsx";
 import { ScheduledTaskScreen, ScheduledTasksScreen } from "./ScheduledTasksScreen.tsx";
@@ -48,9 +57,9 @@ import { HomeWidgetsScreen } from "./HomeWidgetsScreen.tsx";
 import { SERVER_SETTINGS_TITLES, ServerSettingsScreen } from "./ServerSettingsScreen.tsx";
 import { SettingsScreen } from "./SettingsScreen.tsx";
 import { IssueTrackerScreen, SourceControlProviderScreen } from "./SourceControlScreens.tsx";
-import { TextGeneratorScreen } from "./TextGeneratorScreen.tsx";
 import { ThreadRowsScreen } from "./ThreadRowsScreen.tsx";
 import { TOOLS_TITLE, ToolsScreen } from "./ToolsScreen.tsx";
+import { ToolsServerScreen } from "./ToolsServerScreen.tsx";
 import {
   CloudVoiceScreen,
   VoiceAdvancedScreen,
@@ -87,12 +96,6 @@ const StandardVoiceScreen = standardSettings(VoiceScreen);
 const StandardVoiceAdvancedScreen = standardSettings(VoiceAdvancedScreen);
 const StandardVoiceModelsScreen = standardSettings(VoiceModelsScreen);
 const StandardCloudVoiceScreen = standardSettings(CloudVoiceScreen);
-const StandardProvidersScreen = standardSettings(ProvidersScreen);
-const StandardProviderScreen = standardSettings(ProviderScreen);
-const StandardAddProviderScreen = standardSettings(AddProviderScreen);
-const StandardNewProviderScreen = standardSettings(NewProviderScreen);
-const StandardAcpRegistryScreen = standardSettings(AcpRegistryScreen);
-const StandardTextGeneratorScreen = standardSettings(TextGeneratorScreen);
 const StandardSourceControlProviderScreen = standardSettings(SourceControlProviderScreen);
 const StandardIssueTrackerScreen = standardSettings(IssueTrackerScreen);
 const StandardScheduledTasksScreen = standardSettings(ScheduledTasksScreen);
@@ -131,6 +134,26 @@ export function SettingsTab() {
         name="Environment"
         component={StandardEnvironmentScreen}
         options={{ title: m(msg("Environment")) }}
+      />
+      <SettingsStack.Screen
+        name="Access"
+        component={AccessScreen}
+        options={{ title: m(msg("Sharing & access")) }}
+      />
+      <SettingsStack.Screen
+        name="AccessEnvironment"
+        component={AccessEnvironmentScreen}
+        options={{ title: m(msg("Sharing & access")) }}
+      />
+      <SettingsStack.Screen
+        name="AccessClient"
+        component={AccessClientScreen}
+        options={{ title: m(msg("Client")) }}
+      />
+      <SettingsStack.Screen
+        name="PairingLink"
+        component={PairingLinkScreen}
+        options={{ title: m(msg("New pairing link")) }}
       />
       <SettingsStack.Screen
         name="AddEnvironment"
@@ -209,37 +232,72 @@ export function SettingsTab() {
       />
       <SettingsStack.Screen
         name="Providers"
-        component={StandardProvidersScreen}
+        component={ProvidersScreen}
         getId={() => "Providers"}
         options={{ title: m(msg("Providers")) }}
       />
       <SettingsStack.Screen
+        name="ProviderEnvironments"
+        component={ProviderEnvironmentsScreen}
+        options={{ title: m(msg("Account")) }}
+      />
+      <SettingsStack.Screen
         name="Provider"
-        component={StandardProviderScreen}
-        options={{ title: m(msg("Provider setup")) }}
+        component={ProviderScreen}
+        options={{
+          title: m(msg({ context: "settings page of one coding agent provider" })`Provider`),
+        }}
+      />
+      <SettingsStack.Screen
+        name="ProviderSecret"
+        component={ProviderSecretScreen}
+        options={{
+          title: m(msg({ context: "settings page of one coding agent provider" })`Provider`),
+        }}
+      />
+      <SettingsStack.Screen
+        name="ProviderVariable"
+        component={ProviderVariableScreen}
+        options={{ title: m(msg("Environment variable")) }}
       />
       <SettingsStack.Screen
         name="AddProvider"
-        component={StandardAddProviderScreen}
-        options={{ title: m(msg("Add provider")) }}
+        component={AddProviderScreen}
+        options={{ title: m(msg({ context: "verb, adds a provider" })`Add provider`) }}
       />
       <SettingsStack.Screen
-        name="NewProvider"
-        component={StandardNewProviderScreen}
-        options={{ title: m(msg("Add provider")) }}
+        name="AddProviderEnvironments"
+        component={AddProviderEnvironmentsScreen}
+        options={{ title: m(msg("Where to add it")) }}
       />
       <SettingsStack.Screen
-        name="AcpRegistry"
-        component={StandardAcpRegistryScreen}
-        options={{ title: m(msg("ACP Registry")) }}
+        name="AddProviderAgent"
+        component={AddProviderAgentScreen}
+        options={{ title: m(msg("Choose an agent")) }}
       />
       <SettingsStack.Screen
-        name="TextGenerator"
-        component={StandardTextGeneratorScreen}
-        options={({ route }) => ({
-          title:
-            route.params.id === null ? m(msg("Add text generator")) : m(msg("Edit text generator")),
-        })}
+        name="AddProviderVariable"
+        component={AddProviderVariableScreen}
+        options={{ title: m(msg("Environment variable")) }}
+      />
+      <SettingsStack.Screen
+        name="AddProviderDetails"
+        component={AddProviderDetailsScreen}
+        options={{
+          title: m(msg({ context: "settings page of one coding agent provider" })`Provider`),
+        }}
+      />
+      <SettingsStack.Screen
+        name="AddProviderSecret"
+        component={AddProviderSecretScreen}
+        options={{
+          title: m(msg({ context: "settings page of one coding agent provider" })`Provider`),
+        }}
+      />
+      <SettingsStack.Screen
+        name="AddProviderSignIn"
+        component={AddProviderSignInScreen}
+        options={{ title: m(msg("Sign in")) }}
       />
       <SettingsStack.Screen
         name="ServerSettings"
@@ -272,6 +330,11 @@ export function SettingsTab() {
         component={ToolsScreen}
         getId={() => "Tools"}
         options={{ title: m(TOOLS_TITLE) }}
+      />
+      <SettingsStack.Screen
+        name="ToolsServer"
+        component={ToolsServerScreen}
+        options={{ title: m(msg("MCP server")) }}
       />
       <SettingsStack.Screen
         name="McpServer"

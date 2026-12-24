@@ -1,4 +1,4 @@
-import type { PullRequestAction } from "@t3tools/contracts";
+import type { PullRequestAction } from "@t3tools/contracts/pullRequest";
 import { mSource } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 

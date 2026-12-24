@@ -4,7 +4,11 @@ import {
   type PullRequestChatSubject,
   type PullRequestFinding,
 } from "@t3tools/client-runtime/pull-request-handoff";
-import type { PullRequestActivity, PullRequestCheck, PullRequestDetail } from "@t3tools/contracts";
+import type {
+  PullRequestActivity,
+  PullRequestCheck,
+  PullRequestDetail,
+} from "@t3tools/contracts/pullRequest";
 import { markdownHtmlComments } from "@t3tools/shared/markdownHtmlComments";
 import { msg } from "gt-i18n";
 import { createContext, type ReactNode, useContext } from "react";

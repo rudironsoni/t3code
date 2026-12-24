@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { buildAddSelectionToAgentHandoff } from "@t3tools/client-runtime/pull-request-handoff";
 import { reviewCommentContextLabel } from "@t3tools/client-runtime/review-comment-context";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { useRef, useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";

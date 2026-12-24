@@ -1,4 +1,5 @@
-import { GitCommandError, type PullRequestAction } from "@t3tools/contracts";
+import { GitCommandError } from "@t3tools/contracts/git";
+import type { PullRequestAction } from "@t3tools/contracts/pullRequest";
 import * as Schema from "effect/Schema";
 import { msg, part, plural, select, type M } from "gt-i18n";
 

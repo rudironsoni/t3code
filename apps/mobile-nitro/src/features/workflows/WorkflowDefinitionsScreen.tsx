@@ -4,14 +4,15 @@ import {
   runAtomCommand,
   settlePromise,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthFilesystemReadScope,
-  type EnvironmentId,
-  type WorkflowDefinitionFile,
-  type WorkflowDefinitionFiles,
-  type WorkflowDefinitionProblem,
-} from "@t3tools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  WorkflowDefinitionFile,
+  WorkflowDefinitionFiles,
+  WorkflowDefinitionProblem,
+} from "@t3tools/contracts/workflow";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 import { useLayoutEffect, useRef, useState } from "react";

@@ -2,16 +2,12 @@ import { useAtomValue } from "@effect/atom-react";
 import { resolveV2ItemSupport } from "@t3tools/client-runtime/state/item-support";
 import { isAtomCommandInterrupted, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
-import {
-  type OrchestrationV2ProjectedTurnItem,
-  type ScopedThreadRef,
-  type RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { type RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import { msg } from "gt-i18n";
 import { memo, useMemo, useState } from "react";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
-import { View } from "nitro-ui-renderer";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { randomUUID } from "../../platform/native.ts";
@@ -23,12 +19,11 @@ import {
   threadEnvironment,
 } from "../../state/threads.ts";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
+import { Icon } from "../../ui/Icon.tsx";
+import { Pressable } from "../../ui/Pressable.tsx";
+import { useTheme } from "../../ui/theme.ts";
+import { useTextScale } from "../../ui/typography.ts";
 import { impactHaptic, showAlert } from "../../ui/uikit.ts";
-import {
-  LabeledIconButton,
-  messageActionLayout,
-  useMessageActionScale,
-} from "./LabeledIconButton.tsx";
 
 const SHELL_WAIT_MS = 2_000;
 
@@ -49,39 +44,48 @@ function waitForThreadShell(ref: ScopedThreadRef): Promise<boolean> {
   });
 }
 
+export const ACTION_GLYPH = 13;
+const actionLayouts = new Map<number, ReturnType<typeof makeActionLayout>>();
+
+function makeActionLayout(side: number) {
+  return { width: side, height: side, alignItems: "center", justifyContent: "center" } as const;
+}
+
+/** A message action's square slot: `size` at the default text size, growing with its glyph. */
+export function messageActionLayout(size: number, scale: number) {
+  const side = size + ACTION_GLYPH * (scale - 1);
+  let layout = actionLayouts.get(side);
+  if (layout === undefined) {
+    layout = makeActionLayout(side);
+    actionLayouts.set(side, layout);
+  }
+  return layout;
+}
+
+/** Message actions grow with the timestamp beside them, capped so the row still fits a phone. */
+export function useMessageActionScale(): number {
+  return Math.min(useTextScale(), 1.5);
+}
+
 const SPINNER_LAYOUT = { width: 16, height: 16 } as const;
 
 /** apps/mobile's AssistantForkButton: a new thread that starts from this response. */
 export const ForkButton = memo(function ForkButton(props: {
   readonly threadRef: ScopedThreadRef;
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
-  readonly size: number;
   /** Precomputed from the current thread's projection to avoid per-row threadAtom subscriptions. */
   readonly canFork?: boolean | undefined;
 }) {
   if (props.canFork !== undefined) {
     if (!props.canFork || props.projectedItem.item.runId === null) return null;
-    return (
-      <ForkButtonAction
-        threadRef={props.threadRef}
-        projectedItem={props.projectedItem}
-        size={props.size}
-      />
-    );
+    return <ForkButtonAction threadRef={props.threadRef} projectedItem={props.projectedItem} />;
   }
-  return (
-    <SubscribedForkButton
-      threadRef={props.threadRef}
-      projectedItem={props.projectedItem}
-      size={props.size}
-    />
-  );
+  return <SubscribedForkButton threadRef={props.threadRef} projectedItem={props.projectedItem} />;
 });
 
 function SubscribedForkButton(props: {
   readonly threadRef: ScopedThreadRef;
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
-  readonly size: number;
 }) {
   const { projectedItem, threadRef } = props;
   const sourceRef = useMemo(
@@ -102,14 +106,14 @@ function SubscribedForkButton(props: {
     }),
   );
   if (!canFork || projectedItem.item.runId === null) return null;
-  return <ForkButtonAction threadRef={threadRef} projectedItem={projectedItem} size={props.size} />;
+  return <ForkButtonAction threadRef={threadRef} projectedItem={projectedItem} />;
 }
 
 function ForkButtonAction(props: {
   readonly threadRef: ScopedThreadRef;
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
-  readonly size: number;
 }) {
+  const theme = useTheme();
   const m = useMessages();
   const scale = useMessageActionScale();
   const { projectedItem } = props;
@@ -117,19 +121,21 @@ function ForkButtonAction(props: {
   const runId = projectedItem.item.runId;
   if (runId === null) return null;
 
-  return busy ? (
-    <View layout={messageActionLayout(props.size, scale)}>
-      <ActivityIndicator layout={SPINNER_LAYOUT} />
-    </View>
-  ) : (
-    <LabeledIconButton
-      icon="arrow.triangle.branch"
-      label={m(msg("Fork from this response"))}
-      size={props.size}
+  return (
+    <Pressable
       onPress={() => {
         void fork({ sourceThreadId: projectedItem.sourceThreadId, runId });
       }}
-    />
+      disabled={busy}
+      accessibilityTitle={m(msg("Fork from this response"))}
+      layout={messageActionLayout(30, scale)}
+    >
+      {busy ? (
+        <ActivityIndicator layout={SPINNER_LAYOUT} />
+      ) : (
+        <Icon name="arrow.triangle.branch" size={ACTION_GLYPH * scale} color={theme.iconSubtle} />
+      )}
+    </Pressable>
   );
 }
 
