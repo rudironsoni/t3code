@@ -43,7 +43,7 @@ type MachineBetaSetting =
   | "workflowsEnabled";
 
 const updateSettings = (environmentId: EnvironmentId, patch: ServerSettingsPatch) =>
-  void runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
+  runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
     environmentId,
     input: { patch },
   });

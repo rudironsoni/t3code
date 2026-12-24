@@ -87,7 +87,7 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
     case "AddEnvironment":
       return "environments";
     case "Access":
-    case "AccessEnvironment":
+    case "AccessPermissions":
     case "AccessClient":
     case "PairingLink":
       return "access";
@@ -113,8 +113,19 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
     case "Providers":
     case "ProviderEnvironments":
     case "Provider":
+    case "ProviderModels":
+    case "CustomModel":
+    case "CustomModelOption":
+    case "CustomModelChoice":
+    case "CustomModelCopy":
     case "ProviderSecret":
+    case "ProviderSessions":
     case "ProviderVariable":
+    case "UsageSource":
+    case "AddUsageSource":
+    case "TextGenerator":
+    case "TextGeneratorForm":
+    case "TextGeneratorModels":
     case "AddProvider":
     case "AddProviderEnvironments":
     case "AddProviderAgent":
@@ -433,6 +444,7 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`environment variables`,
             msg({ context: "settings search keyword" })`API key`,
             msg({ context: "settings search keyword" })`binary path`,
+            msg({ context: "settings search keyword" })`models`,
           ],
           open: openPage("Providers"),
         },
@@ -522,6 +534,7 @@ function settingsSections(input: {
           title: m(msg("Source control & issues")),
           disabled: noServer,
           terms: [
+            msg("Source control providers"),
             "git",
             msg({ context: "settings search keyword" })`pull requests`,
             msg({ context: "settings search keyword" })`agent credits`,

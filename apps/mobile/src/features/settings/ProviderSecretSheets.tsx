@@ -38,10 +38,10 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import type { SettingsTarget } from "./settings-environment-filter";
 import type { useProviderInstanceEditor } from "./useProviderInstanceEditor";
 
-export type SaveProviderInstance = ReturnType<typeof useProviderInstanceEditor>["save"];
+type Save = ReturnType<typeof useProviderInstanceEditor>["save"];
 
 /** A form's save: closes it once saved, and otherwise shows why under the value. */
-export function useFormSave(save: SaveProviderInstance, onClose: () => void) {
+function useFormSave(save: Save, onClose: () => void) {
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   return {
@@ -187,7 +187,12 @@ function SecretCheckSection(props: {
 
 /** Where a secret comes from and its value. */
 export function SecretValueSections(props: {
-  readonly setting: ProviderSecretSetting;
+  readonly setting: Pick<
+    ProviderSecretSetting,
+    "label" | "description" | "placeholder" | "secret" | "stored"
+  >;
+  /** Names the value where the page around it doesn't. */
+  readonly title?: string;
   readonly draft: SecretSettingDraft;
   readonly sources: ReadonlyArray<SecretRequestSource>;
   readonly problem: string | undefined;
@@ -198,7 +203,7 @@ export function SecretValueSections(props: {
   return (
     <>
       <SourceSection draft={draft} sources={sources} disabled={saving} onChange={onChange} />
-      <ListSection problem={props.problem} footer={setting.description}>
+      <ListSection title={props.title} problem={props.problem} footer={setting.description}>
         <ValueRow
           name={setting.label}
           draft={draft}
@@ -218,7 +223,7 @@ export function SecretValueSections(props: {
 export function ProviderSecretSheet(props: {
   readonly environment: SettingsTarget;
   readonly setting: ProviderSecretSetting;
-  readonly onSave: SaveProviderInstance;
+  readonly onSave: Save;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -343,7 +348,7 @@ export function ProviderVariableSheet(props: {
   readonly environment: SettingsTarget;
   readonly description: ProviderInstanceDescription;
   readonly name: string | null;
-  readonly onSave: SaveProviderInstance;
+  readonly onSave: Save;
   readonly onClose: () => void;
 }) {
   const gt = useGT();

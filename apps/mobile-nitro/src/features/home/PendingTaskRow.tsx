@@ -1,3 +1,4 @@
+import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
@@ -23,7 +24,7 @@ import { useTextScale } from "../../ui/typography.ts";
 import { alert, confirmAlert, showAlert } from "../../ui/uikit.ts";
 import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { ThreadJumpHintBadge } from "../keyboard/ThreadJumpHintBadge.tsx";
-import { ENVIRONMENT_MACHINE_SYMBOLS, themeRowStyles } from "./ThreadListRow.tsx";
+import { themeRowStyles } from "./ThreadListRow.tsx";
 
 const TITLE_LINE_HEIGHT = 23;
 const PROJECT_ICON_SIZE = 20;
@@ -260,7 +261,7 @@ export function PendingTaskRow(props: {
           >
             {props.environmentLabel !== null && props.machine !== undefined ? (
               <Icon
-                name={ENVIRONMENT_MACHINE_SYMBOLS[props.machine]}
+                name={MACHINE_SYMBOLS[props.machine]}
                 size={13 * textScale}
                 color={tone.tertiary}
               />

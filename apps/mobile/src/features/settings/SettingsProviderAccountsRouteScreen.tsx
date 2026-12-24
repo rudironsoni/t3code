@@ -18,9 +18,12 @@ import { EnvironmentMatrix } from "./components/EnvironmentMatrix";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { AddProviderSheet } from "./AddProviderSheet";
+import { TextGeneratorsSection } from "./TextGeneratorsSection";
+import { ProvidersAdvancedSection } from "./ProvidersAdvancedSection";
+import { UpdateAllProviders } from "./UpdateAllProviders";
+import { UsageSourcesSection } from "./UsageSourcesSection";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { useProviderAccounts } from "./providers";
-import { TextGenerators } from "./TextGenerators";
 import { pushSettingsPage } from "./settings-navigation";
 
 /** Settings → Providers: every account once, with its state on each environment. */
@@ -69,31 +72,50 @@ export function SettingsProviderAccountsRouteScreen() {
             )}
           </Text>
         ) : (
-          <EnvironmentMatrix
-            rows={rows}
-            environments={online}
-            renderIcon={(row) => <ProviderAccountIcon row={row} />}
-            note={(row) => providerRowNote(row, online, m)}
-            onOpen={open}
-            {...(readOnly === undefined ? {} : { footer: m(readOnly) })}
-          >
-            {rows.length > 0 ? null : (
-              <Text textRole="body" className="px-4 py-3 text-foreground-muted">
-                {online.some(({ config }) => config === null)
-                  ? gt`Loading…`
-                  : gt`No providers configured.`}
-              </Text>
-            )}
-            {canAdd ? (
-              <SettingsActionRow
-                icon="plus"
-                label={gt({ context: "verb, adds a provider" })`Add provider`}
-                onPress={() => setAdding(true)}
+          <>
+            {projectSelected ? null : (
+              <UpdateAllProviders
+                // A failure belongs to the environments it ran on.
+                key={environments.map(({ environmentId }) => environmentId).join()}
+                environments={online}
               />
-            ) : null}
-          </EnvironmentMatrix>
+            )}
+            <EnvironmentMatrix
+              rows={rows}
+              environments={online}
+              renderIcon={(row) => <ProviderAccountIcon row={row} />}
+              note={(row) => providerRowNote(row, online, m)}
+              onOpen={open}
+              {...(readOnly === undefined ? {} : { footer: m(readOnly) })}
+            >
+              {rows.length > 0 ? null : (
+                <Text textRole="body" className="px-4 py-3 text-foreground-muted">
+                  {online.some(({ config }) => config === null)
+                    ? gt`Loading…`
+                    : gt`No providers configured.`}
+                </Text>
+              )}
+              {canAdd ? (
+                <SettingsActionRow
+                  icon="plus"
+                  label={gt({ context: "verb, adds a provider" })`Add provider`}
+                  onPress={() => setAdding(true)}
+                />
+              ) : null}
+            </EnvironmentMatrix>
+          </>
         )}
-        <TextGenerators environments={newProviderEnvironments(online, projectSelected)} />
+        <UsageSourcesSection
+          environments={environments}
+          online={online}
+          hidden={online.length === 0 || projectSelected}
+        />
+        <TextGeneratorsSection
+          environments={environments}
+          online={online}
+          hidden={online.length === 0 || projectSelected}
+        />
+        {projectSelected ? null : <ProvidersAdvancedSection online={online} />}
       </ScreenScrollView>
       {adding ? (
         <AddProviderSheet

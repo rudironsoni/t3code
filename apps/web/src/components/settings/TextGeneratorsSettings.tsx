@@ -1,3 +1,10 @@
+import {
+  nextTextGeneratorId,
+  TEXT_GENERATOR_PRESETS,
+  type TextGeneratorPreset,
+  textGeneratorBrand,
+  textGeneratorDisplayName,
+} from "@t3tools/client-runtime/text-generators";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { SecretReference } from "@t3tools/contracts/secretReference";
@@ -8,7 +15,6 @@ import {
   type TextGeneratorUpdate,
 } from "@t3tools/contracts/settings";
 import { isSecretReference } from "@t3tools/contracts/settingsSecretValue";
-import { nextTextGeneratorId } from "@t3tools/client-runtime/text-generators";
 import { pickModelSelection } from "@t3tools/shared/model";
 import { foldSearchText } from "@t3tools/shared/path";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -30,10 +36,6 @@ import {
   testTextGeneratorModel,
   useTextGenerationTargets,
   useTextGeneratorModels,
-  TEXT_GENERATOR_PRESETS,
-  type TextGeneratorPreset,
-  textGeneratorBrand,
-  textGeneratorDisplayName,
 } from "../../textGenerators";
 import { getTextGenerationModelOptionsByInstance } from "../../modelSelection";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
