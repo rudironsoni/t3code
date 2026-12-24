@@ -11,7 +11,8 @@
 - Attach only the active iOS inspector. Opacity leaves hidden native bars over the visible pane.
   Wait for `InspectorSheetContext` dismissal before opening another route.
 - A thread's surfaces (terminal, files, diffs, links, previews) open as panel tabs, from the header's panel
-  button or its More actions menu. The tab strip replaces the pane title, so the panel keeps one bar.
+  button, its More actions menu, or a swipe left from the window's right edge. The tab strip replaces the pane
+  title, so the panel keeps one bar.
 - Without an inspector column the panel is a [side
   panel](../../apps/mobile/src/features/layout/side-panel.tsx) that keeps its panes while hidden. In portrait
   the page slides aside, a strip of it closes the panel, and what the panel opens closes it. In landscape the
