@@ -109,6 +109,7 @@ import { PaneContext } from "../../components/ui/Pane";
 import { WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
 import { WorkspaceInspectorPane } from "./workspace-inspector-pane";
 import { WorkspaceInspectorSheet } from "./workspace-inspector-sheet";
+import { WorkspacePanelSwipe } from "./workspace-panel-swipe";
 import type { InspectorContent } from "./inspector-panes";
 import {
   WorkspaceContentWidthContext,
@@ -1068,15 +1069,19 @@ function AdaptiveWorkspaceLayoutContent(
     ],
   );
 
+  const disablePanelSwipe =
+    props.workspaceRouteName !== "Thread" || inspectorSheetOpen || panes.auxiliaryPaneVisible;
   const withInspectorSheet = (page: ReactNode) => (
-    <WorkspaceInspectorSheet
-      open={inspectorSheetOpen}
-      onClose={dismissInspectorSheet}
-      content={workspaceInspector?.content}
-      routeKey={workspaceInspector?.routeKey}
-    >
-      {page}
-    </WorkspaceInspectorSheet>
+    <WorkspacePanelSwipe disabled={disablePanelSwipe} rightInset={safeAreaInsets.right}>
+      <WorkspaceInspectorSheet
+        open={inspectorSheetOpen}
+        onClose={dismissInspectorSheet}
+        content={workspaceInspector?.content}
+        routeKey={workspaceInspector?.routeKey}
+      >
+        {page}
+      </WorkspaceInspectorSheet>
+    </WorkspacePanelSwipe>
   );
   if (nativeWorkspace) {
     return (
