@@ -69,6 +69,7 @@
     "./provider-instance-settings": "./src/providerInstanceSettings.ts",
     "./provider-secret-forms": "./src/providerSecretForms.ts",
     "./custom-models": "./src/customModels.ts",
+    "./text-generators": "./src/textGenerators.ts",
     "./provider-settings-form": "./src/providerSettingsForm.ts",
     "./provider-status": "./src/providerStatus.ts",
     "./providers-matrix": "./src/providersMatrix.ts",

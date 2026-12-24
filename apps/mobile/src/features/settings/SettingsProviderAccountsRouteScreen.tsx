@@ -20,6 +20,7 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import { AddProviderSheet } from "./AddProviderSheet";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { useProviderAccounts } from "./providers";
+import { TextGenerators } from "./TextGenerators";
 import { pushSettingsPage } from "./settings-navigation";
 
 /** Settings → Providers: every account once, with its state on each environment. */
@@ -92,6 +93,7 @@ export function SettingsProviderAccountsRouteScreen() {
             ) : null}
           </EnvironmentMatrix>
         )}
+        <TextGenerators environments={newProviderEnvironments(online, projectSelected)} />
       </ScreenScrollView>
       {adding ? (
         <AddProviderSheet

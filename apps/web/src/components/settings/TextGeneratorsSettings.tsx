@@ -8,6 +8,7 @@ import {
   type TextGeneratorUpdate,
 } from "@t3tools/contracts/settings";
 import { isSecretReference } from "@t3tools/contracts/settingsSecretValue";
+import { nextTextGeneratorId } from "@t3tools/client-runtime/text-generators";
 import { pickModelSelection } from "@t3tools/shared/model";
 import { foldSearchText } from "@t3tools/shared/path";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -25,7 +26,6 @@ import { serverEnvironment } from "../../state/server";
 import {
   checkTextGeneratorConfig,
   rereadTextGeneratorModels,
-  nextTextGeneratorId,
   refreshTextGeneratorModels,
   testTextGeneratorModel,
   useTextGenerationTargets,
