@@ -5758,7 +5758,7 @@
   "06e3ce911dc8cc02": "Modelo desactivado para este proyecto",
   "daa3a3fe99993cdb": "Vuelve a activarlo desde la web o el escritorio, o elige otro modelo.",
   "95893f3af79e8bf9": ["Modelo de ", ["provider"], " no disponible"],
-  "26192bf14d0bf04d": ["Configura ", ["provider"], " en la web o el escritorio, o elige otro modelo."],
+  "4fdb2a526ade85cd": ["Configura ", ["provider"], " en Proveedores, dentro de Ajustes, o elige otro modelo."],
   "76dd7a460d949bda": "El servidor no devolvió un PDF. Comprueba la conexión y vuelve a intentarlo.",
   "aba2fe3ecdb4e1ed": [["count", "plural", { "one": [["count"], " adjunto"], "other": [["count"], " adjuntos"] }]],
   "5c096da59920f00f": "Viñeta",

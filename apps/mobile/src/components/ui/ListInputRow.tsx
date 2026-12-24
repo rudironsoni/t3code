@@ -6,6 +6,7 @@ import { Pressable, useWindowDimensions, View } from "react-native";
 import { cn } from "../../lib/cn";
 import { SymbolView } from "./AppSymbol";
 import { AppText, AppTextInput, PLAIN_INPUT_CLASS_NAME, PLAIN_INPUT_LINE_STYLE } from "./AppText";
+import { labelNeedsOwnLine } from "./fieldLabel";
 import { SecretTextInput } from "./SecretTextInput";
 
 type ListInputRowProps = {
@@ -47,7 +48,7 @@ export function ListInputRow(props: ListInputRowProps) {
   const accessibilityLabel = props.accessibilityLabel ?? props.label ?? "";
   const placeholder = props.stored ? gt`Saved. Type to replace it.` : (props.placeholder ?? "");
   const verbatim = props.keyboard !== undefined;
-  const stacked = fontScale >= 1.5;
+  const stacked = fontScale >= 1.5 || (label !== undefined && labelNeedsOwnLine(label, fontScale));
   const change = (next: string) => {
     if (disabled) return;
     props.onChangeText(
