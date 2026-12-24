@@ -3,9 +3,10 @@ import type {
   PreviewListResult,
   PreviewNavStatus,
   PreviewSessionSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/preview";
 import { mSource, msg, type M } from "gt-i18n";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { parseScopedThreadKey } from "../environment/scoped.ts";
 import type { createPreviewEnvironmentAtoms } from "./preview.ts";
