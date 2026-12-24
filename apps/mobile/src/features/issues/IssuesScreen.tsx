@@ -273,6 +273,11 @@ export function IssuesScreen(
       ...group.errors.map((error) => `${error.projectTitle}: ${error.message}`),
     ]),
   ];
+  // The header names the projects that could not be read, so an empty list is not "no matches".
+  const readFailed =
+    scopedConnected.length > 0 &&
+    list.error === null &&
+    groups.some((group) => group.errors.length > 0);
 
   const paneRole = usePaneRole();
   const sidebar = props.sidebar === true || (primaryColumn !== null && paneRole === "sidebar");
@@ -611,7 +616,7 @@ export function IssuesScreen(
             <View className="items-center py-12">
               <AppActivityIndicator colorClassName="accent-icon" />
             </View>
-          ) : (
+          ) : readFailed ? null : (
             <View className="px-8 py-12">
               <EmptyState
                 title={
