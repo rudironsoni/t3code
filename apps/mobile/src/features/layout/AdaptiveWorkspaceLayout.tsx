@@ -117,7 +117,7 @@ import { PaneContext } from "../../components/ui/Pane";
 import { WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
 import { WorkspaceInspectorPane } from "./workspace-inspector-pane";
 import { WorkspaceInspectorSheet } from "./workspace-inspector-sheet";
-import { ThreadListPanel, useThreadListPanel } from "./thread-list-panel";
+import { SidebarSwipeMargin, ThreadListPanel, useThreadListPanel } from "./thread-list-panel";
 import type { InspectorContent } from "./inspector-panes";
 import {
   WorkspaceContentWidthContext,
@@ -1459,6 +1459,15 @@ function AdaptiveWorkspaceLayoutContent(
               {renderDetail(children)}
             </>
           )}
+          {iosPhone &&
+          rightInset > 0 &&
+          props.workspaceRouteName === "Thread" &&
+          sidebarToggleable &&
+          !panes.primarySidebarVisible &&
+          !panes.auxiliaryPaneVisible &&
+          !inspectorSheetOpen ? (
+            <SidebarSwipeMargin width={rightInset} />
+          ) : null}
           {sidebarFloats ? (
             <Animated.View
               className="absolute inset-0 bg-black"

@@ -203,16 +203,18 @@ function ThreadListPanelContent(props: {
   );
 }
 
-function edgePull(input: {
-  readonly enabled: boolean;
+function threadListGesture(input: {
+  readonly canPull: boolean;
+  readonly canReveal: boolean;
+  readonly onReveal: () => void;
   readonly pull: SharedValue<number | null> | undefined;
   readonly width: number;
   readonly onStart: () => void;
   readonly onEnd: (opens: boolean) => void;
 }) {
-  const { pull, width, onStart, onEnd } = input;
-  return Gesture.Pan()
-    .enabled(input.enabled)
+  const { pull, width, onStart, onEnd, onReveal } = input;
+  const swipe = Gesture.Pan()
+    .enabled(input.canPull)
     .maxPointers(1)
     .hitSlop({ left: 0, width: 24 })
     .activeOffsetX(8)
@@ -230,19 +232,46 @@ function edgePull(input: {
         event.velocityX > 800 || (event.translationX > width / 3 && event.velocityX > -800);
       scheduleOnRN(onEnd, finished && opens);
     });
+  return Gesture.Race(swipe, sidebarReveal(input.canReveal, onReveal, 44));
+}
+
+function sidebarReveal(enabled: boolean, onReveal: () => void, width: number) {
+  return Gesture.Pan()
+    .enabled(enabled)
+    .maxPointers(1)
+    .hitSlop({ right: 0, width })
+    .activeOffsetX(-12)
+    .failOffsetY([-16, 16])
+    .onEnd((event, finished) => {
+      if (!finished || -event.translationX <= Math.abs(event.translationY)) return;
+      if (event.velocityX < -800 || (event.translationX < -60 && event.velocityX < 800)) {
+        scheduleOnRN(onReveal);
+      }
+    });
+}
+
+// In landscape the chat ends before the iPhone's safe-area margin, outside its gesture detector.
+export function SidebarSwipeMargin(props: { readonly width: number }) {
+  const { revealPrimarySidebar } = useAdaptiveWorkspaceLayout();
+  return (
+    <GestureDetector gesture={sidebarReveal(true, revealPrimarySidebar, props.width)}>
+      <View className="absolute inset-y-0 right-0" style={{ width: props.width }} />
+    </GestureDetector>
+  );
 }
 
 /**
- * Pulls the thread list out from an iPhone page's left edge. Its sidebar button replaced Back, and
- * UIKit has no swipe back without a Back button.
+ * The iPhone's left-edge pull replaces UIKit's swipe back when the sidebar button replaces Back.
+ * A swipe from the opposite edge can also reveal a hidden sidebar in a split layout.
  */
 export function ThreadListSwipe(props: { readonly children: ReactNode }) {
-  const { threadListSlides } = useAdaptiveWorkspaceLayout();
+  const { threadListSlides, revealPrimarySidebar } = useAdaptiveWorkspaceLayout();
+  const { panes, inspectorSheetOpen } = useWorkspacePaneState();
   const toggle = useSidebarToggle(true);
   const goBack = useWorkspaceBackNavigation();
   const { width } = useWindowDimensions();
   const controls = use(ThreadListPullContext);
-  const enabled =
+  const canPull =
     Platform.OS === "ios" && controls !== null && threadListSlides === true && toggle !== null;
   const start = () => controls?.start();
   const end = (opens: boolean) => controls?.end(opens);
@@ -253,13 +282,21 @@ export function ThreadListSwipe(props: { readonly children: ReactNode }) {
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a page removed under the finger never reports the end of its drag
   useEffect(() => () => cancel(), []);
-  const swipe = edgePull({ enabled, pull: controls?.pull, width, onStart: start, onEnd: end });
+  const gesture = threadListGesture({
+    canPull,
+    canReveal: toggle?.visible === false && !inspectorSheetOpen && !panes.auxiliaryPaneVisible,
+    onReveal: revealPrimarySidebar,
+    pull: controls?.pull,
+    width,
+    onStart: start,
+    onEnd: end,
+  });
   return (
-    <GestureDetector gesture={swipe}>
+    <GestureDetector gesture={gesture}>
       <View
         collapsable={false}
         className="flex-1"
-        onAccessibilityEscape={enabled ? goBack : undefined}
+        onAccessibilityEscape={canPull ? goBack : undefined}
       >
         {props.children}
       </View>
