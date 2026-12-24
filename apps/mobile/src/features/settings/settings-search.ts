@@ -249,6 +249,8 @@ const SETTINGS_SEARCH_TERMS = {
     msg("Account folder"),
     msg("Name"),
     msg({ context: "settings search keyword" })`provider accounts`,
+    msg({ context: "settings search keyword" })`custom models`,
+    msg({ context: "settings search keyword" })`text generators`,
     "codex",
     "claude",
     "cursor",
