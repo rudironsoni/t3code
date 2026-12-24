@@ -11,8 +11,6 @@ import { openUrl, t3Platform } from "../../platform/native.ts";
 import { whenLaunchSettled } from "../../platform/startupTrace.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 
-export const storePlatform = Platform.OS === "ios" ? "ios" : "android";
-
 /** The newer store release this device can install, or null. */
 export const storeUpdateAtom = Atom.make<string | null>(null).pipe(
   Atom.keepAlive,
@@ -46,5 +44,6 @@ export function installStoreUpdateChecks(): () => void {
 }
 
 export function openStorePage(): void {
-  openUrl(storePageUrl(storePlatform));
+  const { bundleId } = t3Platform().getAppBuild();
+  openUrl(storePageUrl(Platform.OS === "ios" ? "ios" : "android", bundleId));
 }
