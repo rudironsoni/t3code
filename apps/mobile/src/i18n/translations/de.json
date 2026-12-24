@@ -5835,7 +5835,7 @@
   "06e3ce911dc8cc02": "Modell für dieses Projekt ausgeschaltet",
   "daa3a3fe99993cdb": "Schalte es im Web oder auf dem Desktop wieder ein oder wähle ein anderes Modell.",
   "95893f3af79e8bf9": [["provider"], "-Modell nicht verfügbar"],
-  "26192bf14d0bf04d": ["Richte ", ["provider"], " im Web oder auf dem Desktop ein oder wähle ein anderes Modell."],
+  "4fdb2a526ade85cd": ["Richte ", ["provider"], " in den Einstellungen unter Anbieter ein oder wähle ein anderes Modell."],
   "76dd7a460d949bda": "Der Server hat kein PDF zurückgegeben. Prüfe die Verbindung und versuche es erneut.",
   "aba2fe3ecdb4e1ed": [["count", "plural", { "one": [["count"], " Anhang"], "other": [["count"], " Anhänge"] }]],
   "5c096da59920f00f": "Aufzählungspunkt",
