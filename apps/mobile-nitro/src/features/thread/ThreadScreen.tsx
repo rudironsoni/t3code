@@ -694,7 +694,6 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const chatShown = dockTab === "chat" || inScreenPanel;
   const foldsSidebar = inScreenPanelOpen && splitExpanded;
   const foldedSidebar = useRef(false);
-  const focused = useIsFocused();
   // The native split owns the sidebar: the panel folds it while open and gives it back after.
   // A collapsed split can't show it, so the fold is kept until it expands again. A screen pushed
   // over the thread (a maximized pane) owns the sidebar toggle until the thread is back.
