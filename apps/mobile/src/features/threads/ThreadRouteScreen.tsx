@@ -17,12 +17,14 @@ import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/re
 import { useWorktreeSetup } from "./use-worktree-setup";
 import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
 import { ThreadListSwipe } from "../layout/thread-list-panel";
+import { useRegisterPanelSwipe } from "../layout/workspace-panel-swipe";
 import { AppBar, type AppBarMenu, type AppBarMenuItem } from "../../components/ui/AppBar";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import {
   CommonActions,
   StackActions,
+  useFocusEffect,
   useIsFocused,
   useNavigation,
   useRoute,
@@ -31,6 +33,7 @@ import {
 import {
   createContext,
   use,
+  useCallback,
   useEffect,
   useEffectEvent,
   useRef,
@@ -1695,12 +1698,7 @@ function ThreadRouteContent(
       else surfaceEntries?.[next.active]?.onPress();
     }
   };
-  // The header's panel button: closes an open panel, or reopens its last tab or the first surface.
-  const togglePanel = () => {
-    if (panelShown) {
-      toggleAuxiliaryPane();
-      return;
-    }
+  const openPanel = () => {
     const usable = (id: ThreadPanelTabId) =>
       isThreadPreviewTabId(id)
         ? panelPreviews.has(id)
@@ -1710,6 +1708,21 @@ function ThreadRouteContent(
     if (isThreadPreviewTabId(last)) panelPreviews.get(last)?.onPress();
     else surfaceEntries?.[last]?.onPress();
   };
+  const togglePanel = () => {
+    if (panelShown) toggleAuxiliaryPane();
+    else openPanel();
+  };
+  const registerPanelSwipe = useRegisterPanelSwipe();
+  const openPanelFromSwipe = useStableCallback(() => {
+    if (!panelShown) openPanel();
+  });
+  const canSwipePanel = surfaceEntries !== undefined && !panelShown;
+  useFocusEffect(
+    useCallback(() => {
+      if (!canSwipePanel) return;
+      return registerPanelSwipe(openPanelFromSwipe);
+    }, [canSwipePanel, openPanelFromSwipe, registerPanelSwipe]),
+  );
   const handleEditFailedCreation = async () => {
     const creation = selectedThreadCreation?.message;
     if (!creation?.creation || routeThreadIdentity === null) {
