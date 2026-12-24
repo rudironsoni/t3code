@@ -23,8 +23,8 @@ screen never asks which platform or window width it is on.
    - _Compact_ (under 600pt either way): the sidebar is the root, and pages push.
    - Where the inspector column does not fit, the inspector is a sheet.
    - A thread's surfaces (terminal, files, diffs, links, previews) open as panel tabs, from the
-     header's panel button or its More actions menu. The tab strip replaces the pane's title so
-     the panel keeps one bar. Where the column is supported the panel sits beside the chat.
+     header's panel button, its More actions menu, or a swipe left from the window's right edge.
+     The tab strip replaces the pane's title so the panel keeps one bar. Where the column is supported the panel sits beside the chat.
      Elsewhere it is a [side panel](../../apps/mobile/src/features/layout/side-panel.tsx) that
      keeps its panes while hidden: in portrait the page slides aside and a strip of it closes the
      panel, and what the panel opens closes it; in landscape the panel stays beside the page,
