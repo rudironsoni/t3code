@@ -1,3 +1,4 @@
+import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { responseSubagents } from "@t3tools/client-runtime/state/subagentRuntime";
 import {
   collectComposerContextReferences,
@@ -68,6 +69,7 @@ import {
   deriveContentSideInsets,
   type NativeLayoutMetrics,
 } from "../../lib/reserved-regions";
+import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type {
@@ -84,7 +86,7 @@ import {
 import type { UsageLimitsReport } from "@t3tools/contracts/providerUsageLimits";
 import type { ServerConfig as T3ServerConfig } from "@t3tools/contracts/server";
 import {
-  appendCodexArtifactTemplateUsePrompt,
+  codexArtifactTemplatePromptToAppend,
   type CodexArtifactTemplate,
 } from "@t3tools/shared/codexArtifactTemplates";
 import {
@@ -169,16 +171,13 @@ import { collectProviderUsageLimits } from "@t3tools/shared/usageLimits";
 import type { ComposerEditorHandle } from "../../components/ComposerEditor";
 import type { StatusTone } from "../../components/StatusPill";
 import {
-  captureComposerDraftInsertion,
   getComposerDraftSnapshot,
   setFreshSessionPending,
-  insertComposerDraftText,
+  insertComposerCitation,
   insertComposerDraftContext,
 } from "../../state/use-composer-drafts";
-import { assistantCitationDraftWithinLimit } from "../../lib/composerContext";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
 import type { ComposerMediaSource } from "../../lib/composerImages";
-import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import type { ResponseContextRecord } from "@t3tools/contracts/composerContext";
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
 import {
@@ -198,7 +197,7 @@ import {
   finishThreadMessageJump,
   pendingThreadMessageJump,
   subscribeThreadMessageJump,
-} from "./threadMessageJump";
+} from "@t3tools/client-runtime/thread-message-jump";
 import {
   clearThreadComposerError,
   threadComposerErrorsAtom,
@@ -1249,8 +1248,12 @@ function ThreadDetailBody(
           return item.messageId === jumpEntryId;
         }
         return (
-          (item.type === "proposed_plan" || item.type === "user_input_request") &&
-          String(item.id) === String(jumpEntryId)
+          String(item.id) === String(jumpEntryId) &&
+          (item.type === "proposed_plan" ||
+            item.type === "user_input_request" ||
+            (item.type === "dynamic_tool" &&
+              item.status === "completed" &&
+              htmlRenderFromToolItem(item) !== undefined))
         );
       }),
     [jumpEntryId],
@@ -1438,7 +1441,8 @@ function ThreadDetailBody(
   const contentInsetEndAdjustment = useSharedValue(estimatedOverlayHeight);
   const composerOverlayRef = useAnimatedRef<Animated.View>();
   const composerRowRef = useAnimatedRef<Animated.View>();
-  const composerRowHeight = useSharedValue(0);
+  // Null until the composer publishes it, which can be after the overlay's first layout.
+  const composerRowHeight = useSharedValue<number | null>(null);
   // Android lays the screen out below its opaque header and reports a zero
   // header height, so the window height overstates the room by the header.
   const [screenHeight, setScreenHeight] = useState<number | null>(null);
@@ -1483,16 +1487,14 @@ function ThreadDetailBody(
     if (overlay === null) return;
     const row = measure(composerRowRef);
     const rowHeight = composerRowHeight.get();
-    // The row's height arrives from the composer a moment after its first layout; correcting by
-    // a 0 height then took a whole row off the inset, and nothing measured again until it changed.
     contentInsetEndAdjustment.set(
-      overlay.height + (row === null || rowHeight === 0 ? 0 : rowHeight - row.height),
+      overlay.height + (row === null || rowHeight === null ? 0 : rowHeight - row.height),
     );
   };
   useAnimatedReaction(
     () => composerRowHeight.get(),
     (height, previous) => {
-      if (!questionInFlow && height > 0 && height !== previous) measureComposerOverlay();
+      if (!questionInFlow && previous !== null && height !== previous) measureComposerOverlay();
     },
     [questionInFlow],
   );
@@ -1866,30 +1868,28 @@ function ThreadDetailBody(
     composerEditorRef.current?.blur();
   };
 
-  const canCiteAssistantText =
-    !rewind.busy &&
+  const canCiteInThread =
     props.composerDraftKey !== null &&
     !isProviderSubagent &&
     !composerSlotHidden &&
+    !props.draftMode?.interactionLocked;
+  const canCiteAssistantText =
+    canCiteInThread &&
+    !rewind.busy &&
     !props.isSavingQueuedEdit &&
-    !props.draftMode?.interactionLocked &&
     pendingSendOwnerKey !== props.composerDraftKey;
   const handleCiteAssistantText = useStableCallback((citation: AssistantCitation) => {
-    if (!canCiteAssistantText || props.composerDraftKey === null) return;
-    const target = captureComposerDraftInsertion(props.composerDraftKey);
-    const prefix = target.start > 0 && !/\s/.test(target.text[target.start - 1]!) ? " " : "";
-    const value = `${prefix}${serializeAssistantCitation(citation)} `;
-    const text = target.text.slice(0, target.start) + value + target.text.slice(target.end);
-    if (!assistantCitationDraftWithinLimit(text)) {
+    if (!canCiteAssistantText || props.composerDraftKey === null) return false;
+    if (!insertComposerCitation(props.composerDraftKey, citation)) {
       Dialog.alert(
         gt`Could not add quote`,
         gt`This quote would make the message too long to send. Shorten the draft or select less text.`,
       );
-      return;
+      return false;
     }
-    insertComposerDraftText(props.composerDraftKey, value, target);
     // The quote-choice sheet is a React child of the feed, which blurs the composer when its tap ends.
     requestAnimationFrame(() => composerEditorRef.current?.focus());
+    return true;
   });
 
   const handleReplyToResponse = useStableCallback(
@@ -1946,7 +1946,11 @@ function ThreadDetailBody(
   const handleUseArtifactTemplate = useStableCallback((template: CodexArtifactTemplate) => {
     const draftMessage =
       props.composerDraftKey === null ? "" : getComposerDraftSnapshot(props.composerDraftKey).text;
-    const nextDraft = appendCodexArtifactTemplateUsePrompt(draftMessage, template);
+    const prompt = codexArtifactTemplatePromptToAppend(draftMessage, template);
+    const nextDraft =
+      prompt === null
+        ? draftMessage
+        : `${draftMessage}${leadingBoundary(draftMessage, draftMessage.length)}${prompt}`;
     if (nextDraft !== draftMessage) props.onChangeDraftMessage(nextDraft);
     requestAnimationFrame(() => {
       composerEditorRef.current?.focus();
@@ -2132,6 +2136,7 @@ function ThreadDetailBody(
     onHeaderMaterialVisibilityChange: props.onHeaderMaterialVisibilityChange,
     onIsAtEndChange: setIsAtEnd,
     skills: selectedProviderSkills,
+    canCiteInThread,
     onCiteAssistantText: canCiteAssistantText ? handleCiteAssistantText : undefined,
     onReplyToResponse: canCiteAssistantText ? handleReplyToResponse : undefined,
     rewindTargets: rewind.targets,

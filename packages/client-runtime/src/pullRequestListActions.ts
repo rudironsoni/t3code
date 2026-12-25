@@ -67,6 +67,7 @@ export const confirmedPullRequestMergeMethod =
   (fresh: PullRequestActionSubject): PullRequestMergeMethod => {
     if (
       canPerformPullRequestAction(fresh, "merge") &&
+      !fresh.unresolvedThreadsBlockMerge &&
       allowedPullRequestMergeMethods(fresh).includes(method)
     )
       return method;

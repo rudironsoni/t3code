@@ -32,41 +32,24 @@ const PROJECT_ICON_SIZE = 20;
 // already has.
 const lineLayouts = new Map<string, ReturnType<typeof makeLineLayout>>();
 
-function makeLineLayout(
-  isTitleLine: boolean,
-  reservesWrappedTitle: boolean,
-  first: boolean,
-  inset: boolean,
-  scale: number,
-) {
+function makeLineLayout(isTitleLine: boolean, first: boolean, inset: boolean, scale: number) {
   return {
     flexDirection: "row" as const,
     alignItems: isTitleLine ? ("flex-start" as const) : ("center" as const),
     gap: 8,
     marginTop: first ? 0 : 4,
     // A kept line holds its height even when it has nothing to show.
-    minHeight:
-      (isTitleLine
-        ? reservesWrappedTitle
-          ? TITLE_LINE_HEIGHT * 2
-          : TITLE_LINE_HEIGHT
-        : METADATA_LINE_HEIGHT) * scale,
+    minHeight: (isTitleLine ? TITLE_LINE_HEIGHT : METADATA_LINE_HEIGHT) * scale,
     // Under the title, past the project icon, which scales with the text.
     paddingLeft: inset ? PROJECT_ICON_SIZE * scale + 8 : 0,
   };
 }
 
-function lineLayout(
-  isTitleLine: boolean,
-  reservesWrappedTitle: boolean,
-  first: boolean,
-  inset: boolean,
-  scale: number,
-) {
-  const key = `${(isTitleLine ? 8 : 0) + (reservesWrappedTitle ? 4 : 0) + (first ? 2 : 0) + (inset ? 1 : 0)}:${scale}`;
+function lineLayout(isTitleLine: boolean, first: boolean, inset: boolean, scale: number) {
+  const key = `${(isTitleLine ? 4 : 0) + (first ? 2 : 0) + (inset ? 1 : 0)}:${scale}`;
   let layout = lineLayouts.get(key);
   if (layout === undefined) {
-    layout = makeLineLayout(isTitleLine, reservesWrappedTitle, first, inset, scale);
+    layout = makeLineLayout(isTitleLine, first, inset, scale);
     lineLayouts.set(key, layout);
   }
   return layout;
@@ -533,10 +516,6 @@ export function ThreadRowLines(props: {
   const titleLine =
     VISIBLE_ROW_LINES.find((line) => layout[line].some((token) => token.id === "title")) ?? "top";
   const titleLineIndex = VISIBLE_ROW_LINES.indexOf(titleLine);
-  // Same height reserves a wrapping title's second line so short and long titles match.
-  const reservesWrappedTitle =
-    layout.keepLines.length > 0 &&
-    layout[titleLine].some((token) => token.id === "title" && token.form === "wrap");
   const nodes = new Map<SidebarRowToken, ReactNode>();
   const itemNode = (token: SidebarRowToken) => {
     if (nodes.has(token)) return nodes.get(token);
@@ -641,7 +620,6 @@ export function ThreadRowLines(props: {
             <View
               layout={lineLayout(
                 isTitleLine,
-                isTitleLine && reservesWrappedTitle,
                 first,
                 hasLeadingProjectIcon && lineIndex > titleLineIndex,
                 textScale,
@@ -673,7 +651,7 @@ export function ThreadRowLines(props: {
             {titleAt === -1 ||
             (!showsTrailing &&
               !tail.some((token) => token.id !== "spacer" && itemNode(token) !== null)) ? null : (
-              <View layout={lineLayout(false, false, false, hasLeadingProjectIcon, textScale)}>
+              <View layout={lineLayout(false, false, hasLeadingProjectIcon, textScale)}>
                 {renderItems(tail, false)}
                 {showsTrailing && !tail.some((token) => token.id === "spacer") ? (
                   <View layout={FLEX_GROW_LAYOUT} />

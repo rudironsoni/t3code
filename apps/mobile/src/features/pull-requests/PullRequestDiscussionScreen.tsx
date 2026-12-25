@@ -38,6 +38,7 @@ import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff"
 import { usePullRequestPaneActions } from "./pullRequestPaneContext";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
 import { pullRequestReviewKey } from "@t3tools/client-runtime/pull-request-review-drafts";
+import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
 import { pullRequestThreadSubject } from "@t3tools/client-runtime/pull-request-remarks";
 import { PullRequestAgentMenu } from "./PullRequestAgentMenu";
 import { usePullRequestHandoffs } from "./usePullRequestHandoffs";
@@ -81,7 +82,9 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
       (thread) => thread.id === params.discussionId,
     );
   const filePath = thread?.path ?? null;
-  const [body, setBody] = useState("");
+  const store = usePullRequestReviewDraft(params, params.discussionId);
+  const body = store.draft.comment;
+  const setBody = (comment: string) => store.update((current) => ({ ...current, comment }));
   const [extra, setExtra] = useState<readonly PullRequestThreadComment[]>([]);
   const [cursor, setCursor] = useState<string | null | undefined>();
   const [busy, setBusy] = useState(false);
@@ -139,7 +142,10 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
         input: { ...target.input, threadId: thread.id, body: submitted },
       });
       if (AsyncResult.isFailure(response)) return response;
-      setBody((current) => (current === submitted ? "" : current));
+      store.update((current) =>
+        current.comment === submitted ? { ...current, comment: "" } : current,
+      );
+      void store.flush();
       setNotice(gt`Reply posted.`);
       followEnd.current = true;
       refresh();
@@ -184,6 +190,7 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
       ? resolvePullRequestReviewAnchor(location.anchor, [], [{ comments }])
       : null;
   const canReply = permissions.canReply && Boolean(thread);
+  const draftError = canReply ? store.error : null;
   const resolveLabel = thread?.isResolved
     ? gt({ context: "review thread" })`Unresolve`
     : gt({ context: "review thread" })`Resolve`;
@@ -319,9 +326,9 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
                 onPress={() => void more()}
               />
             ) : null}
-            {error || activity.error ? (
+            {error || activity.error || draftError ? (
               <Text selectable className="py-4 text-sm text-danger-foreground">
-                {error ?? activity.error}
+                {error ?? activity.error ?? draftError}
               </Text>
             ) : null}
             {notice ? <Text className="py-4 text-sm text-foreground-muted">{notice}</Text> : null}
