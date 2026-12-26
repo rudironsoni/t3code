@@ -1,4 +1,5 @@
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
+import { cutOffRun } from "@t3tools/client-runtime/state/thread-history-merge";
 import { hasPendingMergeBack } from "@t3tools/client-runtime/state/thread-workflows";
 import {
   closeThreadPanelTab,
@@ -2530,6 +2531,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         toolCallVisibility,
         revealedMessageId,
         windowsHost,
+        cutOffRun: cutOffRun(hasMoreHistory ? items[0]?.item : undefined, projection?.runs ?? []),
         hasSubagents,
         environmentId,
         childThreadInputs,

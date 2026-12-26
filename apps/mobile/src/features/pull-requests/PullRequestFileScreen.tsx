@@ -273,9 +273,9 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
           row.fileId === targetFile?.id && row.change === "delete" && row.oldLineNumber === line,
       ),
     );
-  // Focused lines belong to the file the screen opened at, not to one picked since.
   const focus =
-    (pickedPath === null ? route.params.focus : undefined) ??
+    // The lines belong to the file they came with, not to one picked later.
+    (jumpPath === route.params.path ? route.params.focus : undefined) ??
     (range
       ? {
           side: range.side === "left" ? ("old" as const) : ("new" as const),
@@ -316,6 +316,10 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
       return isFileDiffCollapsed(file.id, group.override, group.choices, viewedIdSet.has(file.id));
     })
     .map((file) => file.id);
+  // Native scrolls to its first row again when that index changes, and iOS also when a page of files
+  // arrives, so it is dropped once the reader scrolls, folds or marks a file, or once iOS has shown
+  // it. Android keeps it until then: a late Viewed answer folds files above and moves the line.
+  const [focusShown, setFocusShown] = useState(false);
   const [visibleFileId, setVisibleFileId] = useState<string | null>(null);
   const nativeView = useRef<NativeReviewDiffViewHandle>(null);
   // The filters the current jump was made under. Hiding or showing files replaces the rows,
@@ -347,6 +351,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
   const routeKey = useRoute().key;
   const jumpToFile = useEffectEvent((path: string) => {
     setJumpPath(path);
+    setFocusShown(true);
     selection.clear();
     jumpedUnder.current = null;
     const file = data.files.find((entry) => entry.path === path);
@@ -372,12 +377,18 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
     layout: view.layout,
   });
   const focusedRowId = focusedRows[0]?.id;
+  // Android counts only the rows it draws, iOS every row.
+  const countedRows =
+    Platform.OS === "android" && focusedRowId
+      ? bridge.rows.filter((row) => row.kind === "file" || !collapsedIds.includes(row.fileId ?? ""))
+      : bridge.rows;
   const focusIndex = focusedRowId
-    ? bridge.rows.findIndex(
+    ? countedRows.findIndex(
         (row) => row.id === focusedRowId || row.sides?.some((side) => side?.id === focusedRowId),
       )
     : -1;
   const find = usePullRequestDiffFind(data.rows, ({ rowId, fileId, start }) => {
+    setFocusShown(true);
     if (fileId && collapsedIds.includes(fileId)) foldFile(fileId, false);
     jumpedUnder.current = filterChoice;
     void nativeView.current?.scrollToRow(rowId, start, false).catch(() => undefined);
@@ -398,7 +409,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
       rowCount: bridge.rows.length,
       lastShownRowIndex,
       targetFileId: targetFile?.id,
-      focusIndex,
+      focusIndex: focusShown ? -1 : focusIndex,
       isIos: Platform.OS === "ios",
       nativeView,
       jumpStarted,
@@ -410,7 +421,9 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
     });
   const onToggleFile: NonNullable<NativeReviewDiffViewProps["onToggleFile"]> = (event) => {
     const id = event.nativeEvent.fileId;
-    if (id) foldFile(id, !collapsedIds.includes(id));
+    if (!id) return;
+    setFocusShown(true);
+    foldFile(id, !collapsedIds.includes(id));
   };
   const visibleFile = data.files.find((file) => file.id === visibleFileId) ?? targetFile;
   const keepVisiblePath = () => setJumpPath(visibleFile?.path ?? route.params.path);
@@ -437,6 +450,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
   };
   const foldAll = (override: NonNullable<DiffFoldOverride>) => {
     keepVisibleFile();
+    setFocusShown(true);
     setFolds((current) =>
       foldAllPullRequestDiffs(
         current,
@@ -730,10 +744,17 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
             </View>
           ) : null}
           {NativeDiffView && data.rows.length && !seekingFile ? (
-            <View className="flex-1" collapsable={false}>
+            <View
+              className="flex-1"
+              collapsable={false}
+              onTouchMove={() => {
+                if (focusIndex >= 0) setFocusShown(true);
+              }}
+            >
               {view.layoutReady ? (
                 <NativeDiffView
                   {...pullRequestDiffInitialPosition(targetFile?.id, focusIndex)}
+                  {...(focusShown ? { initialRowIndex: -1 } : {})}
                   nativeViewRef={nativeView}
                   refreshing={result.refreshing}
                   onPullToRefresh={result.onPullRefresh}
@@ -765,6 +786,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
                   onToggleViewedFile={(event) => {
                     const file = data.files.find((file) => file.id === event.nativeEvent.fileId);
                     if (!file || (!commit && !viewed.canToggle)) return;
+                    setFocusShown(true);
                     foldFile(file.id, undefined);
                     if (commit)
                       setCommitViewedPaths((current) => {
@@ -785,6 +807,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
                     else {
                       // The selection holds line places from before the new lines.
                       selection.clear();
+                      setFocusShown(true);
                       void context.open(file, gap);
                     }
                   }}
@@ -808,9 +831,11 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
                     }
                   }}
                   onToggleFile={onToggleFile}
-                  onVisibleFileChange={(event) =>
-                    setVisibleFileId(event.nativeEvent.fileId ?? null)
-                  }
+                  onVisibleFileChange={(event) => {
+                    const fileId = event.nativeEvent.fileId ?? null;
+                    setVisibleFileId(fileId);
+                    if (Platform.OS === "ios" && fileId !== null) setFocusShown(true);
+                  }}
                   appearanceScheme={themeAppearance}
                   rowHeight={nativeReviewDiffStyle.rowHeight}
                   contentWidth={NATIVE_REVIEW_DIFF_CONTENT_WIDTH}

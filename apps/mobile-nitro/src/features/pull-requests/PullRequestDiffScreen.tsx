@@ -23,7 +23,7 @@ import {
 import { formatReviewSelectedRangeLabel } from "@t3tools/shared/reviewCommentFormat";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
 import { View } from "nitro-ui-renderer";
 
@@ -301,7 +301,16 @@ export function PullRequestDiffScreen() {
       ),
     );
   };
-  const toggleAllFiles = () =>
+  // Native scrolls to its first row again whenever rows or folds change, so it is dropped once the
+  // reader scrolls away from where it was shown, or picks, folds or marks a file. A link followed
+  // later on this same screen brings its own.
+  const openKey = `${scopeKey}:${commit ?? ""}:${params.path ?? ""}:${params.navigationUrl ?? ""}:${params.navigationId ?? 0}`;
+  const [focusShownFor, setFocusShownFor] = useState<string | null>(null);
+  const focusShown = focusShownFor === openKey;
+  const dropFocus = () => setFocusShownFor(openKey);
+  const shownFirstRow = useRef<{ readonly key: string; readonly row: number } | null>(null);
+  const toggleAllFiles = () => {
+    dropFocus();
     setFolds((current) =>
       foldAllPullRequestDiffs(
         current,
@@ -315,7 +324,9 @@ export function PullRequestDiffScreen() {
           : null,
       ),
     );
+  };
   const showRow = (row: Pick<NativeReviewDiffRow, "id" | "fileId">) => {
+    dropFocus();
     if (row.fileId) foldFile(row.fileId, false);
     setScrollTarget((current) => ({ rowId: row.id, request: (current?.request ?? 0) + 1 }));
   };
@@ -348,15 +359,14 @@ export function PullRequestDiffScreen() {
     () => guideFocusedRows(data.rows, target?.id, focus).map((row) => row.id),
     [data.rows, target?.id, focus],
   );
-  // Kept once found: comments and later pages move the row, and must not pull the reader back.
-  const openKey = `${contentKey}:${params.path ?? ""}:${params.navigationUrl ?? ""}:${params.navigationId ?? 0}`;
-  const [openedRow, setOpenedRow] = useState<{ key: string; index: number } | null>(null);
-  if (focusedRowIds[0] !== undefined && openedRow?.key !== openKey)
-    setOpenedRow({
-      key: openKey,
-      index: nativeRowIndex(data.rows, focusedRowIds[0], collapsedIds),
-    });
-  const opensAtRow = openedRow?.key === openKey;
+  const focusIndex = nativeRowIndex(data.rows, focusedRowIds[0] ?? "", collapsedIds);
+  const dropFocusOnScroll = (first: number, last: number) => {
+    if (focusShown || focusIndex < 0) return;
+    const row = data.rows.findIndex((entry) => entry.id === focusedRowIds[0]);
+    if (shownFirstRow.current?.key === openKey) {
+      if (first !== shownFirstRow.current.row) dropFocus();
+    } else if (row >= first && row <= last) shownFirstRow.current = { key: openKey, row: first };
+  };
 
   const loadMoreNearEnd = (fileId: string | null) => {
     const index = data.files.findIndex((file) => file.id === fileId);
@@ -500,12 +510,16 @@ export function PullRequestDiffScreen() {
   );
   // Picked lines replace the bar's search field with their own buttons.
   const searching = picked.header === null ? found : null;
-  const toggleFile = (fileId: string) => foldFile(fileId, !collapsedIds.includes(fileId));
+  const toggleFile = (fileId: string) => {
+    dropFocus();
+    foldFile(fileId, !collapsedIds.includes(fileId));
+  };
   const toggleViewed = viewed.supported
     ? {
         onToggleViewedFile: (fileId: string) => {
           const file = data.files.find((entry) => entry.id === fileId);
           if (file === undefined) return;
+          dropFocus();
           // Marking a file viewed closes it, as on the host.
           foldFile(fileId, undefined);
           void viewed.toggle(file.path);
@@ -513,7 +527,7 @@ export function PullRequestDiffScreen() {
       }
     : {};
   const openRowId = focusedRowIds[0] ?? (target ? `${target.id}:header` : undefined);
-  const contentResetKey = `${contentKey}:${filter.key}:${opensAtRow ? openKey : ""}`;
+  const contentResetKey = `${contentKey}:${filter.key}:${focusedRowIds.length > 0 ? openKey : ""}`;
   return (
     <View layout={{ flex: 1 }} style={{ background: theme.codeBackground }}>
       {canUseInspector ? <SplitInspector config={inspectorConfig} /> : null}
@@ -650,18 +664,22 @@ export function PullRequestDiffScreen() {
             extraTopInset={searching?.clearance ?? 0}
             extraBottomInset={picked.clearance}
             viewedFileIds={viewedIds}
-            initialFileId={opensAtRow ? "" : (target?.id ?? "")}
-            initialRowIndex={opensAtRow ? openedRow.index : -1}
+            initialFileId={focusIndex >= 0 ? "" : (target?.id ?? "")}
+            initialRowIndex={focusShown ? -1 : focusIndex}
             scrollTarget={scrollTarget}
             wordWrap={wordWrap}
             onVisibleFileChange={(fileId) => {
               if (fileId !== null) setSelectedFileId(fileId);
               loadMoreNearEnd(fileId);
             }}
+            onVisibleRowRange={dropFocusOnScroll}
             onToggleFile={toggleFile}
             {...toggleViewed}
             onPressLine={pressLine}
-            onPressNotice={context.press}
+            onPressNotice={(fileId, rowId) => {
+              dropFocus();
+              context.press(fileId, rowId);
+            }}
             onToggleComment={openComment}
             onPullToRefresh={reload}
           />

@@ -26,6 +26,7 @@ import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme } from "../../ui/theme.ts";
 import { CommentComposer, ListMessage, TextButton } from "../forge/ForgeUI.tsx";
 import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
+import { reviewThreadDiffFocus } from "@t3tools/client-runtime/review-guide-tour";
 import { ForgeChangeRequest, ForgeMarkdown } from "../forge/ForgeMarkdown.tsx";
 import { pullRequestTarget } from "./pullRequestDiff.ts";
 import {
@@ -220,7 +221,11 @@ export function PullRequestDiscussionScreen() {
                 icon="plus.forwardslash.minus"
                 label={m(msg("View file diff"))}
                 onPress={() =>
-                  navigation.push("PullRequestDiff", { ...params, path: thread.path ?? "" })
+                  navigation.push("PullRequestDiff", {
+                    ...params,
+                    path: thread.path ?? "",
+                    focus: reviewThreadDiffFocus(thread),
+                  })
                 }
               />
             )}
