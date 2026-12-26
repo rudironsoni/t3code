@@ -30,8 +30,8 @@ import { fileIconName, Icon } from "../../ui/Icon.tsx";
 import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { ReactionPills } from "../forge/ReactionPills.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
+import { RelativeTimeText } from "../../ui/RelativeTimeText.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
-import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
 import { PullRequestBody, PullRequestBodyToggle } from "./PullRequestBody.tsx";
 import { pullRequestTarget, type PullRequestParams } from "./pullRequestDiff.ts";
 import {
@@ -256,7 +256,6 @@ function EventHeader(props: {
   readonly author: PullRequestComment["author"];
   readonly verb: string;
   readonly date: string;
-  readonly nowMs: number;
 }) {
   const theme = useTheme();
   const m = useMessages();
@@ -278,9 +277,7 @@ function EventHeader(props: {
           {props.verb}
         </Text>
       </View>
-      <Text fontSize={11} color={theme.tertiary}>
-        {formatCompactRelativeTime(props.date, m, props.nowMs)}
-      </Text>
+      <RelativeTimeText timestamp={props.date} fontSize={11} color={theme.tertiary} />
     </View>
   );
 }
@@ -301,7 +298,6 @@ export const TimelineCommentRow = memo(function TimelineCommentRow(props: {
   readonly params: PullRequestParams;
   readonly pr: PullRequestDetail | null;
   readonly permissions: PullRequestPermissions;
-  readonly nowMs: number;
   readonly expanded: boolean;
   /** The comment a followed link names. */
   readonly linked?: boolean;
@@ -349,7 +345,6 @@ export const TimelineCommentRow = memo(function TimelineCommentRow(props: {
                 : m(msg({ context: "timeline event, follows the author's name" })`commented`)
         }
         date={comment.createdAt}
-        nowMs={props.nowMs}
       />
       {comment.path ? (
         <Text fontSize={11} color={theme.secondary} numberOfLines={2}>
@@ -394,7 +389,6 @@ export const TimelineCommentRow = memo(function TimelineCommentRow(props: {
 export const TimelineDiscussionRow = memo(function TimelineDiscussionRow(props: {
   readonly thread: PullRequestConversationThread;
   readonly params: PullRequestParams;
-  readonly nowMs: number;
 }) {
   const theme = useTheme();
   const m = useMessages();
@@ -412,7 +406,6 @@ export const TimelineDiscussionRow = memo(function TimelineDiscussionRow(props: 
           msg({ context: "timeline event, follows the author's name" })`started a discussion`,
         )}
         date={first?.createdAt ?? ""}
-        nowMs={props.nowMs}
       />
       <Pressable
         onPress={() =>

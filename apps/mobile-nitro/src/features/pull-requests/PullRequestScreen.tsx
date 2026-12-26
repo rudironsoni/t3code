@@ -194,7 +194,6 @@ type Rows = {
   header: {
     readonly pr: PullRequestHeaderIdentity;
     readonly section: Section;
-    readonly nowMs: number;
     /** The list's side padding. A changed row with it makes the list lay out every row again. */
     readonly sideInsets: number;
   };
@@ -219,13 +218,11 @@ type Rows = {
   eventComment: {
     readonly comment: PullRequestComment;
     readonly pr: PullRequestDetail;
-    readonly nowMs: number;
     readonly expanded: boolean;
     readonly linked: boolean;
   };
   eventDiscussion: {
     readonly thread: PullRequestConversationThread;
-    readonly nowMs: number;
   };
   eventCommit: {
     readonly commit: PullRequestCommit;
@@ -545,7 +542,6 @@ function EventCommentRow(props: Rows["eventComment"]) {
       params={overview.params}
       pr={props.pr}
       permissions={overview.permissions}
-      nowMs={props.nowMs}
       expanded={props.expanded}
       linked={props.linked}
       onToggleExpanded={toggleExpanded}
@@ -556,9 +552,7 @@ function EventCommentRow(props: Rows["eventComment"]) {
 function EventDiscussionRow(props: Rows["eventDiscussion"]) {
   const overview = useContext(OverviewContext);
   if (overview === null) return null;
-  return (
-    <TimelineDiscussionRow thread={props.thread} params={overview.params} nowMs={props.nowMs} />
-  );
+  return <TimelineDiscussionRow thread={props.thread} params={overview.params} />;
 }
 
 function EventCommitRow(props: Rows["eventCommit"]) {
@@ -656,7 +650,6 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
   header: (left, right) =>
     left.data.pr === right.data.pr &&
     left.data.section === right.data.section &&
-    left.data.nowMs === right.data.nowMs &&
     left.data.sideInsets === right.data.sideInsets,
   status: (left, right) =>
     left.data.pr === right.data.pr && left.data.activity === right.data.activity,
@@ -679,11 +672,9 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
   eventComment: (left, right) =>
     left.data.comment === right.data.comment &&
     left.data.pr === right.data.pr &&
-    left.data.nowMs === right.data.nowMs &&
     left.data.expanded === right.data.expanded &&
     left.data.linked === right.data.linked,
-  eventDiscussion: (left, right) =>
-    left.data.thread === right.data.thread && left.data.nowMs === right.data.nowMs,
+  eventDiscussion: (left, right) => left.data.thread === right.data.thread,
   eventCommit: (left, right) => left.data.commit === right.data.commit,
   note: (left, right) => left.data.message === right.data.message,
   guideNotice: (left, right) =>
@@ -718,7 +709,7 @@ function sameListItem<Key extends keyof Rows & string>(
 const renderers: ListRenderers<Rows> = {
   loading: ({ item }) => <PullRequestOverviewLoading summary={item.data.summary} />,
   message: ({ item }) => <PullRequestMessage {...item.data} />,
-  header: ({ item }) => <PullRequestHeader pr={item.data.pr} nowMs={item.data.nowMs} />,
+  header: ({ item }) => <PullRequestHeader pr={item.data.pr} />,
   status: ({ item }) => <PullRequestStatusCard pr={item.data.pr} activity={item.data.activity} />,
   labels: ({ item }) => <PullRequestLabels pr={item.data.pr} />,
   agent: ({ item }) => <AgentRow pr={item.data.pr} />,
@@ -1057,7 +1048,6 @@ export function PullRequestScreen(props?: { readonly params?: DetailRoutes["Pull
   const sideInsets = insets.left + insets.right;
   // The native List owns its rows outside React; skip no-op snapshots and defer while scrolling.
   useLayoutEffect(() => {
-    const nowMinuteMs = Math.floor(Date.now() / 60_000) * 60_000;
     const submit = (next: Array<ListItem<Rows>>) => {
       const changed =
         rows.itemCount !== next.length ||
@@ -1153,7 +1143,7 @@ export function PullRequestScreen(props?: { readonly params?: DetailRoutes["Pull
         {
           type: "header",
           key: "header",
-          data: { pr: identity, section, nowMs: nowMinuteMs, sideInsets },
+          data: { pr: identity, section, sideInsets },
         },
       ];
       if (detailError) {
@@ -1185,7 +1175,7 @@ export function PullRequestScreen(props?: { readonly params?: DetailRoutes["Pull
     }
 
     const items: Array<ListItem<Rows>> = [
-      { type: "header", key: "header", data: { pr, section, nowMs: nowMinuteMs, sideInsets } },
+      { type: "header", key: "header", data: { pr, section, sideInsets } },
     ];
     if (section === "overview") {
       if (stackState.stack !== null)
@@ -1232,7 +1222,6 @@ export function PullRequestScreen(props?: { readonly params?: DetailRoutes["Pull
             data: {
               comment: event.comment,
               pr,
-              nowMs: nowMinuteMs,
               expanded: expanded.has(`comment:${event.comment.id}`),
               linked: event.comment.id === linkedCommentId,
             },
@@ -1241,7 +1230,7 @@ export function PullRequestScreen(props?: { readonly params?: DetailRoutes["Pull
           items.push({
             type: "eventDiscussion",
             key: event.key,
-            data: { thread: event.thread, nowMs: nowMinuteMs },
+            data: { thread: event.thread },
           });
         } else {
           items.push({

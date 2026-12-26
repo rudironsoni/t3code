@@ -92,7 +92,6 @@ type Rows = {
   group: { readonly label: string; readonly count: number };
   pullRequest: {
     readonly entry: EnvironmentPullRequestListEntry;
-    readonly nowMs: number;
     readonly selected: boolean;
     /** Whether the selection holds it; null while not selecting. */
     readonly picked: boolean | "unavailable" | null;
@@ -141,7 +140,6 @@ const PullRequestRow = memo(function PullRequestRow(props: Rows["pullRequest"]) 
         <View isUserInteractionEnabled={false}>
           <PullRequestListRow
             entry={entry}
-            nowMs={props.nowMs}
             selected={picked === true}
             picked={picked === true}
             onPress={() => {}}
@@ -170,7 +168,6 @@ const PullRequestRow = memo(function PullRequestRow(props: Rows["pullRequest"]) 
     >
       <PullRequestListRow
         entry={entry}
-        nowMs={props.nowMs}
         selected={props.selected}
         onPress={() =>
           selectPullRequestRowAction(navigation, entry, "open", splitRole, refreshList)
@@ -187,8 +184,7 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
   pullRequest: (left, right) =>
     left.data.selected === right.data.selected &&
     left.data.picked === right.data.picked &&
-    pullRequestListRowsAreEqual(left.data.entry, right.data.entry) &&
-    Math.floor(left.data.nowMs / 60_000) === Math.floor(right.data.nowMs / 60_000),
+    pullRequestListRowsAreEqual(left.data.entry, right.data.entry),
   notice: (left, right) => left.data.message === right.data.message,
   message: (left, right) =>
     left.data.icon === right.data.icon &&
@@ -235,7 +231,6 @@ const renderers: ListRenderers<Rows> = {
   pullRequest: ({ item }) => (
     <PullRequestRow
       entry={item.data.entry}
-      nowMs={item.data.nowMs}
       selected={item.data.selected}
       picked={item.data.picked}
     />
@@ -501,7 +496,6 @@ export function PullRequestsScreen() {
 
   // The native List owns its rows outside React; skip no-op snapshots and defer while scrolling.
   useEffect(() => {
-    const nowMinuteMs = Math.floor(Date.now() / 60_000) * 60_000;
     const closableKeys = new Set(selecting ? closable.map(pullRequestSelectionKey) : []);
     const next: Array<ListItem<Rows>> = [
       { type: "filters" as const, key: "filters", data: {} },
@@ -528,7 +522,6 @@ export function PullRequestsScreen() {
                   key: pullRequestSelectionKey(item.entry),
                   data: {
                     entry: item.entry,
-                    nowMs: nowMinuteMs,
                     selected:
                       selectedPrKey ===
                       `${item.entry.environmentId}:${item.entry.repository}:${item.entry.number}`,

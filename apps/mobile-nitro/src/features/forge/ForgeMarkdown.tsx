@@ -2,7 +2,7 @@ import { videoMimeType } from "@t3tools/shared/video";
 import { useAtomValue } from "@effect/atom-react";
 import { mediaReferenceFileName } from "@t3tools/client-runtime/media-reference";
 import {
-  expandGithubEmojiAliases,
+  expandGithubEmojiAliasesInMarkdown,
   makePullRequestMediaKindAtom,
   splitPullRequestBody,
   type PullRequestBodySegment,
@@ -356,7 +356,7 @@ export const ForgeMarkdown = memo(function ForgeMarkdown(props: {
   );
 
   const expanded = useMemo(
-    () => expandGithubEmojiAliases(withoutHtmlComments(props.text)),
+    () => expandGithubEmojiAliasesInMarkdown(withoutHtmlComments(props.text)),
     [props.text],
   );
   const segments = useMemo(
