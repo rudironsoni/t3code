@@ -359,7 +359,8 @@ export function PullRequestDiffScreen() {
     () => guideFocusedRows(data.rows, target?.id, focus).map((row) => row.id),
     [data.rows, target?.id, focus],
   );
-  const focusIndex = nativeRowIndex(data.rows, focusedRowIds[0] ?? "", collapsedIds);
+  const focusIndex =
+    focusedRowIds[0] === undefined ? -1 : nativeRowIndex(data.rows, focusedRowIds[0], collapsedIds);
   const dropFocusOnScroll = (first: number, last: number) => {
     if (focusShown || focusIndex < 0) return;
     const row = data.rows.findIndex((entry) => entry.id === focusedRowIds[0]);

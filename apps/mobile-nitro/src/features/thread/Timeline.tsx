@@ -113,6 +113,7 @@ import {
   citeSelection,
   openQuoteAssistantMessageSheet,
 } from "./AssistantCitationSheet.tsx";
+import { AssistantMarkdown } from "./AssistantMarkdown.tsx";
 import { contextLinksJson } from "./composerChips.ts";
 import {
   ACTION_GLYPH,
@@ -1167,6 +1168,8 @@ const UserMessage = memo(function UserMessage(props: {
 });
 
 const noStreamingText = Atom.make<string | null>(null);
+const noThread = Atom.make(null);
+const selectThreadTitle = (shell: { readonly title: string } | null) => shell?.title.trim();
 
 const AssistantMessage = memo(function AssistantMessage(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "message" }>;
@@ -1194,7 +1197,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
   return (
     <View layout={props.showMeta ? ASSISTANT_OUTER_META : ASSISTANT_OUTER_COMPACT}>
       {hasText ? (
-        <MessageMarkdown
+        <AssistantMarkdown
           threadRef={threadRef}
           workspaceRoot={workspaceRoot}
           text={shownText}
@@ -1655,7 +1658,7 @@ function WorkRowDetail(props: {
     return (
       <View layout={slots.reasoningDetail}>
         {text ? (
-          <MessageMarkdown
+          <AssistantMarkdown
             threadRef={threadRef}
             workspaceRoot={workspaceRoot}
             text={text}
@@ -1876,6 +1879,13 @@ const WorkRow = memo(function WorkRow(props: {
       ? environmentThreadDetails.reasoningTextAtom(threadRef, item.id)
       : noStreamingText,
   );
+  // apps/mobile's thread-read row: named after the thread it read, with an arrow that opens it.
+  const readTarget = threadReadTarget(item, threadRef.environmentId);
+  const readShellTitle = useAtomValue(
+    readTarget === null ? noThread : environmentThreadShells.quietThreadShellAtom(readTarget.ref),
+    selectThreadTitle,
+  );
+  const readTitle = readShellTitle || readTarget?.title;
   const mcpSignIn = useMcpSignIn(threadRef.environmentId, item);
   const openAgentThread = useOpenAgentThread();
   if (item.type === "error" && item.status === "failed") return <ErrorRow row={row} />;
@@ -1884,14 +1894,6 @@ const WorkRow = memo(function WorkRow(props: {
       ? { ...row.workEntry, detail: liveReasoningText }
       : row.workEntry;
   const tool = resolveWorkEntryToolPresentation(workEntry);
-  // apps/mobile's thread-read row: named after the thread it read, with an arrow that opens it.
-  const readTarget = threadReadTarget(item, threadRef.environmentId);
-  const readTitle =
-    readTarget === null
-      ? null
-      : appAtomRegistry
-          .get(environmentThreadShells.threadShellAtom(readTarget.ref))
-          ?.title.trim() || readTarget.title;
   // A finished agent's notice opens that agent's thread instead of expanding.
   const notifiedThreadId =
     item.type === "notification" ? notificationChildThreadId(item.source) : undefined;
@@ -2025,7 +2027,11 @@ const WorkRow = memo(function WorkRow(props: {
           fontSize={14}
           fontWeight="medium"
           color={
-            mcpSignIn.signedIn ? theme.online : mcpSignIn.turnedOff ? theme.muted : theme.primary
+            mcpSignIn.signedIn
+              ? theme.online
+              : mcpSignIn.turnedOff
+                ? theme.muted
+                : theme.primaryText
           }
         >
           {mcpSignIn.signedIn
@@ -2140,7 +2146,7 @@ function ProposedPlan(props: { readonly planId: string; readonly markdown: strin
             </Pressable>
           ) : null}
         </View>
-        <MessageMarkdown
+        <AssistantMarkdown
           threadRef={threadRef}
           workspaceRoot={workspaceRoot}
           onCite={onCite}
@@ -2418,7 +2424,7 @@ function SentMessageEntry(props: { readonly itemId: string; readonly text: strin
   const hasText = props.text.trim().length > 0;
   return (
     <View layout={SENT_MESSAGE_OUTER}>
-      <MessageMarkdown
+      <AssistantMarkdown
         threadRef={threadRef}
         workspaceRoot={workspaceRoot}
         onCite={onCite}

@@ -50,7 +50,7 @@ import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { type MenuItem, NavigationBar } from "../../ui/NavigationBar.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
-import { useFloatingBottom } from "../../ui/bottomInsets.ts";
+import { useFloatingBottom, useListBottomPadding } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { preferencesAtom } from "../../state/preferences.ts";
 import { useTheme } from "../../ui/theme.ts";
@@ -303,6 +303,7 @@ function TextFile(props: FileProps & { readonly kind: TextView; readonly line?: 
   const m = useMessages();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const insets = useSafeArea("left", "right");
+  const markdownBottomPadding = useListBottomPadding(32);
   const sourceBarBottom = useFloatingBottom(12);
   const actionBarBottom = useFloatingBottom(16);
   const { threadRef, cwd, path } = props;
@@ -528,7 +529,7 @@ function TextFile(props: FileProps & { readonly kind: TextView; readonly line?: 
           <ScrollViewContent
             layout={{
               paddingTop: 12,
-              paddingBottom: 32,
+              paddingBottom: markdownBottomPadding,
               paddingLeft: insets.left + 16,
               paddingRight: insets.right + 16,
             }}

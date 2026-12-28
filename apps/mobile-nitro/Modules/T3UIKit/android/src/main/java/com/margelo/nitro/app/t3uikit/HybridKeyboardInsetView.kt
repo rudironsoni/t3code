@@ -277,28 +277,9 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
     }
   }
 
-  private fun computeComposerOverlayHeightPx(): Int {
-    var maxOverlay = 0
-    for (i in 0 until childCount) {
-      val child = getChildAt(i)
-      if (child === scrollToEndButton || child === steppedAsideChild || child.visibility == View.GONE) continue
-      // The first child is typically the scrolling List; subsequent absolute children are overlays (composer).
-      if (child is HybridListView.ListViewShell || holdsField(child)) continue
-      // One floating at the top, like the browser player, covers no list end.
-      if (child.top < height - child.bottom) continue
-      val childHeight = child.height.takeIf { it > 0 } ?: child.measuredHeight
-      if (childHeight > 0 && height > 0 && childHeight < height - (48 * density).roundToInt()) {
-        // Up to its top edge: it rests above the navigation bar or the dock, not on the screen's edge.
-        maxOverlay = max(maxOverlay, height - child.top)
-      }
-    }
-    return maxOverlay
-  }
-
   private fun applyInsetsToChildren() {
     syncBoundList()
     updateYielding()
-    val overlayHeight = computeComposerOverlayHeightPx()
     imeBottomPx = keyboardLiftPx()
     val translation = -imeBottomPx.toFloat()
 
@@ -307,7 +288,12 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
       val child = getChildAt(i)
       if (isRiding(child)) {
         child.translationY = translation
-        coveredPx = max(coveredPx, height - child.top + imeBottomPx)
+        // A child floating nearer the top rides the keyboard too, but covers none of the list's end.
+        if (height - child.bottom < child.top) {
+          // A child that stepped aside leaves only the keyboard below it covering the list.
+          val edge = if (child === steppedAsideChild) child.bottom else child.top
+          coveredPx = max(coveredPx, height - edge + imeBottomPx)
+        }
       } else if (holdsField(child)) {
         // It may have ridden the keyboard in the pass before its field was known.
         child.translationY = 0f
@@ -324,14 +310,15 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
       }
     }
 
-    // Pad the scrolling list's bottom by composer overlay height + active IME height so messages stay visible.
-    val extraListBottom = overlayHeight + imeBottomPx
-    boundList?.setExtraBottomPaddingPx(extraListBottom)
+    // The list runs under the composer to the bottom edge, so its padding starts at the composer's
+    // top edge. The composer's height alone leaves out the navigation inset it rests above.
+    val listBottom = max(coveredPx, imeBottomPx)
+    boundList?.setExtraBottomPaddingPx(listBottom)
 
-    positionScrollToEndButton(overlayHeight)
+    positionScrollToEndButton(listBottom)
   }
 
-  private fun positionScrollToEndButton(overlayHeight: Int) {
+  private fun positionScrollToEndButton(listBottom: Int) {
     if (width <= 0 || height <= 0) return
     // At the list's own right edge: beside a side panel the list ends where the panel starts.
     val listRight =
@@ -339,7 +326,7 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
         getChildAt(index).takeIf { it is HybridListView.ListViewShell }
       }?.right ?: width
     val left = listRight - scrollToEndSizePx - scrollToEndMarginPx
-    val bottomClearance = overlayHeight + imeBottomPx + (12 * density).roundToInt()
+    val bottomClearance = listBottom + (12 * density).roundToInt()
     val top = (height - bottomClearance - scrollToEndSizePx).coerceAtLeast(0)
     scrollToEndButton.measure(
       MeasureSpec.makeMeasureSpec(scrollToEndSizePx, MeasureSpec.EXACTLY),

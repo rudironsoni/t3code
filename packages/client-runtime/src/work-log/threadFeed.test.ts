@@ -13,6 +13,7 @@ import {
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
 import type {
+  OrchestrationV2ExecutionNode,
   OrchestrationV2RunAttempt,
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2TurnItem,
@@ -187,6 +188,7 @@ it("finds a cited HTML preview by its tool item id", () => {
       feed,
       presented: deriveThreadFeedPresentation(feed, null, new Set()),
       latestRun: null,
+      display: { toolCallVisibility: "showAll" },
     });
   expect(step(item.id)).toMatchObject({ _tag: "show", entry: { itemId: item.id } });
   expect(step("not-loaded")).toEqual({ _tag: "load" });
@@ -207,6 +209,7 @@ it("finds a cited HTML preview by its tool item id", () => {
       feed: longFeed,
       presented: deriveThreadFeedPresentation(longFeed, null, new Set()),
       latestRun: null,
+      display: { toolCallVisibility: "showAll" },
     }),
   ).toMatchObject({ _tag: "unfold", fold: { runId } });
 });
@@ -497,6 +500,52 @@ it("folds settled subagent wakes into the response that launched them", () => {
   const rows = deriveThreadFeedPresentation(separated, latestRun("completed"), new Set());
   expect(rows.some((row) => row.id.includes("unrelated"))).toBe(true);
   expect(rows.some((row) => row.id.includes("final"))).toBe(true);
+
+  // With the Labs toggle on, pull request updates join too, and only replaced ones fold.
+  const watched = feedFor([
+    inRun("watch", {
+      ...base("watch-notice", at(12), 8),
+      type: "notification",
+      source: { kind: "monitor" },
+      outcome: "updated",
+      summary: "#1: new comments",
+    }),
+    reply("watch-update", "watch", 13, 9),
+  ]);
+  const present = (foldBackgroundUpdates: boolean, expandedRunIds: ReadonlySet<RunId>) =>
+    deriveThreadFeedPresentation(
+      watched,
+      latestRun("completed"),
+      expandedRunIds,
+      new Set(),
+      null,
+      false,
+      undefined,
+      { toolCallVisibility: "showAll", revealedMessageId: null, foldBackgroundUpdates },
+    );
+  const shown = (foldBackgroundUpdates: boolean) =>
+    present(foldBackgroundUpdates, new Set()).map((entry) => entry.id);
+  const has = (ids: string[], id: string) => ids.some((entry) => entry.includes(id));
+  expect(has(shown(false), "watch-update")).toBe(true);
+  expect(has(shown(true), "launched")).toBe(true);
+  expect(has(shown(true), "final")).toBe(true);
+  for (const hidden of ["ack-a", "watch-notice", "watch-update"]) {
+    expect(has(shown(true), hidden)).toBe(false);
+  }
+  // Find in thread opens the fold that hides its match.
+  for (const match of ["ack-a", "watch-update"]) {
+    const foldRunId = messageFoldRunId(
+      watched,
+      match,
+      present(true, new Set()),
+      latestRun("completed"),
+      { toolCallVisibility: "showAll", foldBackgroundUpdates: true },
+    );
+    expect(foldRunId).toBe(runId);
+    expect(
+      present(true, new Set([foldRunId!])).some((row) => threadFeedEntryMatchesSource(row, match)),
+    ).toBe(true);
+  }
 });
 
 it("keeps a long answer visible when a delegated task wakes the run after it", () => {
@@ -1165,6 +1214,33 @@ describe("buildThreadFeed", () => {
     const activity = feed.find((entry) => entry.type === "activity-group")?.activities[0];
     expect(activity?.projectedItem).toBe(rows[1]);
     expect(activity?.getFullDetail()).toContain('"input": "vp check"');
+  });
+
+  it("moves a cached row to its attempt when the row's node arrives after it", () => {
+    const rootNodeId = NodeId.make("root");
+    const nodeId = NodeId.make("late");
+    const attempts = [{ id: RunAttemptId.make("attempt-1"), runId, rootNodeId }] as ReadonlyArray<
+      Partial<OrchestrationV2RunAttempt>
+    > as ReadonlyArray<OrchestrationV2RunAttempt>;
+    const node = (id: NodeId, status: "running" | "completed") =>
+      ({ id, rootNodeId, parentNodeId: null, status }) as OrchestrationV2ExecutionNode;
+    const rows = [
+      projected(userMessage(), 0),
+      projected({ ...command(), nodeId }, 1),
+      projected(assistantMessage(), 2),
+    ];
+    const cache = createThreadFeedCache();
+    const attemptOf = (nodes: ReadonlyArray<OrchestrationV2ExecutionNode>) =>
+      buildThreadFeed(rows, { attempts, nodes, cache }).flatMap((entry) =>
+        entry.type === "activity-group" ? entry.activities.map((item) => item.attemptId) : [],
+      );
+    expect(attemptOf([node(rootNodeId, "running")])).toEqual([null]);
+    const arrived = [node(rootNodeId, "running"), node(nodeId, "running")];
+    expect(attemptOf(arrived)).toEqual(["attempt-1"]);
+    // A tool that only starts or ends leaves the feed as it was.
+    const feed = buildThreadFeed(rows, { attempts, nodes: arrived, cache });
+    const ended = [node(rootNodeId, "completed"), node(nodeId, "completed")];
+    expect(buildThreadFeed(rows, { attempts, nodes: ended, cache })).toBe(feed);
   });
 
   it("keeps adjacent work from different V2 attempts in separate groups", () => {
