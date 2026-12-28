@@ -309,7 +309,8 @@ export function WrappedRouteScreen() {
         contentContainerStyle={{
           flexGrow: 1,
           justifyContent: "center",
-          paddingHorizontal: 16,
+          paddingLeft: insets.left + 16,
+          paddingRight: insets.right + 16,
           paddingTop: insets.top + 14,
           paddingBottom: insets.bottom + 24,
         }}
@@ -330,6 +331,9 @@ export function WrappedRouteScreen() {
         flexGrow: 1,
         justifyContent: "space-between",
         gap: 24,
+        // A phone held sideways has its island and corners at the sides.
+        paddingLeft: insets.left,
+        paddingRight: insets.right,
         paddingTop: insets.top + 14,
         paddingBottom: insets.bottom + 24,
       }}
