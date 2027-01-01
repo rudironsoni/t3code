@@ -292,8 +292,8 @@ function useStableActions(actions: Required<AdaptiveWorkspaceActions>): Adaptive
   const [stable] = useState((): AdaptiveWorkspaceActions => ({
     startNewTask: () => latest.current.startNewTask(),
     selectDetail: (detail, sheet) => latest.current.selectDetail(detail, sheet),
-    registerWorkspaceInspector: (content, routeKey, revealKey) =>
-      latest.current.registerWorkspaceInspector(content, routeKey, revealKey),
+    registerWorkspaceInspector: (content, routeKey, revealKey, previousKey) =>
+      latest.current.registerWorkspaceInspector(content, routeKey, revealKey, previousKey),
     setPrimarySidebarSearchQuery: (query) => latest.current.setPrimarySidebarSearchQuery(query),
     showInspector: () => latest.current.showInspector(),
     toggleAuxiliaryPane: () => latest.current.toggleAuxiliaryPane(),
