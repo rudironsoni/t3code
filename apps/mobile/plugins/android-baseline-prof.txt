@@ -5,8 +5,8 @@
 # profiles and ProfileInstaller AOT-compile one-shot launch paths at install.
 
 # App entrypoint & native bridge
-Lcom/t3tools/t3code/**;
-HSPLcom/t3tools/t3code/**;->**(**)**
+Ltech/ronsoni/r3code/**;
+HSPLtech/ronsoni/r3code/**;->**(**)**
 
 # React Native Bridgeless / Fabric / Hermes / Yoga / SoLoader
 Lcom/facebook/react/**;
