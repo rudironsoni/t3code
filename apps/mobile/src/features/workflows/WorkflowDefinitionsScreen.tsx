@@ -116,19 +116,23 @@ function DefinitionList({
   const name = naming?.trim() ?? "";
   const filename = /\.(ts|mts|js|mjs)$/.test(name) ? name : `${name}.ts`;
   const alreadyExists = query.data?.files.some((file) => file.name === filename) === true;
+  const listing = canRead && enabled !== false ? query.data : null;
+  const canCreate = connected && canSave && listing !== null && !listing.single;
+  const canContinue = canCreate && name !== "" && !alreadyExists;
   const create = () => {
-    if (!name || alreadyExists || !canSave || !connected) return;
+    if (!canContinue) return;
     open(filename, true);
     setNaming(null);
   };
-  if (!canRead || enabled === false || query.data === null) {
+  let contents;
+  if (listing === null) {
     const detail = !canRead
       ? gt`This connection cannot read workflow files.`
       : enabled === false
         ? gt`Turn on Workflows for this environment to access its definitions.`
         : (query.error ?? gt`Loading the workflow files…`);
-    return (
-      <View className="gap-2 px-5 py-3">
+    contents = (
+      <>
         <Text className="text-sm text-foreground-muted">{detail}</Text>
         {enabled === false ? (
           <Button
@@ -136,31 +140,39 @@ function DefinitionList({
             onPress={() => navigation.navigate("SettingsLabs", { focus: "workflows" })}
           />
         ) : null}
-      </View>
+      </>
+    );
+  } else {
+    const { directory, files, problems } = listing;
+    contents = (
+      <>
+        <Text className="text-sm text-foreground-muted" selectable>
+          {directory}
+        </Text>
+        <Problems problems={problems} />
+        {query.error === null ? null : <Problems problems={[{ message: query.error }]} />}
+        {files.map((file) => (
+          <ListRow
+            key={file.name}
+            icon={file.problems.length === 0 ? "doc.text" : "exclamationmark.triangle"}
+            label={file.name}
+            description={file.problems[0]?.message ?? file.workflows.join(", ")}
+            onPress={() => open(file.name)}
+          />
+        ))}
+        {files.length === 0 ? (
+          <Text className="text-sm text-foreground-muted">{gt`No workflow files`}</Text>
+        ) : null}
+      </>
     );
   }
-  const { directory, files, problems, single } = query.data;
   return (
     <View className="gap-2 px-5 pb-8 pt-3">
-      <Text className="text-sm text-foreground-muted" selectable>
-        {directory}
-      </Text>
-      <Problems problems={problems} />
-      {query.error === null ? null : <Problems problems={[{ message: query.error }]} />}
-      {files.map((file) => (
-        <ListRow
-          key={file.name}
-          icon={file.problems.length === 0 ? "doc.text" : "exclamationmark.triangle"}
-          label={file.name}
-          description={file.problems[0]?.message ?? file.workflows.join(", ")}
-          onPress={() => open(file.name)}
-        />
-      ))}
-      {files.length === 0 ? (
-        <Text className="text-sm text-foreground-muted">{gt`No workflow files`}</Text>
-      ) : null}
-      {single || !canSave || !connected ? null : naming === null ? (
-        <Button label={gt`New file`} icon="plus" onPress={() => setNaming("")} />
+      {contents}
+      {naming === null ? (
+        canCreate ? (
+          <Button label={gt`New file`} icon="plus" onPress={() => setNaming("")} />
+        ) : null
       ) : (
         <View className="gap-2">
           <TextInput
@@ -178,7 +190,7 @@ function DefinitionList({
             </Text>
           ) : null}
           <View className="flex-row gap-2">
-            <Button label={gt`Continue`} disabled={name === "" || alreadyExists} onPress={create} />
+            <Button label={gt`Continue`} disabled={!canContinue} onPress={create} />
             <Button label={gt`Cancel`} tone="text" onPress={() => setNaming(null)} />
           </View>
         </View>

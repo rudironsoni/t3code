@@ -3,6 +3,7 @@ import {
   openedDiffContext,
   reproducesPatch,
 } from "@t3tools/client-runtime/diff-context";
+import { cutLineNoteStart } from "@t3tools/shared/diffCutLines";
 
 import type { NativeReviewDiffSource } from "../diffs/nativeReviewDiffTypes";
 import type {
@@ -11,7 +12,6 @@ import type {
   ReviewRenderableHunkRow,
   ReviewRenderableRow,
 } from "../review/reviewModel";
-import { fileHasCutLines } from "./pullRequestDiffWhitespace";
 
 /** What the reader opened in one file, by the gap's place: before hunk N, or after the last one. */
 export interface OpenedFileContext {
@@ -26,6 +26,20 @@ export const UNOPENED_FILE_CONTEXT: OpenedFileContext = {
   loadingGap: null,
   lines: null,
 };
+
+const cutFiles = new WeakMap<ReviewRenderableFile, boolean>();
+
+/** The host shortened a line of this file, so its patch no longer matches the file's contents. */
+function fileHasCutLines(file: ReviewRenderableFile): boolean {
+  let cut = cutFiles.get(file);
+  if (cut === undefined) {
+    cut = [...file.additionLines, ...file.deletionLines].some(
+      (line) => cutLineNoteStart(line.replace(/\n$/, "")) !== null,
+    );
+    cutFiles.set(file, cut);
+  }
+  return cut;
+}
 
 /** The new file's lines, or null when they no longer belong to this patch. */
 export function pullRequestContextLines(

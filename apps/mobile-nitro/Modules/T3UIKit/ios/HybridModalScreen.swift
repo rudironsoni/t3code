@@ -37,6 +37,9 @@ final class HybridModalScreen: HybridModalScreenSpec {
     }
   }
 
+  /// Only Android sheets shrink to their content.
+  var fitsContent = false
+
   var blocksDismissal = false {
     didSet { container.isModalInPresentation = blocksDismissal }
   }

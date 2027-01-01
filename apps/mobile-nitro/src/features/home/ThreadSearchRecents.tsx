@@ -24,9 +24,7 @@ export function ThreadSearchRecents(props: {
   const insets = useSafeArea("top", "left", "right");
   const bottomInset = useBottomInset();
   const ios = Platform.OS === "ios";
-  const gutter = ios && !props.sidebarPane ? 30 : 20;
-  const paddingLeft = insets.left + gutter;
-  const paddingRight = insets.right + gutter;
+  const horizontalPadding = ios && !props.sidebarPane ? 30 : 20;
   const color = props.sidebarPane ? theme.drawerForegroundMuted : theme.secondary;
   return (
     <ScrollView
@@ -36,6 +34,8 @@ export function ThreadSearchRecents(props: {
       <ScrollViewContent
         layout={{
           paddingTop: (ios ? insets.top : 0) + 8,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
           paddingBottom: (ios ? bottomInset : 0) + 24,
         }}
       >
@@ -47,8 +47,8 @@ export function ThreadSearchRecents(props: {
                 alignItems: "center",
                 gap: 12,
                 minHeight: 38,
-                paddingLeft,
-                paddingRight,
+                paddingLeft: horizontalPadding,
+                paddingRight: horizontalPadding,
               }}
             >
               <Text fontSize={16} color={color} numberOfLines={1} layout={{ flex: 1 }}>
@@ -61,8 +61,8 @@ export function ThreadSearchRecents(props: {
         <View
           layout={{
             marginTop: 8,
-            paddingLeft,
-            paddingRight,
+            paddingLeft: horizontalPadding,
+            paddingRight: horizontalPadding,
             alignItems: "flex-start",
           }}
         >

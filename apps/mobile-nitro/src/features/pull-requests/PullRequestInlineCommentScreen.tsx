@@ -14,7 +14,8 @@ import { usePullRequestReviewDraft } from "../../state/pullRequestReviewDrafts.t
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { confirmAlert, dismissKeyboard } from "../../ui/uikit.ts";
+import { confirmAlert } from "../../ui/uikit.ts";
+import { useInputSaveLock } from "../../ui/useInputSaveLock.ts";
 import { TextButton } from "../forge/ForgeUI.tsx";
 import { useShortWindow } from "./useShortWindow.ts";
 import { pullRequestTarget } from "./pullRequestDiff.ts";
@@ -44,8 +45,8 @@ export function PullRequestInlineCommentScreen() {
     detailResult._tag === "Failure" && pr === null ? formatQueryError(detailResult.cause) : null;
   const permissions = usePullRequestPermissions(params.environmentId, pr);
   const stale = pr !== null && pr.headSha !== params.headSha;
-  const pending = useRef(false);
-  const [busy, setBusy] = useState(false);
+  const lock = useInputSaveLock();
+  const busy = lock.saving;
   // The keyboard covers the button there, so a phone held landscape can save from the bar too.
   const savesFromBar = useShortWindow();
   const field = usePullRequestMarkdownField({
@@ -56,6 +57,7 @@ export function PullRequestInlineCommentScreen() {
     label: m(msg("Review comment")),
     ready: store.ready,
     busy,
+    lock,
     text: body,
     onChangeText: setBody,
   });
@@ -83,7 +85,7 @@ export function PullRequestInlineCommentScreen() {
     const unsubscribe = navigation.addListener("beforeRemove", (event) => {
       if (leaving.current) return;
       event.preventDefault();
-      if (asking || pending.current) return;
+      if (asking || busy) return;
       asking = true;
       void confirmAlert({
         title: mNow(msg("Discard comment?")),
@@ -105,13 +107,12 @@ export function PullRequestInlineCommentScreen() {
       };
       navigation.setOptions(cleared);
     };
-  }, [hasUnsavedText, navigation]);
+  }, [busy, hasUnsavedText, navigation]);
 
   const save = async () => {
-    if (pending.current || !canSave) return;
-    pending.current = true;
-    dismissKeyboard();
-    setBusy(true);
+    if (!canSave) return;
+    const text = lock.begin(field.inputProps.ref.current, body);
+    if (text === null) return;
     store.update((draft) => ({
       ...draft,
       comments: [
@@ -124,14 +125,13 @@ export function PullRequestInlineCommentScreen() {
           ...(params.startPosition ? { startPosition: params.startPosition } : {}),
           headSha: params.headSha,
           code: params.code,
-          body,
+          body: text,
         },
       ],
     }));
     // false when the write failed; the store's error says why.
     const written = await store.flush();
-    pending.current = false;
-    setBusy(false);
+    lock.end();
     if (!written) return;
     leaving.current = true;
     if (navigation.isFocused()) navigation.goBack();

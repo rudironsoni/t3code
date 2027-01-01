@@ -1,5 +1,5 @@
 import type { DiffReviewFile } from "./diffReviewComment.ts";
-import { GIT_IGNORED_WHITESPACE } from "./diffWhitespace.ts";
+import { GIT_IGNORED_WHITESPACE } from "./whitespaceChanges.ts";
 
 // Mirrors Pierre's splitFileContents so line counts match its hydration.
 function splitDiffFileLines(contents: string): ReadonlyArray<string> {

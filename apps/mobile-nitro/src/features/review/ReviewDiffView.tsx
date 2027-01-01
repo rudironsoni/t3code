@@ -19,10 +19,10 @@ import {
 
 import { resolveCodeSurfaceMetrics } from "../../state/preferences.logic.ts";
 import { useAppearanceTypography } from "../../ui/fonts.ts";
+import { useNativeReviewDiffTheme } from "./useDiffColors.ts";
 import { useTheme } from "../../ui/theme.ts";
 import {
   createNativeReviewDiffStyle,
-  createNativeReviewDiffTheme,
   NATIVE_REVIEW_DIFF_CONTENT_WIDTH,
   NATIVE_REVIEW_DIFF_ROW_HEIGHT,
   type NativeReviewDiffData,
@@ -153,6 +153,8 @@ export function ReviewDiffView(
     readonly data: NativeReviewDiffData;
     /** A new key drops the drawn rows and scrolls back to the top. */
     readonly contentResetKey: string;
+    /** A new key drops cached syntax tokens without resetting rows or scroll position. */
+    readonly tokensKey?: string;
     readonly collapsedFileIds: ReadonlyArray<string>;
     readonly viewedFileIds: ReadonlyArray<string>;
     /** Rows drawn as selected, such as a review comment's range. */
@@ -198,10 +200,8 @@ export function ReviewDiffView(
       ),
     [props.data.rows],
   );
-  const themeJson = useMemo(
-    () => JSON.stringify(createNativeReviewDiffTheme(theme, dark)),
-    [theme, dark],
-  );
+  const diffTheme = useNativeReviewDiffTheme();
+  const themeJson = useMemo(() => JSON.stringify(diffTheme), [diffTheme]);
   const styleJson = useMemo(() => {
     const style = createNativeReviewDiffStyle(props.wordWrap, {
       codeFontSize: typography.appearance.codeFontSize,
@@ -230,7 +230,7 @@ export function ReviewDiffView(
     [collapsedFileIdsKey],
   );
   // Like apps/mobile's, tokens follow the content, the color scheme and the row set.
-  const tokensResetKey = `${props.contentResetKey}:${scheme}:${props.data.files.length}:${props.data.rows.length}`;
+  const tokensResetKey = `${props.contentResetKey}:${scheme}:${props.data.files.length}:${props.data.rows.length}:${props.tokensKey ?? ""}`;
   const highlighting = useNativeReviewDiffHighlighting({
     files: props.data.files,
     rows: props.data.rows,

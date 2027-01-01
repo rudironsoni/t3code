@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { executeAtomQuery, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { PullRequestDetail } from "@t3tools/contracts/pullRequest";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useCallback, useMemo, useState } from "react";
@@ -13,6 +13,7 @@ import {
   formatQueryError,
   pullRequests,
 } from "../../state/forge.ts";
+import { preferencesAtom } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import {
   getCachedPullRequestDiffPages,
@@ -73,10 +74,11 @@ export function usePullRequestDiff(params: PullRequestDiffParams) {
     return page ? retainPullRequestDiffPage(loaded, cursor, page) : loaded;
   }, [cursor, key, page, state.key, state.pages]);
   if (state.key !== key || state.pages !== pages) setState({ key, cursor, pages });
+  const ignoreWhitespace = useAtomValue(preferencesAtom, (p) => p.diffIgnoreWhitespace);
   const parsed = useMemo(() => {
-    const diff = getCachedPullRequestDiffPages(pages, key, m, locale);
-    return withWithheldFiles(diff, NO_LOADS, false, key, m, locale);
-  }, [key, pages, m, locale]);
+    const diff = getCachedPullRequestDiffPages(pages, key, m, locale, ignoreWhitespace);
+    return withWithheldFiles(diff, NO_LOADS, false, key, m, locale, ignoreWhitespace);
+  }, [key, pages, m, locale, ignoreWhitespace]);
   const nextCursor = pages.at(-1)?.result.nextCursor ?? null;
   const pending = result.waiting || result._tag === "Initial";
   const error = result._tag === "Failure" ? formatQueryError(result.cause) : null;
@@ -86,11 +88,16 @@ export function usePullRequestDiff(params: PullRequestDiffParams) {
   }, [cursor, error, key, nextCursor, pages, pending]);
   /** Reads only the page that failed again. Apart from `loadMore`, which screens call on their own. */
   const retry = useCallback(() => appAtomRegistry.refresh(pageAtom), [pageAtom]);
-  const refresh = useCallback(() => {
+  /** Resolves once the first page was read again, also when that failed. */
+  const refresh = useCallback(async () => {
     setState({ key, cursor: null, pages: NO_PAGES });
     appAtomRegistry.refresh(pullRequests.diff(target));
     // The viewed marks shown beside these files may predate the change being reloaded.
     appAtomRegistry.refresh(pullRequests.filesViewed(pullRequestTarget(params)));
+    await executeAtomQuery(appAtomRegistry, pullRequests.diff(target), {
+      reportFailure: false,
+      reportDefect: false,
+    });
   }, [key, params, target]);
   return useMemo(
     () => ({
@@ -142,9 +149,10 @@ export function usePullRequestFilesViewed(params: PullRequestParams, pr: PullReq
     },
     [presses, reads, server],
   );
+  const canToggle = supported && allowed && server !== null;
   const toggle = useCallback(
     async (path: string) => {
-      if (!supported || !allowed || server === null) return;
+      if (!canToggle) return;
       const press: ViewedPress = { viewed: !isViewed(path), readsAtWrite: undefined };
       setState((current) => ({
         key,
@@ -169,13 +177,13 @@ export function usePullRequestFilesViewed(params: PullRequestParams, pr: PullReq
       });
       appAtomRegistry.refresh(pullRequests.filesViewed(target));
     },
-    [allowed, isViewed, key, server, supported, target],
+    [canToggle, isViewed, key, target],
   );
   /** Whether this screen marked or unmarked the file, whatever the host says since. */
   const toggledHere = useCallback((path: string) => presses?.has(path) === true, [presses]);
   return useMemo(
-    () => ({ supported: supported && allowed, isViewed, toggledHere, toggle, error }),
-    [allowed, error, isViewed, supported, toggle, toggledHere],
+    () => ({ supported: supported && allowed, canToggle, isViewed, toggledHere, toggle, error }),
+    [allowed, canToggle, error, isViewed, supported, toggle, toggledHere],
   );
 }
 

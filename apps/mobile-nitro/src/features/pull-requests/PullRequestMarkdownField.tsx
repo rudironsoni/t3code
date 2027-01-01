@@ -7,6 +7,7 @@ import { Text, TextInput, View } from "nitro-ui-renderer";
 import { useMessages } from "../../i18n/messages.ts";
 import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
 import { useTheme } from "../../ui/theme.ts";
+import type { useInputSaveLock } from "../../ui/useInputSaveLock.ts";
 import { ForgeChangeRequest, ForgeMarkdown } from "../forge/ForgeMarkdown.tsx";
 import { useShortWindow } from "./useShortWindow.ts";
 import {
@@ -33,6 +34,8 @@ export function usePullRequestMarkdownField(input: {
   /** False until the saved draft or the host's copy is read. */
   readonly ready: boolean;
   readonly busy: boolean;
+  /** Holds the input while a save that closes the screen runs. */
+  readonly lock?: ReturnType<typeof useInputSaveLock>;
   readonly text: string;
   readonly onChangeText: (text: string) => void;
 }) {
@@ -56,12 +59,14 @@ export function usePullRequestMarkdownField(input: {
     pr: input.pr,
     text: input.text,
     ready: input.ready,
+    busy: input.busy,
     previewing,
     setPreviewing,
     completions,
     dictation,
     inputProps: {
       ...inputProps,
+      ...input.lock?.inputProps,
       onTextChanged: (change: Parameters<typeof inputProps.onTextChanged>[0]) => {
         dictation.trackSelection(change);
         inputProps.onTextChanged(change);
@@ -113,7 +118,7 @@ export function PullRequestMarkdownField(props: {
         <DictationButtons dictation={field.dictation} />
       </View>
       {field.previewing ? null : (
-        <PullRequestCompletionSuggestions completions={field.completions} />
+        <PullRequestCompletionSuggestions completions={field.completions} disabled={field.busy} />
       )}
       <View
         style={{ background: theme.groupedCard, cornerRadius: 20 }}

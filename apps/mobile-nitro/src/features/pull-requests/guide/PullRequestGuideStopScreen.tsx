@@ -6,8 +6,7 @@ import {
 } from "@t3tools/client-runtime/diff-review-comment";
 import { buildAskAboutGuideStopHandoff } from "@t3tools/client-runtime/pull-request-handoff";
 import {
-  excerptRows,
-  fileDiffRows,
+  fileDiffExcerpt,
   guideDiffFiles,
   letterStopNotes,
   reviewGuideState,
@@ -146,7 +145,7 @@ export function PullRequestGuideStopScreen() {
   const pickedRows =
     picked === null || !pickedExcerpt || !pickedFile || stale
       ? []
-      : excerptRows(fileDiffRows(pickedFile), pickedExcerpt).slice(
+      : fileDiffExcerpt(pickedFile, pickedExcerpt).rows.slice(
           Math.min(picked.anchor, picked.end),
           Math.max(picked.anchor, picked.end) + 1,
         );
@@ -302,7 +301,7 @@ export function PullRequestGuideStopScreen() {
               <CodeExcerpt
                 path={excerpt.path}
                 range={`${excerpt.start}–${excerpt.end}`}
-                rows={file ? excerptRows(fileDiffRows(file), excerpt) : []}
+                rows={file ? fileDiffExcerpt(file, excerpt).rows : []}
                 picked={
                   picked?.excerpt === key
                     ? {

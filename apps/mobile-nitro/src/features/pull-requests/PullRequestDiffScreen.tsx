@@ -28,6 +28,7 @@ import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navi
 import { View } from "nitro-ui-renderer";
 
 import { m as mNow, useLocale, useMessages } from "../../i18n/messages.ts";
+import { usePullRefresh } from "../../lib/usePullRefresh.ts";
 import {
   SplitInspector,
   type SplitInspectorConfig,
@@ -51,7 +52,6 @@ import {
   type ReviewDiffScrollTarget,
   ReviewDiffView,
 } from "../review/ReviewDiffView.tsx";
-import { hideReviewWhitespaceChanges } from "../review/reviewModel.ts";
 import {
   pullRequestTarget,
   usePullRequestDiff,
@@ -131,31 +131,34 @@ export function PullRequestDiffScreen() {
   const wordWrap = wordWrapOverride ?? defaultWordWrap;
   const setWordWrap = (update: (current: boolean) => boolean) =>
     setWordWrapOverride((current) => update(current ?? defaultWordWrap));
-  const hideWhitespace = useAtomValue(preferencesAtom, (p) => p.pullRequestHideWhitespace);
+  const hideWhitespace = useAtomValue(preferencesAtom, (p) => p.diffIgnoreWhitespace);
   const hideTests = useAtomValue(preferencesAtom, (p) => p.pullRequestHideTestFiles);
   const layout = useAtomValue(preferencesAtom, (p) => p.pullRequestDiffLayout);
   const splitAvailable = useSplitDiffAvailable();
   const splitLayout = splitAvailable && layout === "split";
   const [folds, setFolds] = useState(EMPTY_PULL_REQUEST_DIFF_FOLDS);
+  // The file the diff was opened at stays open, even if its Viewed mark loads late, until marked here.
+  const [markedTargetPath, setMarkedTargetPath] = useState<string | null>(null);
   const [scrollTarget, setScrollTarget] = useState<ReviewDiffScrollTarget | null>(null);
   // The head the shown diff was read at; line comments anchor to it, as in apps/mobile.
   const scopeKey = pullRequestReviewKey(params);
   const [diffHead, setDiffHead] = useState({ scopeKey, sha: detail?.headSha ?? null });
-  if (diffHead.scopeKey !== scopeKey || (diffHead.sha === null && detail?.headSha))
+  if (diffHead.scopeKey !== scopeKey) {
     setDiffHead({ scopeKey, sha: detail?.headSha ?? null });
+    setFolds(EMPTY_PULL_REQUEST_DIFF_FOLDS);
+    setMarkedTargetPath(null);
+  } else if (diffHead.sha === null && detail?.headSha) {
+    setDiffHead({ scopeKey, sha: detail.headSha });
+  }
   const staleDiff = Boolean(
     !commit && diffHead.sha && detail?.headSha && diffHead.sha !== detail.headSha,
   );
   const contentKey = `pr:${params.repository}:${params.number}:${commit ?? "all"}:${hideWhitespace ? "w" : ""}`;
   const linesScope = `${contentKey}:${commit ?? diffHead.sha ?? ""}`;
-  const shown = useMemo(
-    () => (hideWhitespace ? hideReviewWhitespaceChanges(filter.parsed) : filter.parsed),
-    [hideWhitespace, filter.parsed],
-  );
   const context = usePullRequestDiffContext({
     params,
     source: diff.parsed,
-    shown,
+    shown: filter.parsed,
     scope: linesScope,
   });
   const { parsed } = context;
@@ -196,26 +199,27 @@ export function PullRequestDiffScreen() {
     permissions.canInlineComment && !commit && !staleDiff && !diff.pending && diff.error === null;
   const canCommentOnRange = canCommentOnDiff && detail?.capabilities.review.rangeComment === true;
 
-  const reload = () => {
+  const reload = async () => {
     if (resetOnReload) navigation.setParams(resetOnReload);
     // The host keeps each file's revision for a while and would answer a changed file as viewed.
-    void runAtomCommand(
+    await runAtomCommand(
       appAtomRegistry,
       pullRequests.invalidate,
       { environmentId: pullRequest.environmentId, input: { reference: pullRequest.input } },
       { reportFailure: false },
-    ).finally(() => {
-      diff.refresh();
-      appAtomRegistry.refresh(pullRequests.activity(pullRequest));
-      // Set with the diff refresh, not before it: until then the old rows are still on screen and
-      // must stay marked stale so a tap cannot anchor a comment to them under the new head.
-      const head = AsyncResult.getOrElse(
-        appAtomRegistry.get(pullRequests.detail(pullRequest)),
-        () => null,
-      )?.headSha;
-      setDiffHead({ scopeKey, sha: head ?? null });
-    });
+    );
+    const refreshed = diff.refresh();
+    appAtomRegistry.refresh(pullRequests.activity(pullRequest));
+    // Set with the diff refresh, not before it: until then the old rows are still on screen and
+    // must stay marked stale so a tap cannot anchor a comment to them under the new head.
+    const head = AsyncResult.getOrElse(
+      appAtomRegistry.get(pullRequests.detail(pullRequest)),
+      () => null,
+    )?.headSha;
+    setDiffHead({ scopeKey, sha: head ?? null });
+    await refreshed;
   };
+  const pull = usePullRefresh(reload);
   const commentOnLines = (
     path: string,
     lines: NonNullable<ReturnType<typeof selectedLineEnds>>,
@@ -230,15 +234,18 @@ export function PullRequestDiffScreen() {
     }
     if (!canCommentOnDiff) return;
     const range = diffLineRange(lines.first, lines.last);
-    const fileIn = (source: typeof shown) =>
-      source.kind === "files" ? source.files.find((file) => file.path === path) : undefined;
-    const file = fileIn(diff.parsed);
-    const shownFile = fileIn(shown);
-    if (range === null || file === undefined || shownFile === undefined) return;
-    // The host knows the lines as sent; only a line whitespace hiding re-paired needs the shown file.
+    const file =
+      diff.parsed.kind === "files"
+        ? diff.parsed.files.find((entry) => entry.path === path)
+        : undefined;
+    if (range === null || file === undefined) return;
+    // The host knows the lines as sent; only a line whitespace hiding re-paired needs the shown hunks.
     const anchor =
-      resolveDiffReviewAnchor(diffReviewFile(file), range, canCommentOnRange) ??
-      resolveDiffReviewAnchor(diffReviewFile(shownFile), range, canCommentOnRange);
+      resolveDiffReviewAnchor(
+        diffReviewFile({ ...file, hunks: file.hostHunks ?? file.hunks }),
+        range,
+        canCommentOnRange,
+      ) ?? resolveDiffReviewAnchor(diffReviewFile(file), range, canCommentOnRange);
     if (anchor === null) {
       alert(
         mNow(msg("Can't comment on this line")),
@@ -283,11 +290,16 @@ export function PullRequestDiffScreen() {
   const needsTargetPage = targetPath === null ? linkAnchor?.kind === "diff" : target === undefined;
   const { loadMore } = diff;
   const viewedIds = data.files.filter((file) => viewed.isViewed(file.path)).map((file) => file.id);
+  const startsFolded = useAtomValue(preferencesAtom, (p) => p.diffFilesCollapsed);
+  const heldOpenPath = target?.path === markedTargetPath ? null : target?.path;
   const isCollapsed = (file: { readonly id: string; readonly path: string }) => {
     const group = isTestChangedFile(file.path) ? folds.test : folds.source;
-    // The file the reader came for opens even when it is viewed.
-    const viewedElsewhere = file.id !== target?.id && viewedIds.includes(file.id);
-    return isFileDiffCollapsed(file.id, group.override, group.choices, viewedElsewhere);
+    return isFileDiffCollapsed(
+      file.path,
+      group.override,
+      group.choices,
+      file.path !== heldOpenPath && (startsFolded || viewedIds.includes(file.id)),
+    );
   };
   const collapsedIds = data.files.filter(isCollapsed).map((file) => file.id);
   const allCollapsed = data.files.length > 0 && collapsedIds.length === data.files.length;
@@ -297,7 +309,7 @@ export function PullRequestDiffScreen() {
     if (path === undefined) return;
     setFolds((current) =>
       withPullRequestDiffFold(current, isTestChangedFile(path), (choices) =>
-        withFileDiffFold(choices, fileId, collapsed),
+        withFileDiffFold(choices, path, collapsed),
       ),
     );
   };
@@ -319,7 +331,7 @@ export function PullRequestDiffScreen() {
           ? {
               shownKeys: data.files
                 .filter((file) => isTestChangedFile(file.path))
-                .map((file) => file.id),
+                .map((file) => file.path),
             }
           : null,
       ),
@@ -380,6 +392,19 @@ export function PullRequestDiffScreen() {
   const stayAtFile = () => {
     if (selectedFileId) showRow({ id: `${selectedFileId}:header`, fileId: selectedFileId });
   };
+  // Hiding whitespace gives the files new ids, so the one to stay at is looked up by its path.
+  const [stayAfter, setStayAfter] = useState<{
+    readonly path: string;
+    readonly hideWhitespace: boolean;
+  } | null>(null);
+  if (stayAfter?.hideWhitespace === hideWhitespace) {
+    setStayAfter(null);
+    const file = data.files.find((entry) => entry.path === stayAfter.path);
+    if (file) {
+      setSelectedFileId(file.id);
+      showRow({ id: `${file.id}:header`, fileId: file.id });
+    }
+  }
   const scrollToChangedFile = (fileId: string) => {
     setSelectedFileId(fileId);
     showRow({ id: `${fileId}:header`, fileId });
@@ -519,10 +544,12 @@ export function PullRequestDiffScreen() {
     ? {
         onToggleViewedFile: (fileId: string) => {
           const file = data.files.find((entry) => entry.id === fileId);
-          if (file === undefined) return;
+          if (file === undefined || !viewed.canToggle) return;
           dropFocus();
-          // Marking a file viewed closes it, as on the host.
-          foldFile(fileId, undefined);
+          // Marking a file viewed closes it, as on the host, and unmarking opens it again.
+          const opens = startsFolded && viewedIds.includes(fileId);
+          foldFile(fileId, opens ? false : undefined);
+          if (file.path === target?.path) setMarkedTargetPath(file.path);
           void viewed.toggle(file.path);
         },
       }
@@ -555,7 +582,7 @@ export function PullRequestDiffScreen() {
               ? []
               : [{ id: "files", title: m(msg("Jump to file")), systemImage: "list.bullet" }]),
           ],
-          onSelect: (id) => (id === "reload" ? reload() : jumpToFile()),
+          onSelect: (id) => (id === "reload" ? void reload() : jumpToFile()),
         }}
         filters={{
           items: [
@@ -610,9 +637,11 @@ export function PullRequestDiffScreen() {
             if (id === "files") jumpToFile();
             else if (id === "word-wrap") setWordWrap((wrap) => !wrap);
             else if (id === "fold-all") toggleAllFiles();
-            else if (id === "whitespace")
-              void savePreferences({ pullRequestHideWhitespace: !hideWhitespace }).then(stayAtFile);
-            else if (id === "layout:stacked" || id === "layout:split") {
+            else if (id === "whitespace") {
+              const path = data.files.find((file) => file.id === selectedFileId)?.path;
+              setStayAfter(path ? { path, hideWhitespace: !hideWhitespace } : null);
+              void savePreferences({ diffIgnoreWhitespace: !hideWhitespace });
+            } else if (id === "layout:stacked" || id === "layout:split") {
               void savePreferences({
                 pullRequestDiffLayout: id === "layout:split" ? "split" : "stacked",
               }).then(stayAtFile);
@@ -653,7 +682,8 @@ export function PullRequestDiffScreen() {
             onPressLine={pressLine}
             onPressNotice={context.press}
             onToggleComment={openComment}
-            onPullToRefresh={reload}
+            refreshing={pull.refreshing}
+            onPullToRefresh={pull.onRefresh}
           />
         ) : (
           <ReviewDiffView
@@ -682,7 +712,8 @@ export function PullRequestDiffScreen() {
               context.press(fileId, rowId);
             }}
             onToggleComment={openComment}
-            onPullToRefresh={reload}
+            refreshing={pull.refreshing}
+            onPullToRefresh={pull.onRefresh}
           />
         )}
         {searching?.bar}

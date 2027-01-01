@@ -1,6 +1,5 @@
 import { useAndroidFloatingTabs } from "../settings/appearance/AppearancePreferencesProvider";
 import { type ReactNode, use, useRef, useState } from "react";
-import { useKeyboardState } from "react-native-keyboard-controller";
 import { Platform, View } from "react-native";
 import { part, plural, useGT } from "gt-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,6 +11,7 @@ import {
   useNativeLayoutMetrics,
   useNativeColumnLayoutMetrics,
 } from "../../native/native-layout-metrics";
+import { usePageKeyboardHeight } from "../keyboard/usePageKeyboardHeight";
 import { workspaceSearchBottomClearance } from "../layout/workspace/workspace-tabs-state";
 import { usePhoneSidebarBarTop } from "../layout/workspace/useSystemWorkspaceTabBar";
 import {
@@ -49,7 +49,7 @@ export function ThreadUndoNotice(props: {
   const workspace = useWorkspaceTabControls();
   const threadsTab = useWorkspaceTabsSelector((state) => state.tabs.threads);
   const deviceType = useDeviceType();
-  const windowKeyboardHeight = useKeyboardState((keyboard) => keyboard.height);
+  const windowKeyboardHeight = usePageKeyboardHeight();
   const fabTop = use(FabTopContext);
   const hasSelectionBar = props.selectionBar !== undefined && props.selectionBar !== null;
   const phoneSidebar =
@@ -73,8 +73,8 @@ export function ThreadUndoNotice(props: {
   const workspacePadding =
     useDuoBottomBarInset() === undefined
       ? deviceType === "phone" && keyboardHeight === 0
-        ? // A native tab reports no bottom inset, but the clearance above its bar includes one.
-          Math.min(32, safeBottom)
+        ? // The compact workspace zeroes `insets.bottom` for its content; the clearance has the real one.
+          Math.min(32, rootMetrics?.safeArea.bottom ?? insets.bottom)
         : 16
       : 8;
   // Replacing a notice must also cancel the native gesture tracking the old one.
@@ -86,6 +86,8 @@ export function ThreadUndoNotice(props: {
   const foldedResting =
     rootMetrics?.hasHinge &&
     rootMetrics.horizontalSizeClass === "compact" &&
+    // Without the rail the tabs run along the bottom, where level with them means behind them.
+    rootMetrics.verticalBarEdge !== "none" &&
     threadsTab?.searchMode === "resting";
   // The workspace reserves its tab bar on top of the keyboard, but the keyboard covers that bar.
   const coveredBar = rootMetrics?.hasHinge ? 0 : keyboardHeight;

@@ -235,7 +235,6 @@ const needsYouSources = (snapshots: ReadonlyArray<WorkflowRunsSnapshot>, workflo
     )["needs-you"].filter((node) => workflow === null || workflowRunInvolves(node, workflow)),
   }));
 
-/** The Workflows tab: what waits on you first, in every environment this device is connected to. */
 export function SettingsWorkflowsRouteScreen() {
   const gt = useGT();
   return (
@@ -245,6 +244,7 @@ export function SettingsWorkflowsRouteScreen() {
   );
 }
 
+/** The Workflows tab: what waits on you first, in every environment this device is connected to. */
 export function WorkflowsScreen() {
   const navigation = useNavigation();
   const { environments, isReady } = useEnvironments();

@@ -5,10 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
-import android.text.TextUtils
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -53,6 +51,8 @@ class T3ReviewDiffView(context: Context) : FrameLayout(context) {
   private var collapsedFileIds: Set<String> = emptySet()
   private var viewedFileIds: Set<String> = emptySet()
   private var selectedRowIds: Set<String> = emptySet()
+  private var appearanceScheme = "light"
+  private var themeJson: String? = null
   private var collapsedCommentIds: Set<String> = emptySet()
   private var initialRowIndex = -1
   private var pendingInitialScroll = false
@@ -144,12 +144,20 @@ class T3ReviewDiffView(context: Context) : FrameLayout(context) {
   }
 
   fun setAppearanceScheme(value: String) {
-    canvasView.theme = DiffTheme.fallback(value)
+    appearanceScheme = value
+    applyTheme()
   }
 
   fun setThemeJson(value: String) {
     if (value.isBlank()) return
-    canvasView.theme = DiffTheme.fromJson(value, canvasView.theme)
+    themeJson = value
+    applyTheme()
+  }
+
+  // The two props can arrive in either order, so each one applies both.
+  private fun applyTheme() {
+    val fallback = DiffTheme.fallback(appearanceScheme)
+    canvasView.theme = themeJson?.let { DiffTheme.fromJson(it, fallback) } ?: fallback
   }
 
   fun setStyleJson(value: String) {
@@ -795,7 +803,6 @@ private class DiffCanvasView(context: Context) : View(context) {
   private val borderPaint = drawing.borderPaint
   private val textPaint = drawing.textPaint
   private val commentPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
-  private val commentLayouts = mutableMapOf<String, StaticLayout>()
   private val boldTextPaint = drawing.uiPaint
   private val gestureDetector = GestureDetector(
     context,
@@ -839,6 +846,7 @@ private class DiffCanvasView(context: Context) : View(context) {
   private var contentWidthPx = 0
   private val headerPathOffsetsByFileId = mutableMapOf<String, Int>()
   private val headerCounts = FileHeaderCountCache(FILE_HEADER_COUNT_GAP_DP * density)
+  private val commentLayouts = CommentLayoutCache(lineSpacingPx = 2f * density)
   private var lastVisibleRange: Pair<Int, Int>? = null
   private var viewportEventsPaused = true
 
@@ -846,6 +854,7 @@ private class DiffCanvasView(context: Context) : View(context) {
     set(value) {
       field = value
       headerCounts.clear()
+      commentLayouts.clear()
       fileHeaderIndices = indexFileHeaders(value)
       headerPathOffsetsByFileId.keys.retainAll(
         fileHeaderIndices.map { value[it].resolvedFileId }.toSet(),
@@ -910,6 +919,7 @@ private class DiffCanvasView(context: Context) : View(context) {
     set(value) {
       field = value
       headerCounts.clear()
+      commentLayouts.clear()
       drawing.applyFonts(value)
       rebuildOffsets()
     }
@@ -935,7 +945,10 @@ private class DiffCanvasView(context: Context) : View(context) {
 
   override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
     super.onSizeChanged(width, height, oldWidth, oldHeight)
-    if (width != oldWidth && (style.wordWrap || rows.any { it.kind == "comment" })) layoutRows()
+    if (width != oldWidth) {
+      commentLayouts.clear()
+      if (style.wordWrap || rows.any { it.kind == "comment" }) layoutRows()
+    }
     onViewportSizeChanged?.invoke()
     setVerticalOffset(verticalOffset)
     setHorizontalOffset(horizontalOffset)
@@ -1060,7 +1073,6 @@ private class DiffCanvasView(context: Context) : View(context) {
     val intraRowOffset = anchorIndex?.let { max(0, verticalOffset - paddingTop) - rowOffsets[it] } ?: 0
     contentWidthPx = drawing.contentWidth(rows, tokensByRowId, style)
     codeWrap = drawing.codeWrapLayout(rows, tokensByRowId, style, width)
-    commentLayouts.clear()
     rowOffsets = IntArray(rows.size + 1)
     rows.forEachIndexed { index, row ->
       rowOffsets[index + 1] = rowOffsets[index] + rowHeight(row)
@@ -1307,22 +1319,14 @@ private class DiffCanvasView(context: Context) : View(context) {
   }
 
   /** A comment card is as tall as its wrapped text, up to a line limit. */
-  private fun commentLayout(row: DiffRow): StaticLayout = commentLayouts.getOrPut(row.id) {
+  private fun commentLayout(row: DiffRow): StaticLayout {
     drawing.configureUiPaint(
       paint = commentPaint,
       color = theme.text,
       size = style.fileHeaderSubtextFontSizePx,
       weight = style.fileHeaderSubtextFontWeight,
     )
-    val text = row.commentText.trim().ifEmpty { "Comment" }
-    val textWidth = (width - 40 * density).toInt().coerceAtLeast((24 * density).toInt())
-    StaticLayout.Builder.obtain(text, 0, text.length, commentPaint, textWidth)
-      .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-      .setIncludePad(false)
-      .setLineSpacing(2 * density, 1f)
-      .setMaxLines(COMMENT_MAX_LINES)
-      .setEllipsize(TextUtils.TruncateAt.END)
-      .build()
+    return commentLayouts.get(row, commentPaint, max(width - 40f * density, 24f * density))
   }
 
   private fun drawCommentRow(canvas: Canvas, row: DiffRow, top: Int, bottom: Int) {
@@ -1369,7 +1373,7 @@ private class DiffCanvasView(context: Context) : View(context) {
     )
     if (!collapsed) {
       val layout = commentLayout(row)
-      commentPaint.color = theme.text
+      layout.paint.color = theme.text
       canvas.save()
       canvas.translate(cardRect.left + 12f * density, cardRect.top + 32f * density)
       layout.draw(canvas)
@@ -1551,9 +1555,8 @@ private fun centeredBaseline(top: Int, bottom: Int, paint: Paint): Float {
   return (top + bottom) / 2f - (metrics.ascent + metrics.descent) / 2f
 }
 
-private const val ELLIPSIZE_MAX_CHARS = 500
+internal const val ELLIPSIZE_MAX_CHARS = 500
 private const val FILE_HEADER_COUNT_GAP_DP = 4f
-private const val COMMENT_MAX_LINES = 6
 
 private fun ellipsize(value: String, paint: Paint, width: Float): String {
   val truncated = value.length > ELLIPSIZE_MAX_CHARS
@@ -1566,7 +1569,7 @@ private fun ellipsize(value: String, paint: Paint, width: Float): String {
   return text.substring(0, end) + suffix
 }
 
-private fun surrogateSafeEnd(value: String, end: Int): Int {
+internal fun surrogateSafeEnd(value: String, end: Int): Int {
   val splitsPair = end in 1 until value.length &&
     Character.isSurrogatePair(value[end - 1], value[end])
   return if (splitsPair) end - 1 else end

@@ -20,12 +20,10 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme } from "../../ui/theme.ts";
 import { LoadMoreFiles } from "./PullRequestUI.tsx";
-import {
-  createNativeReviewDiffTheme,
-  type NativeReviewDiffData,
-} from "../review/nativeReviewDiffAdapter.ts";
+import type { NativeReviewDiffData } from "../review/nativeReviewDiffAdapter.ts";
 import type { NativeReviewDiffRow } from "../review/nativeReviewDiffTypes.ts";
 import type { ReviewDiffScrollTarget } from "../review/ReviewDiffView.tsx";
+import { useDiffCountColors, useNativeReviewDiffTheme } from "../review/useDiffColors.ts";
 import { useScreenSize } from "../thread/embedWidth.ts";
 
 const MIN_SPLIT_WIDTH = 640;
@@ -79,13 +77,9 @@ const SplitDiffContext = createContext<SplitDiffState>({
   onLoadMore: () => {},
 });
 
-function useDiffColors() {
-  const theme = useTheme();
-  return useMemo(() => createNativeReviewDiffTheme(theme, theme.appearance === "dark"), [theme]);
-}
-
 function FileHeader(props: Rows["file"]) {
   const theme = useTheme();
+  const countColors = useDiffCountColors();
   const diff = useContext(SplitDiffContext);
   const { row, collapsed, viewed } = props;
   const fileId = row.fileId ?? "";
@@ -121,10 +115,10 @@ function FileHeader(props: Rows["file"]) {
         >
           {row.previousPath ? `${row.previousPath} → ${row.filePath ?? ""}` : (row.filePath ?? "")}
         </Text>
-        <Text fontSize={12} fontWeight="semibold" color={theme.online}>
+        <Text fontSize={12} fontWeight="semibold" color={countColors.added}>
           {`+${row.additions ?? 0}`}
         </Text>
-        <Text fontSize={12} fontWeight="semibold" color={theme.danger}>
+        <Text fontSize={12} fontWeight="semibold" color={countColors.removed}>
           {`−${row.deletions ?? 0}`}
         </Text>
       </Pressable>
@@ -178,7 +172,7 @@ function LineCell(props: {
   readonly numberWidth: number;
 }) {
   const theme = useTheme();
-  const colors = useDiffColors();
+  const colors = useNativeReviewDiffTheme();
   const typography = useAppearanceTypography();
   const metrics = resolveCodeSurfaceMetrics(typography.appearance.codeFontSize);
   const diff = useContext(SplitDiffContext);
@@ -380,6 +374,7 @@ export function SplitDiffView(
     readonly extraBottomInset: number;
     /** Null when every file is loaded. */
     readonly more: { readonly busy: boolean; readonly error: string | null } | null;
+    readonly refreshing: boolean;
     readonly onPullToRefresh: () => void;
   },
 ) {
@@ -438,7 +433,7 @@ export function SplitDiffView(
           right: insets.right,
           bottom: bottomPadding,
         }}
-        refreshControl={{ refreshing: false, onRefresh: props.onPullToRefresh }}
+        refreshControl={{ refreshing: props.refreshing, onRefresh: props.onPullToRefresh }}
         // The list scrolls when its anchor changes, so asking for the same row again nudges it.
         {...(scrollTarget && place
           ? {

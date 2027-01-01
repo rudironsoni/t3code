@@ -77,6 +77,8 @@ export interface SheetSplitNavigationOptions extends SplitNavigationOptions {
   readonly blocksDismissal?: boolean | undefined;
   /** A sheet's heights as fractions of the largest, smallest first; 1 is full height. */
   readonly sheetDetents?: readonly number[];
+  /** On Android, the sheet is only as tall as its page when that is shorter. */
+  readonly sheetFitsContent?: boolean;
   /**
    * An iOS `fullScreenModal` root's handler for its native close button, in place of closing it:
    * nothing else dismisses that presentation natively, so the screen can ask first. Android
@@ -479,6 +481,16 @@ function SheetSplitNavigator({
     setMountedInspector(nextMountedInspector);
   }
 
+  // Android's empty detail has no button for a hidden sidebar, and the tab bar hides with it.
+  const sidebarStranded =
+    Platform.OS === "android" &&
+    rootDetailKey === null &&
+    !splitLayout.isCollapsed &&
+    splitLayout.displayMode === "detailOnly";
+  useLayoutEffect(() => {
+    if (sidebarStranded) split.showSidebar();
+  }, [split, sidebarStranded]);
+
   const showSidebar = useCallback(() => split.showSidebar(), [split]);
   const hideSidebar = useCallback(() => split.hideSidebar(), [split]);
   const showInspector = useCallback(() => {
@@ -787,6 +799,7 @@ function SheetSplitNavigator({
                 blocksDismissal={options.blocksDismissal}
                 presentation={options.presentation ?? "formSheet"}
                 detents={options.sheetDetents ?? []}
+                fitsContent={options.sheetFitsContent === true}
                 onDismiss={closeRequest ?? (() => dismissGroup(root.key))}
               >
                 {sheetStackOf(routes)}

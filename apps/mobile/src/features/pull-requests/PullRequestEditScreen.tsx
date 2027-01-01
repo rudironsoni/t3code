@@ -1,4 +1,5 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { isPullRequestEditValueValid } from "@t3tools/client-runtime/pull-request-editing";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { pullRequestReviewKey } from "@t3tools/client-runtime/pull-request-review-drafts";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
@@ -106,7 +107,7 @@ export function PullRequestEditScreen({ route }: StaticScreenProps<PullRequestEd
                 },
               )}.`;
   const unchanged = draft === null || draft === original;
-  const invalid = params.field === "title" && value.trim().length === 0;
+  const invalid = !isPullRequestEditValueValid(params.field, value);
   const save = async () => {
     if (!allowed || unchanged || invalid || markdown.blocksSubmission || inFlight.current) return;
     inFlight.current = true;

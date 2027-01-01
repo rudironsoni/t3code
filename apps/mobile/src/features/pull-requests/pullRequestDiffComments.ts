@@ -18,14 +18,11 @@ const selectionPoint = (line: ReviewRenderableLineRow) =>
     ? { line: line.oldLineNumber, side: "deletions" as const }
     : { line: line.newLineNumber, side: "additions" as const };
 
-/**
- * Where a comment on these lines goes, or null when the host would refuse it. The first file that
- * holds the lines decides, so pass the one the host sent before one with whitespace hidden.
- */
+/** Where a comment on these lines goes, or null when the host would refuse it. */
 export function reviewLinesAnchor(
-  files: ReadonlyArray<
-    Pick<ReviewRenderableFile, "hunks" | "additionLines" | "deletionLines"> | undefined
-  >,
+  file:
+    | Pick<ReviewRenderableFile, "hunks" | "hostHunks" | "additionLines" | "deletionLines">
+    | undefined,
   lines: ReadonlyArray<ReviewRenderableLineRow>,
   ranged: boolean,
 ): Pick<PendingReviewComment, "position" | "startPosition"> | null {
@@ -33,13 +30,11 @@ export function reviewLinesAnchor(
   const last = first && selectionPoint(lines.at(-1)!);
   if (!first?.line || !last?.line || (lines.length > 1 && !ranged)) return null;
   const range = { start: first.line, side: first.side, end: last.line, endSide: last.side };
-  for (const file of files) {
-    if (!file?.hunks) continue;
-    const anchor = resolveDiffReviewAnchor(
-      { ...file, hunks: file.hunks, isPartial: true },
-      range,
-      ranged,
-    );
+  if (!file) return null;
+  // With whitespace hidden, the host still counts a line as changed where the reader sees none.
+  for (const hunks of [file.hostHunks, file.hunks]) {
+    if (!hunks) continue;
+    const anchor = resolveDiffReviewAnchor({ ...file, hunks, isPartial: true }, range, ranged);
     if (anchor) return anchor;
   }
   return null;

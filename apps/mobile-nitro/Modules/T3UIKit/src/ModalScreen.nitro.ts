@@ -18,6 +18,8 @@ export declare class ModalScreen extends View {
   presentation: string;
   /** Sheet heights as fractions of the largest; 1 is the large detent. Empty is large only. */
   detents: number[];
+  /** On Android, a sheet whose page is shorter than `detents` shrinks to it. iOS keeps `detents`. */
+  fitsContent: boolean;
   /**
    * Swiping a sheet down or tapping beside it no longer closes it. On iOS a swipe then calls the
    * `setOnDismiss` listener with the sheet still up, as its close button does.

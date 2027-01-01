@@ -4,7 +4,6 @@ import type { NativeReviewDiffData } from "../review/nativeReviewDiffAdapter";
 import { buildReviewParsedDiff } from "../review/reviewModel";
 import { pullRequestContextLines, withPullRequestDiffContext } from "./pullRequestDiffContext";
 import { annotatePullRequestDiff, reviewLinesAnchor } from "./pullRequestDiffComments";
-import { hidePullRequestWhitespace } from "./pullRequestDiffWhitespace";
 const data: NativeReviewDiffData = {
   rows: [
     { kind: "file", id: "header", fileId: "f", filePath: "a.ts" },
@@ -97,7 +96,7 @@ describe("PR comments in continuous native diffs", () => {
     const lines = source.map((line, index) =>
       index === 1 ? `  ${line}` : index === 10 ? `${line}!` : line,
     );
-    const host = buildReviewParsedDiff(
+    const quiet = buildReviewParsedDiff(
       [
         "diff --git a/a.ts b/a.ts",
         "--- a/a.ts",
@@ -115,9 +114,10 @@ describe("PR comments in continuous native diffs", () => {
         "",
       ].join("\n"),
       "test",
+      undefined,
+      true,
     );
-    const quiet = hidePullRequestWhitespace(host);
-    if (host.kind !== "files" || quiet.kind !== "files") throw new Error("Expected files");
+    if (quiet.kind !== "files") throw new Error("Expected files");
     const contents = pullRequestContextLines(quiet.files[0]!, {
       oldContents: source.join("\n"),
       newContents: lines.join("\n"),
@@ -137,7 +137,7 @@ describe("PR comments in continuous native diffs", () => {
       [12, "line 12"],
     ]);
     const anchor = (from: number, to: number) =>
-      reviewLinesAnchor([host.files[0], quiet.files[0]], rows.slice(from, to), true);
+      reviewLinesAnchor(quiet.files[0], rows.slice(from, to), true);
     expect(anchor(1, 2)).toEqual({ position: { kind: "added", newLine: 2 } });
     expect(anchor(5, 6)).toBeNull();
     expect(anchor(10, 13)).toEqual({

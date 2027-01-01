@@ -15,7 +15,6 @@ import {
 import { T, useGT, useMessages, useLocale, plural, part, select } from "gt-react-native";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { guideFocusedRows } from "@t3tools/client-runtime/review-guide-tour";
-import * as Clipboard from "expo-clipboard";
 import { Button } from "../../components/ui/Button";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
 import { usePullRequestFilesViewed } from "./usePullRequestFilesViewed";
@@ -26,7 +25,6 @@ import {
   handlePullRequestDiffDebugEvent,
   pullRequestDiffInitialPosition,
 } from "./pullRequestDiffDebug";
-import { hidePullRequestWhitespace } from "./pullRequestDiffWhitespace";
 import { PullRequestDiffFindBar, usePullRequestDiffFind } from "./PullRequestDiffFind";
 import { usePullRequestDiffContext } from "./usePullRequestDiffContext";
 import { usePullRequestDiffPreferences } from "./usePullRequestDiffPreferences";
@@ -39,7 +37,7 @@ import {
   type StaticScreenProps,
 } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { RegistryContext } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { pullRequestDiffSectionTitle } from "@t3tools/client-runtime/pull-request-handoff";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
@@ -57,6 +55,8 @@ import { AppBar, type AppBarMenu } from "../../components/ui/AppBar";
 import { useContentTopInset } from "../../components/ui/useBarInset";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ScreenContent } from "../../components/ui/ScreenContent";
+import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
+import { diffFilesCollapsedAtom } from "../../state/diff-preferences";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
 import {
@@ -148,11 +148,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
   const { loadMore } = result;
   const view = usePullRequestDiffPreferences();
   const { ignoreWhitespace } = view;
-  const shownDiff = useMemo(
-    () => (ignoreWhitespace ? hidePullRequestWhitespace(filter.parsed) : filter.parsed),
-    [filter.parsed, ignoreWhitespace],
-  );
-  const context = usePullRequestDiffContext(shownDiff);
+  const context = usePullRequestDiffContext(filter.parsed);
   const { parsed } = context;
   const [commitViewedPaths, setCommitViewedPaths] = useState<ReadonlySet<string>>(() => new Set());
   const permissions = usePullRequestPermissions(route.params, detail.data);
@@ -230,10 +226,9 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
   );
   const lineAnchor = (fileId: string | undefined, lines: typeof selection.lines) => {
     if (!canCommentOnDiff) return null;
-    const files = [result.parsed, shownDiff].map((diff) =>
-      diff.kind === "files" ? diff.files.find((file) => file.id === fileId) : undefined,
-    );
-    return reviewLinesAnchor(files, lines, detail.data?.capabilities.review.rangeComment === true);
+    const file =
+      parsed.kind === "files" ? parsed.files.find((entry) => entry.id === fileId) : undefined;
+    return reviewLinesAnchor(file, lines, detail.data?.capabilities.review.rangeComment === true);
   };
   const commentOnLines = (fileId: string | undefined, lines: typeof selection.lines) => {
     const file =
@@ -287,33 +282,38 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
   const focusedRows = guideFocusedRows(data.rows, targetFile?.id, focus);
   const [folds, setFolds] = useState(EMPTY_PULL_REQUEST_DIFF_FOLDS);
   const [foldScope, setFoldScope] = useState(`${scopeKey}:${commit ?? "all"}`);
-  const [revealedFileId, setRevealedFileId] = useState<string | null>(null);
+  const [revealedPath, setRevealedPath] = useState<string | null>(null);
   if (foldScope !== `${scopeKey}:${commit ?? "all"}`) {
     setFoldScope(`${scopeKey}:${commit ?? "all"}`);
     setFolds(EMPTY_PULL_REQUEST_DIFF_FOLDS);
-    setRevealedFileId(null);
+    setRevealedPath(null);
   }
   const foldFile = (id: string, collapsed: boolean | undefined) => {
     const path = data.files.find((file) => file.id === id)?.path;
     if (path === undefined) return;
     setFolds((current) =>
       withPullRequestDiffFold(current, isTestChangedFile(path), (choices) =>
-        withFileDiffFold(choices, id, collapsed),
+        withFileDiffFold(choices, path, collapsed),
       ),
     );
   };
-  const requestedFileId =
-    (jumpPath ? data.files.find((file) => file.path === jumpPath)?.id : null) ?? null;
+  const requested = jumpPath ? data.files.find((file) => file.path === jumpPath) : undefined;
   // A linked file must stay open if its Viewed response arrives after the first native draw.
-  if (requestedFileId !== revealedFileId) {
-    setRevealedFileId(requestedFileId);
-    if (requestedFileId) foldFile(requestedFileId, false);
+  if ((requested?.path ?? null) !== revealedPath) {
+    setRevealedPath(requested?.path ?? null);
+    if (requested) foldFile(requested.id, false);
   }
+  const startsFolded = useAtomValue(diffFilesCollapsedAtom) ? "folded" : null;
   const viewedIdSet = new Set(viewedIds);
   const collapsedIds = data.files
     .filter((file) => {
       const group = isTestChangedFile(file.path) ? folds.test : folds.source;
-      return isFileDiffCollapsed(file.id, group.override, group.choices, viewedIdSet.has(file.id));
+      return isFileDiffCollapsed(
+        file.path,
+        group.override ?? startsFolded,
+        group.choices,
+        viewedIdSet.has(file.id),
+      );
     })
     .map((file) => file.id);
   // Native scrolls to its first row again when that index changes, and iOS also when a page of files
@@ -459,7 +459,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
           ? {
               shownKeys: data.files
                 .filter((file) => isTestChangedFile(file.path))
-                .map((file) => file.id),
+                .map((file) => file.path),
             }
           : null,
       ),
@@ -495,9 +495,9 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
               title: selection.lines.length === 1 ? gt`Copy line` : gt`Copy lines`,
               icon: "doc.on.doc",
               onPress: () =>
-                void Clipboard.setStringAsync(
-                  selection.lines.map((line) => line.content).join("\n"),
-                ),
+                copyTextWithHaptic(selection.lines.map((line) => line.content).join("\n"), {
+                  target: "diff line",
+                }),
             },
           ]
         : []),
@@ -787,7 +787,9 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
                     const file = data.files.find((file) => file.id === event.nativeEvent.fileId);
                     if (!file || (!commit && !viewed.canToggle)) return;
                     setFocusShown(true);
-                    foldFile(file.id, undefined);
+                    // Unmarking opens a file, also where files start folded.
+                    const opens = startsFolded !== null && viewedIdSet.has(file.id);
+                    foldFile(file.id, opens ? false : undefined);
                     if (commit)
                       setCommitViewedPaths((current) => {
                         const next = new Set(current);

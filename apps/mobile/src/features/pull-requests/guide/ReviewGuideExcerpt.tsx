@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import type { FileDiffMetadata } from "@pierre/diffs";
 import type { PullRequestReviewGuideExcerpt } from "@t3tools/contracts/pullRequestReviewGuide";
-import { excerptRows, fileDiffRows, rowsToPatch } from "@t3tools/client-runtime/review-guide-tour";
+import { fileDiffExcerpt, rowsToPatch } from "@t3tools/client-runtime/review-guide-tour";
 import { AppText as Text } from "../../../components/ui/AppText";
 import { SymbolView } from "../../../components/ui/AppSymbol";
 import { Button } from "../../../components/ui/Button";
@@ -79,7 +79,7 @@ export function ReviewGuideExcerpt({
   });
   const { target } = selection;
   const lineAnchor = (lines: typeof selection.lines) =>
-    canComment ? reviewLinesAnchor([file], lines, rangeComment) : null;
+    canComment ? reviewLinesAnchor(file, lines, rangeComment) : null;
   const commentOnLines = (lines: typeof selection.lines) => {
     const anchor = lineAnchor(lines);
     if (!file || !anchor) return false;
@@ -247,7 +247,7 @@ function excerptPatch(
     return rowsToPatch(
       excerpt.path,
       file.prevName ?? excerpt.path,
-      excerptRows(fileDiffRows(file), excerpt),
+      fileDiffExcerpt(file, excerpt).rows,
     );
   } catch {
     return "";

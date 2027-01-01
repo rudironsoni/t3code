@@ -10,7 +10,7 @@ import {
   threadTitleDeadline,
 } from "@t3tools/client-runtime/state/thread-list";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import * as Dialog from "../../components/ui/Dialog";
@@ -40,6 +40,7 @@ import {
   useThreadGitMenuDefinition,
   type ThreadGitControlsProps,
 } from "./ThreadGitControls";
+import { useThreadServersMenu } from "./useThreadServersMenu";
 
 export function ThreadHeader(props: {
   readonly thread?: EnvironmentThreadShell;
@@ -70,6 +71,13 @@ export function ThreadHeader(props: {
   const gitMenu = useThreadGitMenuDefinition(props.gitControls);
   const terminalMenu = threadTerminalMenu(props.gitControls, m);
   const environmentId = EnvironmentId.make(String(props.gitControls.environmentId));
+  const serversMenu = useThreadServersMenu(
+    {
+      environmentId,
+      threadId: ThreadId.make(props.gitControls.threadId),
+    },
+    terminalMenu !== null,
+  );
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const denied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const thread = !denied && serverConfig ? props.thread : undefined;
@@ -120,6 +128,7 @@ export function ThreadHeader(props: {
       });
     }
     const id = menu.primary;
+    const settle = { title: gt({ context: "verb, thread action" })`Settle`, icon: "checkmark" };
     const action =
       id === "unsnoozeThread"
         ? { title: gt`Wake thread`, icon: "clock" }
@@ -128,8 +137,15 @@ export function ThreadHeader(props: {
               title: gt({ context: "verb, thread action" })`Un-settle`,
               icon: "arrow.uturn.backward",
             }
-          : { title: gt({ context: "verb, thread action" })`Settle`, icon: "checkmark" };
+          : settle;
     titleMenu.push({ id, ...action, onPress: () => void triage[id](thread) });
+    if (menu.settleSnoozed) {
+      titleMenu.push({
+        id: "settleThread",
+        ...settle,
+        onPress: () => void triage.settleThread(thread),
+      });
+    }
   }
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
@@ -175,23 +191,30 @@ export function ThreadHeader(props: {
     });
   }
   const headerGitMenu = props.gitInDock ? null : gitMenu;
-  // Merge back lives only in the Git menu, so it stays in the header when the panel replaces that menu.
-  const mergeBack = props.gitInDock
-    ? gitMenu?.items.filter((item) => item.id === "git-merge-back")
-    : undefined;
-  const activityMenu = mergeBack?.length
+  // Merge back and stopping a dev server live only in the menus the panel replaces, so they stay here.
+  const keptItems = [
+    ...(props.gitInDock
+      ? (gitMenu?.items.filter((item) => item.id === "git-merge-back") ?? [])
+      : []),
+    ...(props.terminalInDock && serversMenu ? [serversMenu] : []),
+  ];
+  const activityMenu = keptItems.length
     ? {
         title: gt`More actions`,
         icon: "ellipsis",
         ...props.activityMenu,
-        items: [...(props.activityMenu?.items ?? []), ...mergeBack],
+        items: [...(props.activityMenu?.items ?? []), ...keptItems],
       }
     : props.activityMenu;
   const threadMenu =
     headerGitMenu && activityMenu
       ? { ...headerGitMenu, items: [...activityMenu.items, ...headerGitMenu.items] }
       : (headerGitMenu ?? activityMenu);
-  const menus = [threadMenu, props.terminalInDock ? null : terminalMenu].filter(
+  const headerTerminalMenu =
+    terminalMenu && serversMenu
+      ? { ...terminalMenu, items: [...terminalMenu.items, serversMenu] }
+      : terminalMenu;
+  const menus = [threadMenu, props.terminalInDock ? null : headerTerminalMenu].filter(
     (menu): menu is AppBarMenu => menu != null,
   );
   if (props.onFindInThread) {

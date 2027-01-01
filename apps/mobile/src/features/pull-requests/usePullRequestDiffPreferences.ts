@@ -3,6 +3,7 @@ import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useState } from "react";
 
+import { diffIgnoreWhitespaceAtom } from "../../state/diff-preferences";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { supportsNativeReviewDiffTools } from "../diffs/nativeReviewDiffSurface";
@@ -14,8 +15,7 @@ export function usePullRequestDiffPreferences() {
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const saved = AsyncResult.isSuccess(preferences) ? preferences.value : null;
-  const ignoreWhitespace =
-    saved?.diffIgnoreWhitespace ?? DEFAULT_CLIENT_SETTINGS.diffIgnoreWhitespace;
+  const ignoreWhitespace = useAtomValue(diffIgnoreWhitespaceAtom);
   const [supportsSplit] = useState(supportsNativeReviewDiffTools);
   /** Null until the diff's space is measured. */
   const [splitFits, setSplitFits] = useState<boolean | null>(null);

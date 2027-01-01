@@ -1,4 +1,5 @@
 import { parsePatchFiles } from "@pierre/diffs/utils/parsePatchFiles";
+import { hideWhitespaceChanges, type MatchLines } from "@t3tools/client-runtime/whitespace-changes";
 import {
   getResolvedOrResolveTheme,
   hasResolvedThemes,
@@ -7,7 +8,6 @@ import {
   resolveTheme,
 } from "@pierre/diffs";
 import type { FileDiffMetadata } from "@pierre/diffs/types";
-import { hideWhitespaceChanges } from "@t3tools/client-runtime/diff-whitespace";
 import type { ThemeSyntax } from "@t3tools/shared/themePalettes";
 import { type M, mSource, msg } from "gt-react";
 import { useSyncExternalStore } from "react";
@@ -153,12 +153,17 @@ interface RenderablePatchOptions {
   source?: object | null | undefined;
 }
 
-const diffTexts = (oldText: string, newText: string) =>
+// Much faster than jsdiff on long files. It needs WebAssembly, which mobile lacks.
+const matchLines: MatchLines = (oldLines, newLines) =>
   parseDiffFromFile(
-    { name: "a", contents: oldText },
-    { name: "b", contents: newText },
+    { name: "a", contents: oldLines.map((line) => `${line}\n`).join("") },
+    { name: "b", contents: newLines.map((line) => `${line}\n`).join("") },
     { context: Infinity, preferredDiffLib: "@pierre/patches" },
-  ).hunks[0]?.hunkContent;
+  ).hunks[0]?.hunkContent.flatMap((block) =>
+    block.type === "context"
+      ? [{ old: block.deletionLineIndex, new: block.additionLineIndex, count: block.lines }]
+      : [],
+  ) ?? [{ old: 0, new: 0, count: oldLines.length }];
 
 function compactPartialHunkOffsets(file: FileDiffMetadata): FileDiffMetadata {
   if (!file.isPartial) return file;
@@ -213,6 +218,11 @@ interface FileDiffEntryMeta {
 const cachedTemplateByHunks = new WeakMap<FileDiffMetadata["hunks"], FileDiffMetadata>();
 const cachedTemplateMeta = new WeakMap<FileDiffMetadata, FileDiffEntryMeta>();
 const cachedRenamedTemplateMeta = new WeakMap<FileDiffMetadata, Map<string, FileDiffEntryMeta>>();
+
+function cacheTemplates({ files, sourceFiles }: Extract<RenderablePatch, { kind: "files" }>) {
+  for (const file of sourceFiles) cachedTemplateByHunks.set(file.hunks, file);
+  for (const file of files) cachedTemplateByHunks.set(file.hunks, file);
+}
 
 // Pierre mutates hydrated FileDiffMetadata in place, so hand callers shallow file copies.
 function cloneCachedRenderablePatch(
@@ -273,7 +283,7 @@ function storeCachedRenderablePatch(
       largePatchesBySource.set(source, patches);
     }
     patches.set(largePatchKey(entry), entry);
-    for (const file of entry.result.files) cachedTemplateByHunks.set(file.hunks, file);
+    cacheTemplates(entry.result);
     return true;
   }
   while (
@@ -286,9 +296,7 @@ function storeCachedRenderablePatch(
   }
   renderablePatchCache.unshift(entry);
   renderablePatchCacheBytes += entry.bytes;
-  for (const file of entry.result.files) {
-    cachedTemplateByHunks.set(file.hunks, file);
-  }
+  cacheTemplates(entry.result);
   return true;
 }
 
@@ -321,7 +329,7 @@ export function getRenderablePatch(
     });
     const sourceFiles = parsedPatches.flatMap((parsedPatch) => parsedPatch.files);
     const files = sourceFiles.map((file) => {
-      const filtered = ignoreWhitespace ? hideWhitespaceChanges(file, diffTexts) : file;
+      const filtered = ignoreWhitespace ? hideWhitespaceChanges(file, matchLines) : file;
       return compactPartial ? compactPartialHunkOffsets(filtered) : filtered;
     });
     if (files.length > 0) {

@@ -1,15 +1,14 @@
+import { hideWhitespaceChanges } from "@t3tools/client-runtime/whitespace-changes";
 import { parsePatchFiles } from "@pierre/diffs/utils/parsePatchFiles";
 import type { ChangeTypes, FileDiffMetadata } from "@pierre/diffs/types";
 import {
   createReviewDiffCache,
   createReviewMetadataCache,
 } from "@t3tools/client-runtime/review-diff-reuse";
-import { diffTextsWithPatch, hideWhitespaceChanges } from "@t3tools/client-runtime/diff-whitespace";
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { turnChanges, turnHasChanges } from "@t3tools/client-runtime/state/thread-repositories";
 import type { ReviewDiffPreviewSource } from "@t3tools/contracts/review";
 import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
-import { createTwoFilesPatch } from "diff";
 import * as Arr from "effect/Array";
 import * as Function from "effect/Function";
 import * as Order from "effect/Order";
@@ -102,6 +101,8 @@ export interface ReviewRenderableFile {
   readonly deletions: number;
   readonly languageHint: string | null;
   readonly hunks?: FileDiffMetadata["hunks"];
+  /** The hunks as the host sent them, when `hunks` leaves out whitespace changes. */
+  readonly hostHunks?: FileDiffMetadata["hunks"];
   readonly additionLines: ReadonlyArray<string>;
   readonly deletionLines: ReadonlyArray<string>;
   // Only populated after validating the entire raw file block against its original hunk count.
@@ -571,46 +572,6 @@ function mapRenderableFile(
   };
 }
 
-const diffTexts = diffTextsWithPatch(createTwoFilesPatch);
-const whitespaceHiddenFiles = new WeakMap<ReviewRenderableFile, ReviewRenderableFile>();
-
-/** The diff with whitespace-only changes shown as unchanged lines; counts stay the file's own. */
-export function hideReviewWhitespaceChanges(parsed: ReviewParsedDiff): ReviewParsedDiff {
-  if (parsed.kind !== "files") return parsed;
-  return {
-    ...parsed,
-    files: parsed.files.map((file) => {
-      if (file.withheld || !file.hunks?.length) return file;
-      const cached = whitespaceHiddenFiles.get(file);
-      if (cached) return cached;
-      const filtered = hideWhitespaceChanges(
-        {
-          name: file.path,
-          type: file.changeType,
-          hunks: file.hunks,
-          additionLines: [...file.additionLines],
-          deletionLines: [...file.deletionLines],
-          splitLineCount: 0,
-          unifiedLineCount: 0,
-          deletionCharacterCount: 0,
-          additionCharacterCount: 0,
-          isPartial: true,
-          cacheKey: file.cacheKey,
-        },
-        diffTexts,
-      );
-      const hidden = {
-        ...file,
-        cacheKey: filtered.cacheKey ?? file.cacheKey,
-        hunks: filtered.hunks,
-        rows: buildRenderableRows(filtered, file.id),
-      };
-      whitespaceHiddenFiles.set(file, hidden);
-      return hidden;
-    }),
-  };
-}
-
 export function getReviewSectionIdForCheckpoint(
   checkpoint: Pick<ThreadCheckpointSummary, "checkpointTurnCount">,
 ): string {
@@ -755,6 +716,8 @@ export function buildReviewParsedDiff(
   diff: string | null | undefined,
   cacheScope: string,
   resolve: MessageResolver = m,
+  /** Leaves out changes that only move whitespace, for diffs a host sends as they are. */
+  ignoreWhitespace = false,
 ): ReviewParsedDiff {
   if (!diff?.trim()) {
     return { kind: "empty" };
@@ -771,13 +734,14 @@ export function buildReviewParsedDiff(
 
   try {
     const cacheKey = buildPatchCacheKey(text, cacheScope);
-    const patchId = getReviewPatchId(cacheKey);
+    // The rows differ, so a line selected with whitespace shown must not name another without it.
+    const patchId = getReviewPatchId(ignoreWhitespace ? `${cacheKey}:ignore-whitespace` : cacheKey);
     const parsedPatches = runDiffParserSilently(() =>
       parsePatchFiles(text, { cacheKeyPrefix: cacheKey }),
     );
     const rawFiles = new Map<string, string | null>();
     if (!truncated) {
-      for (const rawFile of text.split(/(?=^diff --git )/m)) {
+      for (const rawFile of text.split(/(?<=\n)(?=diff --git )/)) {
         const header = rawFile.slice(0, rawFile.indexOf("\n"));
         rawFiles.set(header, rawFiles.has(header) ? null : rawFile);
       }
@@ -785,15 +749,16 @@ export function buildReviewParsedDiff(
     const files = Function.pipe(
       parsedPatches,
       Arr.flatMap((patch) => patch.files),
-      Arr.map((file, index) =>
-        mapRenderableFile(
-          file,
+      Arr.map((file, index) => ({
+        ...mapRenderableFile(
+          ignoreWhitespace ? hideWhitespaceChanges(file) : file,
           `${patchId}:f${index.toString(36)}`,
           rawFiles.get(
             `diff --git ${quoteGitPatchPath(`a/${file.name}`)} ${quoteGitPatchPath(`b/${file.name}`)}`,
           ),
         ),
-      ),
+        ...(ignoreWhitespace ? { hostHunks: file.hunks } : {}),
+      })),
     );
 
     if (files.length === 0) {

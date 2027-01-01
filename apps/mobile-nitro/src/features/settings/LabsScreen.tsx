@@ -7,7 +7,6 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import type { ServerSettingsPatch } from "@t3tools/contracts/settings";
 import { msg } from "gt-i18n";
-import { Platform } from "nitro-ui-core";
 import { useRoute } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
 import { Fragment } from "react";
@@ -36,7 +35,6 @@ interface LabsEnvironment {
 }
 
 type MachineBetaSetting =
-  | "fastWorktreeCheckout"
   | "deleteOldToolCalls"
   | "threadGroupsEnabled"
   | "backgroundCompactionEnabled"
@@ -72,22 +70,9 @@ export function LabsScreen() {
   const workflowsFirst = params?.focus === "workflows";
   const preferencesLoaded = useAtomValue(preferencesLoadedAtom);
   const noticeDismissed = useAtomValue(preferencesAtom, (prefs) => prefs.labsWarningAccepted);
-  const groupTint = useAtomValue(preferencesAtom, (prefs) => prefs.sidebarThreadGroupTint);
-  const boringSidebarEnabled = useAtomValue(preferencesAtom, (prefs) => prefs.boringSidebarEnabled);
-  const foldBackgroundUpdates = useAtomValue(
-    preferencesAtom,
-    (prefs) => prefs.foldBackgroundUpdates,
-  );
-  const boringSidebarMultilineRows = useAtomValue(
-    preferencesAtom,
-    (prefs) => prefs.boringSidebarMultilineRows,
-  );
   const environments = useConnectedEnvironments();
   const threadGroups = environments.filter(
     (entry) => entry.config.environment.capabilities.threadGroups,
-  );
-  const fastCheckout = environments.filter(
-    (entry) => entry.config.environment.capabilities.fastWorktreeCheckout === true,
   );
   const oldToolCalls = environments.filter(
     (entry) => entry.config.environment.capabilities.deleteOldToolCalls === true,
@@ -136,66 +121,11 @@ export function LabsScreen() {
     <SettingsPage>
       {preferencesLoaded && !noticeDismissed ? <LabsNotice key="labs-notice" /> : null}
       {workflowsFirst ? workflowSections : null}
-      <GroupedSection
-        key="sidebar"
-        title={m(msg("Sidebar"))}
-        footer={m(
-          msg(
-            "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
-          ),
-        )}
-      >
-        <ToggleRow
-          title={m(msg("Boring sidebar (group by project)"))}
-          value={boringSidebarEnabled}
-          onChange={(value) => void savePreferences({ boringSidebarEnabled: value })}
-        />
-        {boringSidebarEnabled ? (
-          <ToggleRow
-            title={m(msg("Two-line folder rows"))}
-            description={m(
-              msg(
-                "Show folder threads on two lines: the title, then the items you place in Thread rows.",
-              ),
-            )}
-            value={boringSidebarMultilineRows}
-            onChange={(value) => void savePreferences({ boringSidebarMultilineRows: value })}
-          />
-        ) : null}
-        <ToggleRow
-          title={m(msg("Group color background"))}
-          value={groupTint}
-          onChange={(value) => void savePreferences({ sidebarThreadGroupTint: value })}
-        />
-      </GroupedSection>
-      <GroupedSection
-        key="chat"
-        title={m(msg("Chat"))}
-        footer={m(
-          msg(
-            "Fold short subagent and pull request updates once a newer reply replaces them. Expand the work duration to see them again.",
-          ),
-        )}
-      >
-        <ToggleRow
-          title={m(msg("Fold background updates"))}
-          value={foldBackgroundUpdates}
-          onChange={(value) => void savePreferences({ foldBackgroundUpdates: value })}
-        />
-      </GroupedSection>
       {threadGroups.length === 0 ? null : (
         <GroupedSection
           key="groups"
           title={m(msg`Beta: ${{ feature: m(msg("Thread groups")) }}`)}
-          footer={m(
-            Platform.OS === "ios"
-              ? msg(
-                  "Long-press a thread. Choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.",
-                )
-              : msg(
-                  "Long-press a thread. Under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.",
-                ),
-          )}
+          footer={m(msg("Group related threads together by long-pressing any thread."))}
         >
           {threadGroups.map((entry) => (
             <MachineBetaRow
@@ -206,34 +136,11 @@ export function LabsScreen() {
           ))}
         </GroupedSection>
       )}
-      {fastCheckout.length === 0 ? null : (
-        <GroupedSection
-          key="checkout"
-          title={m(msg`Beta: ${{ feature: m(msg("Fast worktree checkout")) }}`)}
-          footer={m(
-            msg(
-              "On Windows and Linux, prepares a new thread’s worktree while you type. If you don’t send, it’s deleted after five minutes. On a Mac, clones new worktrees from a cached checkout, which is deleted when you turn this off.",
-            ),
-          )}
-        >
-          {fastCheckout.map((entry) => (
-            <MachineBetaRow
-              key={entry.environmentId}
-              environment={entry}
-              setting="fastWorktreeCheckout"
-            />
-          ))}
-        </GroupedSection>
-      )}
       {oldToolCalls.length === 0 ? null : (
         <GroupedSection
           key="old-tool-calls"
           title={m(msg`Beta: ${{ feature: m(msg("Delete old tool calls")) }}`)}
-          footer={m(
-            msg(
-              "Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.",
-            ),
-          )}
+          footer={m(msg("Permanently delete outdated tool calls from old threads."))}
         >
           {oldToolCalls.map((entry) => (
             <MachineBetaRow
@@ -244,6 +151,7 @@ export function LabsScreen() {
           ))}
         </GroupedSection>
       )}
+      {workflowsFirst ? null : workflowSections}
       {environments.length === 0 ? null : (
         <GroupedSection
           key="compaction"
@@ -259,11 +167,31 @@ export function LabsScreen() {
           ))}
         </GroupedSection>
       )}
-      {workflowsFirst ? null : workflowSections}
       {environments.length === 0 ? (
         <Note key="empty">{m(msg("Connect an environment to try its betas."))}</Note>
       ) : null}
+      <ReallyEarlySection key="really-early" />
     </SettingsPage>
+  );
+}
+
+function ReallyEarlySection() {
+  const m = useMessages();
+  const foldBackgroundUpdates = useAtomValue(
+    preferencesAtom,
+    (prefs) => prefs.foldBackgroundUpdates,
+  );
+  return (
+    <GroupedSection
+      title={m(msg("REALLY EARLY BE WARNED"))}
+      footer={m(msg("Collapse short subagent and PR updates once a newer reply arrives."))}
+    >
+      <ToggleRow
+        title={m(msg("Fold background updates"))}
+        value={foldBackgroundUpdates}
+        onChange={(value) => void savePreferences({ foldBackgroundUpdates: value })}
+      />
+    </GroupedSection>
   );
 }
 

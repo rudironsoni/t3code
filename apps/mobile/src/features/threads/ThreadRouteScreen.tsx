@@ -126,11 +126,7 @@ import { ThreadScreenBinding, ThreadScreenFallback, ThreadScreenHost } from "./T
 import { draftRouteIdentity } from "./thread-route-state";
 import { NewTaskDraftRouteScreen, type NewTaskDraftRouteParams } from "./NewTaskDraftRouteScreen";
 import { GitOverviewSheet } from "./git/GitOverviewSheet";
-import {
-  ThreadAgentsSheet,
-  useThreadHasSubagents,
-  useThreadTurnSubagents,
-} from "./ThreadAgentsSheet";
+import { ThreadAgentsSheet, useThreadHasSubagents } from "./ThreadAgentsSheet";
 import { ThreadBackgroundWorkSheet } from "./ThreadBackgroundWorkSheet";
 import { ThreadPullRequestsSheet } from "./ThreadPullRequestsSheet";
 import { ThreadSideChatsPane } from "./ThreadSideChatsPane";
@@ -156,7 +152,11 @@ import {
   SYNCING_SHOW_DELAY_MS,
 } from "@t3tools/client-runtime/state/shell";
 import { resolveLatestMergeBackRun } from "@t3tools/client-runtime/state/thread-workflows";
-import { threadEnvironment, unconfirmedEnvironmentAtom } from "../../state/threads";
+import {
+  threadActiveAgentCountAtom,
+  threadEnvironment,
+  unconfirmedEnvironmentAtom,
+} from "../../state/threads";
 import { threadErrorText, type ThreadSyncError } from "@t3tools/client-runtime/state/threads";
 import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/turn-item-presentation";
 import { useProjects, useSideChats } from "../../state/entities";
@@ -1589,7 +1589,7 @@ function ThreadRouteContent(
     ...dockThreadKey,
     enabled: dockDevicesEnabled && selectedThread !== null,
   });
-  const dockTurnSubagents = useThreadTurnSubagents(selectedThreadDetailRef);
+  const dockAgentCount = useAtomValue(threadActiveAgentCountAtom(selectedThreadDetailRef));
   const hasSubagents = useThreadHasSubagents(
     props.inspectorPresentation ? null : selectedThreadDetailRef,
   );
@@ -1616,7 +1616,7 @@ function ThreadRouteContent(
         },
       },
       agents: {
-        badge: dockTurnSubagents?.liveCount ?? 0,
+        badge: dockAgentCount,
         disabled: !hasSubagents,
         onPress: handleOpenAgentsInspector,
       },
@@ -2184,7 +2184,6 @@ function ThreadRouteContent(
         feedbackSubmissions={composer.feedbackSubmissions}
         onDismissFeedback={composer.dismissFeedback}
         pendingCreationMessage={selectedThreadCreation?.message ?? null}
-        pendingHandoff={composer.pendingHandoff}
         activityRun={composer.selectedThreadActivityRun}
         activeWorkStartedAt={
           creationState?.kind === "preparing" ||

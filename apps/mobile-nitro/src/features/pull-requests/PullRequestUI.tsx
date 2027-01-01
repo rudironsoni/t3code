@@ -7,6 +7,7 @@ import { useMessages } from "../../i18n/messages.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { RemoteImage } from "../../ui/RemoteImage.tsx";
+import { useDiffCountColors } from "../review/useDiffColors.ts";
 import { useTheme } from "../../ui/theme.ts";
 import { TextButton } from "../forge/ForgeUI.tsx";
 
@@ -262,13 +263,13 @@ export const DiffStats = memo(function DiffStats(props: {
   readonly additions: number;
   readonly deletions: number;
 }) {
-  const theme = useTheme();
+  const diffColors = useDiffCountColors();
   return (
     <View layout={DIFF_STATS_LAYOUT}>
-      <Text fontSize={12} fontWeight="medium" color={theme.online}>
+      <Text fontSize={12} fontWeight="medium" color={diffColors.added}>
         {`+${formatCount(props.additions)}`}
       </Text>
-      <Text fontSize={12} fontWeight="medium" color={theme.danger}>
+      <Text fontSize={12} fontWeight="medium" color={diffColors.removed}>
         {`−${formatCount(props.deletions)}`}
       </Text>
     </View>

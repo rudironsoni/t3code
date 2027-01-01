@@ -1,3 +1,4 @@
+import { resolveBrowserAddressEdit } from "@t3tools/client-runtime/browser-address-edit";
 import { isDarkThemeColor, themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { msg } from "gt-i18n";
 import { type ReactNode, useRef, useState } from "react";
@@ -170,6 +171,8 @@ function AddressField(props: {
         autoCorrect={false}
         returnKeyType="go"
         blurOnSubmit
+        // A pasted line break must not end the address early; Go submits it below.
+        onBeforeTextChange={(edit) => resolveBrowserAddressEdit(edit).nextText}
         // Re-renders reattach this callback; only a newly mounted input takes focus.
         ref={(input) => {
           if (input === null || input === field.current) return;

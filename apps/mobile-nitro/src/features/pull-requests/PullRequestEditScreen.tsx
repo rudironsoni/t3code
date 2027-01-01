@@ -1,10 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
+import { isPullRequestEditValueValid } from "@t3tools/client-runtime/pull-request-editing";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, select } from "gt-i18n";
 import { useRef, useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
-import { Text, TextInput, View } from "nitro-ui-renderer";
+import { Text, TextInput, type TextInputRef, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
 import type { DetailRoutes } from "../../routes.ts";
@@ -13,7 +14,7 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { dismissKeyboard } from "../../ui/uikit.ts";
+import { useInputSaveLock } from "../../ui/useInputSaveLock.ts";
 import { changeRequestTerm, changeRequestTermKind } from "./pullRequestActions.ts";
 import { pullRequestTarget } from "./pullRequestDiff.ts";
 import {
@@ -46,9 +47,10 @@ export function PullRequestEditScreen() {
         : (pr?.body ?? null);
   const [draft, setDraft] = useState<string | null>(null);
   const value = draft ?? original ?? "";
-  const [busy, setBusy] = useState(false);
+  const lock = useInputSaveLock();
+  const busy = lock.saving;
   const [error, setError] = useState<string | null>(null);
-  const inFlight = useRef(false);
+  const titleInput = useRef<TextInputRef>(null);
   const title =
     params.field === "title"
       ? m(msg("Edit title"))
@@ -70,6 +72,7 @@ export function PullRequestEditScreen() {
     label: title,
     ready: original !== null,
     busy,
+    lock,
     text: value,
     onChangeText: setDraft,
   });
@@ -91,12 +94,12 @@ export function PullRequestEditScreen() {
                 msg`You can't edit this ${select({ term: changeRequestTermKind(changeRequestTerm(pr.provider)) }, { mr: "merge request", cr: "change request", other: "pull request" })}.`,
               );
   const unchanged = draft === null || draft === original;
-  const invalid = params.field === "title" && value.trim() === "";
+  const invalid = !isPullRequestEditValueValid(params.field, value);
   const save = () => {
-    if (!allowed || unchanged || invalid || field.blocksSubmission || inFlight.current) return;
-    inFlight.current = true;
-    dismissKeyboard();
-    setBusy(true);
+    if (!allowed || unchanged || invalid || field.blocksSubmission) return;
+    const input = params.field === "title" ? titleInput : field.inputProps.ref;
+    const text = lock.begin(input.current, value);
+    if (text === null) return;
     setError(null);
     void (
       params.field === "comment"
@@ -109,7 +112,7 @@ export function PullRequestEditScreen() {
                 ...target.input,
                 commentId: params.comment.id,
                 kind: params.comment.kind,
-                body: value,
+                body: text,
               },
             },
             { reportFailure: false },
@@ -121,14 +124,13 @@ export function PullRequestEditScreen() {
               ...target,
               input: {
                 ...target.input,
-                ...(params.field === "title" ? { title: value.trim() } : { body: value }),
+                ...(params.field === "title" ? { title: text.trim() } : { body: text }),
               },
             },
             { reportFailure: false },
           )
     ).then((result) => {
-      inFlight.current = false;
-      setBusy(false);
+      lock.end();
       const failure = commandError(result);
       if (failure !== null) {
         setError(failure);
@@ -166,6 +168,8 @@ export function PullRequestEditScreen() {
               // Keyed so the host's copy fills the field once it loads.
               <TextInput
                 key="loaded"
+                ref={titleInput}
+                {...lock.inputProps}
                 onTextChanged={(change) => setDraft(change.text)}
                 defaultValue={value}
                 placeholder={m(msg({ context: "field placeholder" })`Title`)}
