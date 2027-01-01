@@ -18,6 +18,7 @@ import { AppBar } from "../../components/ui/AppBar";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { useBarOverlap } from "../../components/ui/useBarInset";
+import { environmentPresentations } from "../../state/presentation";
 import { projectEnvironment } from "../../state/projects";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -36,6 +37,7 @@ export function FileEditorRouteScreen({ route }: StaticScreenProps<FileEditorPar
   const resolve = useMessages();
   const topInset = useBarOverlap();
   const { environmentId, cwd, relativePath } = route.params;
+  const phase = useAtomValue(environmentPresentations.connectionPhaseAtom(environmentId));
   const canWrite = useAtomValue(projectEnvironment.writeFile.permissionAtom(environmentId));
   const target = { environmentId, input: { cwd, relativePath } };
   const file = useEnvironmentQuery(projectEnvironment.readFile(target));
@@ -51,6 +53,7 @@ export function FileEditorRouteScreen({ route }: StaticScreenProps<FileEditorPar
   const initialText = document?.text ?? null;
   const text = draft?.text ?? initialText;
   const dirty = draft !== null && draft.text !== initialText;
+  const canSave = phase === "connected" && canWrite && dirty;
 
   usePreventRemove(dirty || saving, ({ data }) => {
     if (saved.current) {
@@ -68,7 +71,7 @@ export function FileEditorRouteScreen({ route }: StaticScreenProps<FileEditorPar
   });
 
   const save = async () => {
-    if (!canWrite || !dirty || draft === null || document === null || inFlight.current) return;
+    if (!canSave || draft === null || document === null || inFlight.current) return;
     inFlight.current = true;
     setSaving(true);
     const outcome = await saveWorkspaceFileEdit({
@@ -108,7 +111,7 @@ export function FileEditorRouteScreen({ route }: StaticScreenProps<FileEditorPar
         closeAccessibilityLabel={gt`Cancel`}
         confirm={{
           label: gt({ context: "verb, confirm button" })`Save`,
-          disabled: !canWrite || !dirty,
+          disabled: !canSave,
           loading: saving,
           onPress: () => void save(),
         }}
