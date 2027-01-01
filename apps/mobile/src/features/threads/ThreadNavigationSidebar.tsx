@@ -488,7 +488,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     listRef,
     listMounted: Platform.OS === "ios" || listItems.length > 0,
     estimatedItemSize: 64,
-    nativeTopInset: Platform.OS === "ios" ? barInset : 0,
+    // UIKit's home indicator inset is outside the list's own length, like the bar above it.
+    nativeTopInset: Platform.OS === "ios" ? barInset + (phoneDock ? insets.bottom : 0) : 0,
     paddingBottom: Platform.OS === "ios" ? iosListPaddingBottom : androidListPaddingBottom,
     hasShelves: listItems !== baseListItems,
   });
