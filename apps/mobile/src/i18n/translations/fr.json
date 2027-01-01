@@ -5858,6 +5858,7 @@
   "758c8f730c4e347f": "Les fils archivés ne peuvent pas recevoir de messages. Désarchivez le fil pour envoyer ceci.",
   "464f5bbba5191b93": "Certains messages en file d’attente n’ont pas pu être chargés",
   "b46a3ef705cfc770": "Les enregistrements illisibles et les fichiers joints sont toujours sauvegardés. Les autres messages peuvent encore être envoyés.",
+  "09b3b53aff8cadd0": "Le stockage est peut-être plein. Copiez votre texte avant de fermer R3 Code.",
   "a2727c6c78833ec4": "Impossible de conserver les messages en file d’attente.",
   "c10c63f28bc019af": "Impossible de restaurer les messages en file d’attente.",
   "25ea9413fd563724": "Échec de l’appairage avec l’environnement.",

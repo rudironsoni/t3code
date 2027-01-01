@@ -5356,6 +5356,7 @@
   "758c8f730c4e347f": "Archived threads can't receive messages. Unarchive the thread to send this.",
   "464f5bbba5191b93": "Some queued messages could not be loaded",
   "b46a3ef705cfc770": "Unreadable records and attachment files are still saved. Other messages can still be sent.",
+  "09b3b53aff8cadd0": "Storage may be full. Copy your text before you close R3 Code.",
   "a2727c6c78833ec4": "Could not preserve queued messages.",
   "c10c63f28bc019af": "Could not restore queued messages.",
   "25ea9413fd563724": "Failed to pair with the environment.",
