@@ -60,6 +60,7 @@ const CONTROL_OVERLAY_OFFSET = CONTROL_HEIGHT + CONTROL_GAP - COMPOSER_CAPSULE_I
 export const FLOATING_WORKING_CONTROL_COVERAGE = CONTROL_OVERLAY_OFFSET + CONTROL_GAP;
 
 export function FloatingWorkingControl(props: {
+  readonly hidden?: boolean;
   readonly colorScheme: "light" | "dark";
   readonly status: FloatingWorkingStatus | null;
   readonly extensionStatus?: { readonly label: string; readonly onPress: () => void } | null;
@@ -152,7 +153,7 @@ export function FloatingWorkingControl(props: {
 
   // Pressing "Scroll to end" hides it, so it must act on release, not press-in: React Native's
   // responder stays on a view removed mid-touch, and the next tap (often Send) is lost.
-  if (!hasCapsule && !props.showScrollToEnd) {
+  if (props.hidden || (!hasCapsule && !props.showScrollToEnd)) {
     return null;
   }
 

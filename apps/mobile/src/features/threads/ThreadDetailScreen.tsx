@@ -5,6 +5,7 @@ import {
   captainCounts,
   type CaptainCounts,
   captainMenuState,
+  type CaptainRequest,
   canRemoveFromCaptain,
   captainStatus,
   captainStatusText,
@@ -205,6 +206,7 @@ import {
   threadComposerErrorsAtom,
 } from "../../state/thread-composer-error";
 import {
+  captainRequestsAtom,
   captainRequestThreadsAtom,
   environmentThreadDetails,
   environmentThreadShells,
@@ -522,6 +524,7 @@ const NO_RUN_STOP_ATOM = Atom.make<RunStopPresentation | null>(null).pipe(
   Atom.withLabel("mobile-thread-run-stop:empty"),
 );
 const NO_RUNNING_CAPTAIN_ATOM = Atom.make<EnvironmentThreadShell | null>(null);
+const NO_CAPTAIN_REQUESTS_ATOM = Atom.make<ReadonlyArray<CaptainRequest>>([]);
 const NO_REQUEST_THREADS_ATOM = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([]);
 const NOT_CATCHING_UP_ATOM = Atom.make(false).pipe(
   Atom.withLabel("mobile-thread-catching-up:empty"),
@@ -807,6 +810,12 @@ function ThreadDetailBody(
     isCaptain && props.selectedThreadDetailRef !== null
       ? captainRequestThreadsAtom(props.selectedThreadDetailRef)
       : NO_REQUEST_THREADS_ATOM,
+  );
+  const captainHasRequests = useAtomValue(
+    isCaptain && props.selectedThreadDetailRef !== null
+      ? captainRequestsAtom(props.selectedThreadDetailRef)
+      : NO_CAPTAIN_REQUESTS_ATOM,
+    (requests) => requests.length > 0,
   );
   const editingRunId = props.queuedRunEdit?.runId ?? null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the composer editor on the next animation frame when a queued run edit starts
@@ -1476,11 +1485,14 @@ function ThreadDetailBody(
   const questionInFlow = Platform.OS === "android" && activeUserInputRequestId !== null;
   // While find has the keyboard, the floating composer and its scroll-to-latest control step aside
   // so the match keeps the space between the find bar and the keyboard.
-  const composerStepsAside = findFocused && !questionInFlow;
+  // What a captain's threads ask stays above the keyboard, without the composer below it.
+  const findKeepsRequest = findFocused && captainHasRequests && activeUserInputRequestId === null;
+  const composerStepsAside = findFocused && !questionInFlow && !findKeepsRequest;
   const composerSlotHidden =
     activeUserInputRequestId !== null ||
     props.creationState?.kind === "failed" ||
     threadHandoffClosesComposer(props.selectedThread.handoff);
+  const composerHidden = composerSlotHidden || findKeepsRequest;
   const pendingMessageEditBlocked =
     composerSlotHidden ||
     queuedRunEditBlockedReason(
@@ -1726,7 +1738,7 @@ function ThreadDetailBody(
   );
   const composerPopoverLift = useDerivedValue(() =>
     withTiming(
-      !composerSlotHidden && composerPopoverHeight.value > 0 ? composerPopoverHeight.value + 8 : 0,
+      !composerHidden && composerPopoverHeight.value > 0 ? composerPopoverHeight.value + 8 : 0,
       { duration: 180, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System },
     ),
   );
@@ -2273,7 +2285,7 @@ function ThreadDetailBody(
           offset={{ closed: 0, opened: composerKeyboardOffset }}
         >
           <ComposerPopoverHost
-            hidden={composerSlotHidden}
+            hidden={composerHidden}
             popoverHeight={composerPopoverHeight}
             inFlow={questionInFlow}
           >
@@ -2320,8 +2332,16 @@ function ThreadDetailBody(
                 onLayout={handleComposerOverlayLayout}
                 className="w-full"
               >
-                <View className="w-full self-center" style={{ maxWidth: contentMaxWidth }}>
+                <View
+                  className="w-full self-center"
+                  style={{
+                    maxWidth: contentMaxWidth,
+                    // The hidden composer no longer pads the bottom inset.
+                    paddingBottom: findKeepsRequest ? composerBottomInset : 0,
+                  }}
+                >
                   <FloatingWorkingControl
+                    hidden={findKeepsRequest}
                     colorScheme={isDarkMode ? "dark" : "light"}
                     status={floatingStatus}
                     extensionStatus={
@@ -2556,7 +2576,7 @@ function ThreadDetailBody(
                   </ComposerPanels>
                 </View>
 
-                <View style={composerSlotHidden ? { display: "none" } : undefined}>
+                <View style={composerHidden ? { display: "none" } : undefined}>
                   {isProviderSubagent ? (
                     <View
                       className="self-center px-3 pt-1.5"
@@ -2701,7 +2721,7 @@ function ThreadDetailBody(
                             : props.followUpBehavior
                         }
                         canSteerActiveTurn={props.canSteerActiveTurn}
-                        hidden={composerSlotHidden}
+                        hidden={composerHidden}
                         queuedEdit={
                           props.queuedRunEdit === null
                             ? null
