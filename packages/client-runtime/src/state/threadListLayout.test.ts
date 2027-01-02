@@ -87,9 +87,9 @@ it("lists a thread group under a heading in each project folder that holds its t
     thread("a-early", "a", 3),
     thread("b", "b", 2),
   ];
-  const rows = (toggledGroupKeys: ReadonlySet<string> = new Set()) => {
+  const rows = (toggledGroupKeys: ReadonlySet<string> = new Set(), listed = threads) => {
     const layout = buildThreadListItems({
-      threads,
+      threads: listed,
       environmentId: null,
       searchQuery: "",
       now: NOW,
@@ -137,6 +137,18 @@ it("lists a thread group under a heading in each project folder that holds its t
     folder,
     "group:1",
     "b:end",
+  ]);
+  // A captain brings its group to the top of its folder, however long ago it got a message.
+  const captain = { ...thread("a-captain", "a", 1), captain: { promotedAt: NOW } };
+  const alone = thread("a-latest", "a", 6, false);
+  expect(labels(rows(new Set(), [...threads, captain, alone])).slice(0, 7)).toEqual([
+    folder,
+    "group:3",
+    "a-captain",
+    "a-late",
+    "a-early:end",
+    "a-latest",
+    "a-alone",
   ]);
 });
 
@@ -466,6 +478,82 @@ it.each(["pinned", "active"] as const)("moves a whole group within %s", (section
   expect(swapped).not.toEqual(listed(unarranged));
 });
 
+it("keeps a captain's group above the others and moves groups among their own kind", () => {
+  const { environmentId } = active!;
+  const row = (id: string, key: string, groupId: string | null, captain = false) => ({
+    ...active!,
+    id: ThreadId.make(id),
+    activeOrderKey: key,
+    group: groupId ? { id: groupId, name: groupId } : null,
+    ...(captain ? { captain: { promotedAt: NOW } } : {}),
+  });
+  const threads = [
+    row("plain", "b", "g1"),
+    row("member", "c", "led"),
+    row("lead", "d", "led", true),
+    row("plain-2", "e", "g2"),
+    row("loose", "f", null),
+    row("loose-captain", "g", null, true),
+    // A thread the captain runs keeps its group, but lists under the captain only.
+    {
+      ...row("worker", "a", "led"),
+      lineage: {
+        ...active!.lineage,
+        parentThreadId: ThreadId.make("lead"),
+        relationshipToParent: "subagent" as const,
+      },
+    },
+  ];
+  const ordered = getThreadListOrderedSection({ threads, section: "active", now: NOW });
+  const order = {
+    ordered,
+    section: "active",
+    reorderableEnvironmentIds: new Set([environmentId]),
+  } as const;
+  const rows = (pendingOrder: ReturnType<typeof createPendingThreadOrder> | null = null) => {
+    const layout = buildThreadListItems({
+      threads,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      isWorking: () => false,
+      pendingOrder,
+    });
+    return buildThreadListRowItems({
+      ...layout,
+      pendingTasks: [],
+      moveAvailability: computeThreadMoveAvailability(order),
+    }).map((item) =>
+      item.type === "list-group"
+        ? [item.heading.group.id, item.heading.count, item.move?.canMoveUp, item.move?.canMoveDown]
+        : item.type === "list-thread"
+          ? String(item.item.thread.id)
+          : item.type,
+    );
+  };
+  const captains = [["led", 2, false, false], "member", "lead", "loose-captain"];
+  expect(rows()).toEqual([
+    ...captains,
+    ["g1", 1, false, true],
+    "plain",
+    ["g2", 1, true, false],
+    "plain-2",
+    "loose",
+  ]);
+  const move = { movedId: `${environmentId}:plain`, direction: "down", groupId: "g1" } as const;
+  const assignments = createThreadMovePlanner(order)(move.movedId, "down", "g1")!;
+  expect(assignments.map(({ id }) => id)).toEqual([move.movedId]);
+  const held = rows(createPendingThreadOrder({ ...order, ...move, assignments }));
+  expect(held.filter((item) => typeof item === "string")).toEqual([
+    "member",
+    "lead",
+    "loose-captain",
+    "plain-2",
+    "plain",
+    "loose",
+  ]);
+});
+
 it("runs a group heading's Pin and Snooze on the group's current threads", () => {
   const group = { id: "group-a", name: "Alpha" };
   const pinnedAt = "2026-06-01T00:00:00.000Z";
@@ -512,6 +600,20 @@ it("runs a group heading's Pin and Snooze on the group's current threads", () =>
       }),
     ),
   ).toEqual(["settle", [unpinned[0]!.id]]);
+  // The first snooze has expired, but the second thread moved to Snoozed while the picker was open.
+  expect(
+    ids(
+      resolveThreadGroupHeadingAction({
+        heading: activeHeading,
+        action: "snooze",
+        threads: [
+          { ...unpinned[0]!, snoozedUntil: NOW },
+          { ...unpinned[1]!, snoozedAt: NOW, snoozedUntil: "2026-06-03T00:00:00.000Z" },
+        ],
+        now: NOW,
+      }),
+    ),
+  ).toEqual(["snooze", [unpinned[0]!.id]]);
   expect(
     resolveThreadGroupHeadingAction({
       heading: activeHeading,

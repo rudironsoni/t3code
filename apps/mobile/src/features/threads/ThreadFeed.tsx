@@ -352,6 +352,7 @@ import {
   type RenderReasoning,
   type ViewedImageRenderer,
   WORK_GROUP_TOGGLE_HEIGHT,
+  workRowWraps,
 } from "./thread-work-log";
 import { SubagentStatusDot } from "./SubagentStatusDot";
 import { ThreadSubagentGroup } from "./thread-subagent-group";
@@ -563,6 +564,8 @@ export interface ThreadFeedProps {
   readonly onReplyToResponse?:
     | ((response: Pick<ResponseContextRecord, "citation" | "itemId">) => void)
     | undefined;
+  /** A captain's chat: the messages it sends are its replies and act like them. */
+  readonly sentMessagesAreReplies?: boolean;
   readonly rewindTargets?: ReadonlyMap<MessageId, number> | undefined;
   readonly onRewindMessage?: (message: ThreadFeedMessage) => void;
   readonly onAttachPreviewFile?: AttachPreviewFile | undefined;
@@ -619,6 +622,54 @@ function UserMessageCopyButton(props: {
 
 // Sideways slop stays within half of gap-1, so a tap on a neighbor's frame never lands here.
 const RESPONSE_ACTION_HIT_SLOP = { top: 10, bottom: 10, left: 2, right: 2 } as const;
+
+function AssistantReplyButton(props: {
+  readonly markdown: string;
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly messageId: MessageId;
+  readonly itemId: ResponseContextRecord["itemId"];
+  readonly onReplyToResponse: NonNullable<ThreadFeedProps["onReplyToResponse"]>;
+  readonly iconColor: ColorValue;
+  readonly buttonSize: number;
+  readonly iconSize: number;
+}) {
+  const m = useMessages();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={m(msg("Reply to this response"))}
+      onPress={() => {
+        const opening = captureMobileAssistantMessageOpening(props.markdown, m);
+        if (opening === null) return;
+        props.onReplyToResponse({
+          itemId: props.itemId,
+          citation: {
+            version: 1,
+            environmentId: props.environmentId,
+            threadId: props.threadId,
+            messageId: props.messageId,
+            ...opening,
+          },
+        });
+      }}
+      hitSlop={RESPONSE_ACTION_HIT_SLOP}
+      className="h-7 w-7 items-center justify-center"
+      style={
+        Platform.OS === "android"
+          ? { width: props.buttonSize, height: props.buttonSize }
+          : undefined
+      }
+    >
+      <SymbolView
+        name="arrowshape.turn.up.left"
+        size={props.iconSize}
+        tintColor={props.iconColor}
+        type="monochrome"
+      />
+    </Pressable>
+  );
+}
 
 function AssistantForkButton(props: {
   readonly environmentId: EnvironmentId;
@@ -1398,6 +1449,7 @@ function ThreadMediaVisibility(props: {
 type MarkdownLinkReply = Pick<OrchestrationV2ProjectedTurnItem, "sourceThreadId" | "sourceItemId">;
 
 interface MarkdownLinkHandlers {
+  readonly threadRef: ScopedThreadRef | null;
   readonly appLinkContext?: AppLinkContext;
   readonly onLinkPress: (href: string, reply?: MarkdownLinkReply) => void;
   /**
@@ -2315,39 +2367,17 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
             iconSize={props.replyActionSize.icon}
           />
           {props.onReplyToResponse && message.projectedItem && renderedText.trim().length > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={m(msg("Reply to this response"))}
-              onPress={() => {
-                const opening = captureMobileAssistantMessageOpening(shownMarkdown, m);
-                const sourceItemId = message.projectedItem?.sourceItemId;
-                if (opening === null || sourceItemId === undefined) return;
-                props.onReplyToResponse?.({
-                  itemId: sourceItemId,
-                  citation: {
-                    version: 1,
-                    environmentId: props.environmentId,
-                    threadId: props.threadId,
-                    messageId: message.id,
-                    ...opening,
-                  },
-                });
-              }}
-              hitSlop={RESPONSE_ACTION_HIT_SLOP}
-              className="h-7 w-7 items-center justify-center"
-              style={
-                Platform.OS === "android"
-                  ? { width: props.replyActionSize.button, height: props.replyActionSize.button }
-                  : undefined
-              }
-            >
-              <SymbolView
-                name="arrowshape.turn.up.left"
-                size={props.replyActionSize.icon}
-                tintColor={iconSubtleColor}
-                type="monochrome"
-              />
-            </Pressable>
+            <AssistantReplyButton
+              markdown={shownMarkdown}
+              environmentId={props.environmentId}
+              threadId={props.threadId}
+              messageId={message.id}
+              itemId={message.projectedItem.sourceItemId}
+              onReplyToResponse={props.onReplyToResponse}
+              iconColor={iconSubtleColor}
+              buttonSize={props.replyActionSize.button}
+              iconSize={props.replyActionSize.icon}
+            />
           ) : null}
           {message.projectedItem ? (
             <AssistantForkButton
@@ -2400,6 +2430,7 @@ function renderFeedEntry(
     | "canCiteInThread"
     | "onCiteAssistantText"
     | "onReplyToResponse"
+    | "sentMessagesAreReplies"
     | "rewindTargets"
     | "onRewindMessage"
     | "skills"
@@ -2589,19 +2620,23 @@ function renderFeedEntry(
   if (entry.type === "home-widget") return <ThreadHomeWidgetUnsupported />;
 
   if (entry.type === "sent-message") {
+    const isReply = props.sentMessagesAreReplies === true;
+    const messageId = MessageId.make(entry.itemId);
+    const readAloudId = `${props.environmentId}:${props.threadId}:${messageId}`;
     return (
-      <View className="mb-1 px-1">
+      <View className={cn(isReply ? "mb-5" : "mb-1", "px-1")}>
         <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
           <AssistantMarkdownContent
             markdown={entry.text}
             environmentId={props.environmentId}
-            citationSource={{ threadId: props.threadId, messageId: MessageId.make(entry.itemId) }}
+            citationSource={{ threadId: props.threadId, messageId }}
             onCiteAssistantText={props.onCiteAssistantText}
             markdownStyles={markdownStyles.assistant}
             linkHandlers={props.markdownLinkHandlers}
             onUseArtifactTemplate={props.onUseArtifactTemplate}
             renderImage={props.renderMarkdownImage}
             skills={props.skills}
+            {...(isReply ? { readAloudId, readAloudReadable: true } : {})}
           />
         </MarkdownImageAvailableWidthContext>
         {entry.text.trim().length > 0 ? (
@@ -2614,6 +2649,39 @@ function renderFeedEntry(
               buttonSize={props.replyActionSize.button}
               iconSize={props.replyActionSize.icon}
             />
+            {isReply ? (
+              <>
+                <AssistantShareButton
+                  text={entry.text}
+                  iconColor={iconSubtleColor}
+                  buttonSize={props.replyActionSize.button}
+                  iconSize={props.replyActionSize.icon}
+                />
+                {props.onReplyToResponse ? (
+                  <AssistantReplyButton
+                    markdown={entry.text}
+                    environmentId={props.environmentId}
+                    threadId={props.threadId}
+                    messageId={messageId}
+                    itemId={entry.itemId}
+                    onReplyToResponse={props.onReplyToResponse}
+                    iconColor={iconSubtleColor}
+                    buttonSize={props.replyActionSize.button}
+                    iconSize={props.replyActionSize.icon}
+                  />
+                ) : null}
+                <ReadAloudButton
+                  id={readAloudId}
+                  text={entry.text}
+                  buttonSize={props.replyActionSize.button}
+                  iconSize={props.replyActionSize.icon}
+                  windowsDrivePaths={props.markdownLinkHandlers.windowsDrivePaths}
+                />
+                <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
+                  {props.formatMessageTime(entry.createdAt)}
+                </Text>
+              </>
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -3543,7 +3611,7 @@ function UserMessageMarkdownContent(props: UserMessageContentProps) {
   if (!hasReviewComment) {
     return (
       <SelectableMarkdownText
-        markdown={withLiteralBareMarkers(text)}
+        markdown={withLiteralBareMarkers(text, true)}
         userMessage
         contextClipboardFragment={contextClipboardFragment}
         skills={props.skills}
@@ -3577,7 +3645,7 @@ function UserMessageMarkdownContent(props: UserMessageContentProps) {
         return (
           <SelectableMarkdownText
             key={segment.id}
-            markdown={withLiteralBareMarkers(text)}
+            markdown={withLiteralBareMarkers(text, true)}
             userMessage
             contextClipboardFragment={contextClipboardFragment}
             skills={props.skills}
@@ -4341,6 +4409,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   });
   const { detailRef } = props;
   const markdownLinkHandlers: MarkdownLinkHandlers = {
+    threadRef: detailRef,
     appLinkContext: { environmentId: props.environmentId, cwd: props.workspaceRoot ?? null },
     fileEmbedLabel: (href, standalone) =>
       markdownFileEmbedLabel(
@@ -4668,6 +4737,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     canCiteInThread: props.canCiteInThread,
     onCiteAssistantText: props.onCiteAssistantText,
     onReplyToResponse: props.onReplyToResponse,
+    sentMessagesAreReplies: props.sentMessagesAreReplies,
     rewindTargets: props.rewindTargets,
     onRewindMessage: props.onRewindMessage,
     formatMessageTime,
@@ -5499,7 +5569,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               );
         }
         return entry.activities.some(
-          (activity) => activity.prominent || expandedWorkRows[activity.id],
+          (activity) =>
+            activity.prominent || expandedWorkRows[activity.id] || workRowWraps(activity),
         )
           ? undefined
           : collapsedWorkLogHeight(entry.activities, entry.continuesWorkLog);
@@ -5639,6 +5710,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             canCiteInThread: props.canCiteInThread === true,
             onCiteAssistantText: props.onCiteAssistantText,
             onReplyToResponse: props.onReplyToResponse,
+            sentMessagesAreReplies: props.sentMessagesAreReplies,
             rewindTargets: props.rewindTargets,
             onRewindMessage: props.onRewindMessage,
             threadId: props.threadId,

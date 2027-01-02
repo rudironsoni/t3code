@@ -103,6 +103,7 @@ function makeScaledLayouts(scale: number) {
     titleLineNone: { flexShrink: 0, minHeight: title, justifyContent: "center" as const },
     // Provider logos scale with the row's text, and overlap by as much of themselves.
     historyIcon: historyIconLayout(scale),
+    belowTitleInset: { paddingLeft: PROJECT_ICON_SIZE * scale + 8 },
   };
 }
 
@@ -452,6 +453,7 @@ export function renderThreadRowToken(
             iconUrl={iconUrl}
             displayName={instance.displayName}
             accentColor={instance.accentColor}
+            badgeText={instance.initials}
             showBadge={instance.showBadge}
             opacity={opacity}
             scale={textScale}
@@ -666,7 +668,11 @@ export function ThreadRowLines(props: {
                 {trailingNode}
               </View>
             )}
-            {isTitleLine && props.belowTitle ? props.belowTitle : null}
+            {isTitleLine && props.belowTitle ? (
+              <View layout={hasLeadingProjectIcon ? scaled.belowTitleInset : undefined}>
+                {props.belowTitle}
+              </View>
+            ) : null}
           </View>
         );
       })}

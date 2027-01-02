@@ -65,7 +65,7 @@ export type OrderRow = Pick<
 > &
   // A group member's move is dated, so it does not drag members created before it.
   Partial<Pick<EnvironmentThreadShell, "activeOrderAt">> &
-  Partial<Pick<EnvironmentThreadShell, "group">>;
+  Partial<Pick<EnvironmentThreadShell, "group" | "captain">>;
 
 /**
  * The list keeps a group's members together at its first member's place, so
@@ -153,7 +153,8 @@ function sortKeys(
 
 /**
  * A whole group's step past the group or thread next to it. Active lists groups above ungrouped
- * threads whatever their keys, so a group there is placed among the other groups only.
+ * threads, and groups that hold a captain above those, whatever their keys. So a group there is
+ * placed only among the groups of its own kind.
  */
 function resolveGroupStep(
   ordered: readonly OrderRow[],
@@ -163,11 +164,16 @@ function resolveGroupStep(
 ) {
   if (typeof direction !== "string") return null;
   const inGroup = (id: string) => (row: OrderRow) => row.group?.id === id;
-  const from = ordered.findIndex(inGroup(groupId));
-  if (from < 0) return null;
-  const others = ordered.filter(
-    (row) => row.group?.id !== groupId && (section === "pinned" || row.group),
+  const captainGroups = new Set(
+    ordered.flatMap((row) => (row.captain ? (row.group?.id ?? []) : [])),
   );
+  const isPeer = (row: OrderRow) =>
+    section === "pinned" ||
+    (row.group != null && captainGroups.has(row.group.id) === captainGroups.has(groupId));
+  const peers = ordered.filter(isPeer);
+  const from = peers.findIndex(inGroup(groupId));
+  if (from < 0) return null;
+  const others = peers.filter((row) => row.group?.id !== groupId);
   const neighbor = others[direction === "up" ? from - 1 : from];
   if (!neighbor) return null;
   const width = neighbor.group ? others.filter(inGroup(neighbor.group.id)).length : 1;
@@ -176,8 +182,8 @@ function resolveGroupStep(
     before: others.slice(0, to).map(rowId),
     members: ordered.filter(inGroup(groupId)).map(rowId),
     after: others.slice(to).map(rowId),
-    /** The ungrouped rows that Active lists last. */
-    rest: section === "active" ? ordered.filter((row) => !row.group).map(rowId) : [],
+    /** The rows of Active that the group cannot be placed among. */
+    rest: ordered.filter((row) => !isPeer(row)).map(rowId),
   };
 }
 

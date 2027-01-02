@@ -1,7 +1,6 @@
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
-import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
@@ -21,7 +20,6 @@ import {
   type NavigationState,
 } from "@react-navigation/native";
 import * as Function from "effect/Function";
-import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
@@ -74,6 +72,7 @@ import { environmentShell, shellCachesReadAtom } from "./state/shell";
 import { OverlayPortalHost } from "./components/ui/OverlayPortal";
 import { useControlTheme } from "./components/ui/useControlTheme";
 import { preloadWelcomeArt } from "./components/ui/WelcomeIntro";
+import { APP_LINK_PREFIXES } from "./lib/appLinkPrefixes";
 import {
   consumeInitialAppURL,
   restoreDraftLinkState,
@@ -197,16 +196,7 @@ async function readInitialURL(): Promise<string | null> {
 }
 
 const appLinking = {
-  prefixes: [
-    Linking.createURL("/"),
-    "r3code://",
-    "r3code-dev://",
-    "r3code-preview://",
-    ...(Constants.expoConfig?.extra?.appLinkOrigin
-      ? [Constants.expoConfig.extra.appLinkOrigin]
-      : []),
-    DEFAULT_HOSTED_APP_URL,
-  ],
+  prefixes: [Linking.createURL("/"), ...APP_LINK_PREFIXES],
   config: { initialRouteName: "Home" },
   filter: (url: string) => shouldHandleAppLink(url, hasCloudPublicConfig()),
   ...(Platform.OS === "android" && {

@@ -195,7 +195,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`fallback model`,
     msg({ context: "settings search keyword" })`thread titles`,
     msg({ context: "settings search keyword" })`new projects`,
-    msg("Base folder"),
+    msg("Projects folder"),
     msg({ context: "settings search keyword" })`default workspace`,
     msg({ context: "settings search keyword" })`default permissions`,
     msg({ context: "settings search keyword" })`access`,
@@ -313,6 +313,9 @@ const SETTINGS_SEARCH_TERMS = {
     msg("Delete old tool calls"),
     msg("Workflows"),
     msg("Skipped runs kept"),
+    msg("T3 Captains"),
+    msg({ context: "settings search keyword" })`orchestrator`,
+    msg({ context: "settings search keyword" })`delegate threads`,
   ],
   SettingsEnvironmentMaintenance: [
     msg({ context: "settings search keyword" })`updates`,

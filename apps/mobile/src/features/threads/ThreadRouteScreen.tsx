@@ -23,6 +23,7 @@ import {
   backgroundWorkRefusedRunId,
   isBackgroundWorkRefusal,
 } from "@t3tools/client-runtime/state/thread-execution";
+import { captainCounts } from "@t3tools/client-runtime/state/captain";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import {
@@ -149,10 +150,12 @@ import { resolveProjectDisplayTitle } from "@t3tools/client-runtime/state/projec
 import { scratchProjectDefaultLabel } from "@t3tools/client-runtime/state/scratch-project-title";
 import {
   type EnvironmentProject,
+  type EnvironmentThreadShell,
   SYNCING_SHOW_DELAY_MS,
 } from "@t3tools/client-runtime/state/shell";
 import { resolveLatestMergeBackRun } from "@t3tools/client-runtime/state/thread-workflows";
 import {
+  captainRequestThreadsAtom,
   threadActiveAgentCountAtom,
   threadEnvironment,
   unconfirmedEnvironmentAtom,
@@ -251,6 +254,7 @@ const EMPTY_THREAD_KEYBOARD_COMMANDS: ReadonlyArray<never> = [];
 const AGENTS_THREAD_KEYBOARD_COMMANDS = ["agents"] as const;
 const TERMINAL_THREAD_KEYBOARD_COMMANDS = ["terminal"] as const;
 const UNREACHABLE_WAIT_SETTLE_MS = 1_000;
+const NO_REQUEST_THREADS_ATOM = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([]);
 
 // The inspector pane's bar belongs to ThreadInspectorHeader; the fallback must not draw its own.
 const InspectorHeaderShownContext = createContext(false);
@@ -1140,6 +1144,11 @@ function ThreadRouteContent(
       return true;
     },
   );
+  /** Uncovers this thread's chat when a page its panel opened is above it. */
+  const closePageAbove = () => {
+    if (panelPageAbove(navigation.getState(), routeKey) === undefined) return;
+    navigation.dispatch(StackActions.popTo("Thread", undefined, { merge: true }));
+  };
   const handleSelectInspectorFile = (path: string) => {
     if (selectedThread === null) {
       return;
@@ -1178,6 +1187,7 @@ function ThreadRouteContent(
         <ThreadAgentsSheet
           presentation="inspector"
           route={{ params: { environmentId, threadId: ThreadId.make(threadId) } }}
+          onShowChat={closePageAbove}
         />
       </InspectorWhileVisible>
     ) : null;
@@ -1251,6 +1261,7 @@ function ThreadRouteContent(
             inspector.threadId === threadId
           ) {
             toggleAuxiliaryPane();
+            closePageAbove();
             return;
           }
           if (inspector.type === "pullRequest" && environmentIdRaw !== null && threadId !== null) {
@@ -1589,11 +1600,26 @@ function ThreadRouteContent(
     ...dockThreadKey,
     enabled: dockDevicesEnabled && selectedThread !== null,
   });
-  const dockAgentCount = useAtomValue(threadActiveAgentCountAtom(selectedThreadDetailRef));
+  const isCaptain = selectedThread?.captain != null;
+  const captainRequestThreads = useAtomValue(
+    isCaptain && selectedThreadDetailRef !== null
+      ? captainRequestThreadsAtom(selectedThreadDetailRef)
+      : NO_REQUEST_THREADS_ATOM,
+  );
+  const activeAgentCount = useAtomValue(threadActiveAgentCountAtom(selectedThreadDetailRef));
+  // A captain's badge counts what its list's subtitle does: threads that need the user or work.
+  const captainThreadCounts =
+    isCaptain && selectedThread !== null
+      ? captainCounts(selectedThread, captainRequestThreads)
+      : null;
+  const dockAgentCount =
+    captainThreadCounts === null
+      ? activeAgentCount
+      : captainThreadCounts.needsYou + captainThreadCounts.working;
   const hasSubagents = useThreadHasSubagents(
     props.inspectorPresentation ? null : selectedThreadDetailRef,
   );
-  const surfaceLabels = useThreadSurfaceLabels();
+  const surfaceLabels = useThreadSurfaceLabels(isCaptain);
   // Where the inspector column fits beside the chat, surfaces open there as tabs; elsewhere they
   // open as tabs in a window over the chat.
   const panelInColumn = fileInspector.supported;
@@ -1874,6 +1900,7 @@ function ThreadRouteContent(
           branch: null,
           worktreePath: null,
           startFromOrigin: false,
+          ...(selectedThread.captain ? { captain: true } : {}),
         },
         m,
       ),
@@ -2038,7 +2065,7 @@ function ThreadRouteContent(
   if (hasSubagents && !props.inspectorPresentation && !surfaceEntries) {
     activityItems.push({
       id: "thread-agents",
-      title: gt`Agents`,
+      title: selectedThread?.captain ? gt`Threads` : gt`Agents`,
       icon: "person.2",
       onPress: handleOpenAgentsInspector,
     });
@@ -2096,6 +2123,7 @@ function ThreadRouteContent(
         tabs={panelStripTabs}
         active={panelTab}
         entries={surfaceEntries}
+        labels={surfaceLabels}
         previews={panelPreviews}
         onClose={closePanelTab}
         {...(activeLabel ? { activeLabel } : {})}

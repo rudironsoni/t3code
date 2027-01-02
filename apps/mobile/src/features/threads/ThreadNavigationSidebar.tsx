@@ -280,6 +280,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   ).map((scope) => ({
     key: scope.key,
     label: scope.title,
+    offline: scope.offline,
   }));
   const projectIconFallbacksByKey = useMemo(
     () => homeProjectIconFallbacksByKey(projectScopes),
@@ -679,6 +680,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             groupEnd={item.item.groupEnd}
             groupActive={item.item.groupActive}
             canGroupThreads={rowPermissions.canGroupThreads}
+            captainsEnabled={rowPermissions.captainsEnabled}
             threadGroups={listedThreadGroups}
             hasQueuedMessages={item.hasQueuedMessages}
             snoozed={item.item.snoozed}
@@ -758,6 +760,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
               snoozeEnvironmentIds,
             })}
             move={item.move}
+            captainsEnabled={item.heading.environmentIds.some(
+              (id) => rowPermissionsByEnvironmentId.get(id)?.captainsEnabled === true,
+            )}
             snoozePresets={resolvedSnoozePresets.get(item.heading.environmentIds[0]!)}
             snoozePresetSettings={snoozePresetsByEnvironmentId.get(item.heading.environmentIds[0]!)}
             actions={threadListActions}
@@ -906,7 +911,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
 
   const recentSearchesOverlay = (
     <RecentSearchList
-      active={searchActive && !searching}
+      active={searchActive}
+      hasQuery={searching}
       onSelect={props.onSearchQueryChange}
       surface="drawer"
       contentInsetAdjustmentBehavior={Platform.OS === "ios" ? "automatic" : "never"}

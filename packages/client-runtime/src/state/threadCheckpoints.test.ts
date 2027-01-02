@@ -16,8 +16,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   deriveThreadCheckpointSummaries,
+  deriveThreadRewindTargets,
   findLatestTurnChangingFile,
 } from "./threadCheckpoints.ts";
+import type { ThreadStructure } from "./models.ts";
+import { v2MessageRow, v2Projection } from "./orchestrationV2TestFixtures.ts";
 
 function checkpoint(
   run: string,
@@ -214,5 +217,66 @@ describe("findLatestTurnChangingFile", () => {
         path: "demo/math.ts",
       });
     }
+  });
+});
+
+describe("deriveThreadRewindTargets", () => {
+  // Turns 2 and 3 were started by the captain's threads, and turn 3 cannot be rewound to.
+  const ordinals = [1, 2, 3, 4];
+  const projection = {
+    ...v2Projection,
+    thread: {
+      ...v2Projection.thread,
+      captain: { promotedAt: "2026-06-19T00:00:00.000Z" },
+      activeProviderThreadId: "provider-thread",
+    },
+    providerThreads: [
+      {
+        id: "provider-thread",
+        providerInstanceId: v2Projection.thread.modelSelection.instanceId,
+        providerSessionId: "session",
+      },
+    ],
+    runs: ordinals.map((ordinal) => ({
+      id: `run-${ordinal}`,
+      ordinal,
+      status: "completed",
+      activeAttemptId: `attempt-${ordinal}`,
+    })),
+    attempts: ordinals.map((ordinal) => ({ id: `attempt-${ordinal}`, providerTurnId: null })),
+    providerTurns: ordinals.map((ordinal) => ({
+      id: `turn-${ordinal}`,
+      runAttemptId: `attempt-${ordinal}`,
+      ordinal: 1,
+      providerThreadId: ordinal === 3 ? "other-thread" : "provider-thread",
+    })),
+    checkpointScopes: [{ id: "scope" }, { id: "repository", repositoryPath: "api" }],
+    checkpoints: [
+      checkpoint("start", { runId: null, appRunOrdinal: 0, ordinalWithinScope: 0 }),
+      ...ordinals.flatMap((ordinal) => [
+        checkpoint(`run-${ordinal}`, { appRunOrdinal: ordinal }),
+        checkpoint(`run-${ordinal}`, {
+          appRunOrdinal: ordinal,
+          scopeId: CheckpointScopeId.make("repository"),
+        }),
+      ]),
+    ],
+    visibleTurnItems: ordinals.map((ordinal) => {
+      const row = v2MessageRow(`message-${ordinal}`, ordinal);
+      return {
+        ...row,
+        item: {
+          ...row.item,
+          runId: `run-${ordinal}`,
+          createdBy: ordinal === 2 || ordinal === 3 ? "agent" : "user",
+        },
+      };
+    }),
+  } as unknown as ThreadStructure;
+
+  it("edits a captain's messages without undoing the turns its chat leaves out", () => {
+    expect(
+      Object.fromEntries(deriveThreadRewindTargets(projection, { hasMoreHistory: false })),
+    ).toEqual({ "message-1": 0, "message-4": 2 });
   });
 });

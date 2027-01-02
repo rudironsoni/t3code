@@ -32,6 +32,7 @@ import { canMarkThreadUnread } from "./threadSelection.ts";
 import { threadLimitRecoveryOwnsSnooze } from "./threadExecution.ts";
 import { threadHandoffClosesComposer } from "./peerLinks.ts";
 import {
+  captainsFirst,
   createMemoizedSectionThreadSorters,
   createMemoizedSettledThreadSorter,
   deriveThreadListShelves,
@@ -669,15 +670,20 @@ export function threadGroupHeadingPermissions(input: {
   };
 }
 
-// In the heading's order, so pinning keeps the group's order. The keys date from the last
-// render, so a thread that has since left the group is dropped.
-function threadGroupHeadingMembers(
+// A member can move to Snoozed on another device while the group picker is open.
+export function threadGroupSnoozeTargets(members: readonly EnvironmentThreadShell[], now: string) {
+  return members.filter((thread) => !effectiveSnoozed(thread, { now }));
+}
+
+/** The current threads under a group heading, in its order, so pinning keeps the group's order. */
+export function threadGroupHeadingMembers(
   heading: Pick<ThreadListGroupHeading, "group" | "threadKeys">,
   threads: ReadonlyArray<EnvironmentThreadShell>,
-) {
+): EnvironmentThreadShell[] {
   const byKey = new Map<string, EnvironmentThreadShell>(
     threads.map((thread) => [`${thread.environmentId}:${thread.id}`, thread]),
   );
+  // The keys date from the last render, so a thread that has since left the group is dropped.
   return heading.threadKeys.flatMap((key) => {
     const thread = byKey.get(key);
     return thread?.group?.id === heading.group.id ? [thread] : [];
@@ -722,10 +728,11 @@ export function resolveThreadGroupHeadingAction(input: {
     case "wake":
       return { kind: "unsnooze", threads: members };
     case "snooze": {
-      const blocked = members.find((thread) => !canSnooze(thread, { now: input.now }));
+      const threads = threadGroupSnoozeTargets(members, input.now);
+      const blocked = threads.find((thread) => !canSnooze(thread, { now: input.now }));
       return blocked
         ? { kind: "cannot-snooze", thread: blocked, reason: snoozeBlockedReason(blocked) }
-        : { kind: "snooze", threads: members };
+        : { kind: "snooze", threads };
     }
   }
 }
@@ -1443,8 +1450,11 @@ export function buildThreadListItems(input: {
   const orderedActive =
     projectFolders !== null || workingShelfEnabled
       ? partition.activeThreads
-      : adjacentGroupMembers(
-          applyPendingThreadOrder(partition.activeThreads, "active", pending),
+      : captainsFirst(
+          adjacentGroupMembers(
+            applyPendingThreadOrder(partition.activeThreads, "active", pending),
+            true,
+          ),
           true,
         );
   const selectedThreadKey = input.selectedThreadKey ?? null;

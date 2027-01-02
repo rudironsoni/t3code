@@ -1,5 +1,8 @@
 import type { NavigationState, PartialState } from "@react-navigation/native";
 
+/** The path of a link to the thread screen. */
+export const THREAD_LINK_PATH = "threads/:environmentId?/:threadId?";
+
 /**
  * The Expo dev client launches the app via
  * <scheme>://expo-development-client/?url=<packager> — that URL addresses

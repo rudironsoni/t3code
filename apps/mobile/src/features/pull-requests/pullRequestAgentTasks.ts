@@ -23,7 +23,7 @@ export function pullRequestAgentThreadActions(
   for (const thread of threads) {
     const action = {
       id: `${task}:${thread.id}`,
-      title: thread.title,
+      title: thread.title || resolve(msg("Untitled thread")),
       subtitle:
         thread.id === currentThreadId
           ? resolve(msg("Current chat"))

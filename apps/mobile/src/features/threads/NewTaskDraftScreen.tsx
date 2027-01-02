@@ -1,4 +1,5 @@
 import { createWorktreeWhileTyping } from "@t3tools/client-runtime/state/vcs";
+import { parseCaptainCommand } from "@t3tools/shared/composerTrigger";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
@@ -63,6 +64,7 @@ import {
   clearComposerDraftContent,
   flushComposerDrafts,
   getComposerDraftSnapshot,
+  setComposerDraftText,
   updateComposerDraftSettings,
   scheduleUnusedComposerAttachmentCleanup,
   useComposerDraft,
@@ -199,6 +201,8 @@ export function NewTaskDraftScreen(props: {
   readonly incomingShareId?: string;
   /** The group the new thread joins; stamped on the draft the route project creates. */
   readonly group?: ThreadGroup;
+  /** The new thread starts as a captain; stamped on that draft too. */
+  readonly captain?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -530,7 +534,7 @@ export function NewTaskDraftScreen(props: {
           selectedProject.id === directProject.id;
         if (props.initialProjectRef?.branch) {
           if (!showsDirectProject || !flow.draftKey) {
-            setProject(directProject, props.group);
+            setProject(directProject, props.group, props.captain);
             return;
           }
           // Checkout completed before mount; local mode reuses it while worktree mode would create another.
@@ -545,7 +549,7 @@ export function NewTaskDraftScreen(props: {
         }
         appliedInitialProjectKeyRef.current = directProjectKey;
         if (showsDirectProject) return;
-        setProject(directProject, props.group);
+        setProject(directProject, props.group, props.captain);
         return;
       }
 
@@ -600,6 +604,7 @@ export function NewTaskDraftScreen(props: {
     props.incomingShareId,
     props.draftId,
     props.group,
+    props.captain,
     navigation,
     selectedProject,
     selectedProjectKey,
@@ -697,8 +702,15 @@ export function NewTaskDraftScreen(props: {
     ) {
       return null;
     }
-    const draft = getComposerDraftSnapshot(draftKey);
     if (appAtomRegistry.get(composerContextImportsAtom)[draftKey]) return null;
+    const captainCommand = selectedEnvironmentServerConfig?.settings.captainsEnabled
+      ? parseCaptainCommand(getComposerDraftSnapshot(draftKey).text)
+      : null;
+    if (captainCommand) {
+      updateComposerDraftSettings(draftKey, { captain: true });
+      setComposerDraftText(draftKey, captainCommand.prompt);
+    }
+    const draft = getComposerDraftSnapshot(draftKey);
     const modelSelection =
       resolveSelectableModelSelection(
         selectedEnvironmentServerConfig,
@@ -804,6 +816,7 @@ export function NewTaskDraftScreen(props: {
       clearWorkspaceSelection: true,
       deferAttachmentCleanup: true,
     });
+    updateComposerDraftSettings(draftKey, { captain: undefined });
     // The outbox already holds the task; a kill before the debounced save would bring the draft back.
     void flushComposerDrafts().catch((error) => {
       console.warn("[composer-drafts] failed to persist a sent draft", error);

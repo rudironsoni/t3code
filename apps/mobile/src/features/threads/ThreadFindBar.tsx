@@ -1,5 +1,8 @@
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { OrchestrationV2SearchThreadInput } from "@t3tools/contracts/orchestrationV2";
+import type {
+  OrchestrationV2SearchThreadInput,
+  OrchestrationV2SearchThreadResult,
+} from "@t3tools/contracts/orchestrationV2";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
@@ -13,7 +16,7 @@ import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
 import { useDebouncedValue } from "../../state/queries";
 
-const emptySearch = { query: "", navigation: null };
+const emptySearch = { query: "", navigation: null, match: null };
 const FIND_CONTROL_SIZE = 44;
 
 /** Skill labels and theme shape the text the server searches, so it matches what the feed renders. */
@@ -23,14 +26,28 @@ export function useThreadFind(
     readonly serverSkills: boolean;
     readonly providerInstanceId: ProviderInstanceId;
     readonly skills: ReadonlyArray<{ readonly name: string; readonly displayName?: string }>;
+    /** Leaves out the work a captain's chat hides. */
+    readonly skipCaptainWork: boolean;
   },
 ) {
   const { themeAppearance } = useAppearancePreferences();
   const [search, setSearch] = useState<{
     query: string;
     navigation: Pick<OrchestrationV2SearchThreadInput, "start" | "offset"> | null;
+    /** The match last shown for this query. */
+    match: OrchestrationV2SearchThreadResult["match"];
   }>(emptySearch);
   if (thread === null && search !== emptySearch) setSearch(emptySearch);
+  const { skipCaptainWork } = options;
+  const [searchedSkipping, setSearchedSkipping] = useState(skipCaptainWork);
+  if (searchedSkipping !== skipCaptainWork) {
+    // Showing or hiding a captain's work renumbers the matches, so find stays on the one it is on.
+    setSearchedSkipping(skipCaptainWork);
+    if (search.match !== null) {
+      const { entryId, occurrence } = search.match;
+      setSearch({ ...search, navigation: { start: { entryId, occurrence } } });
+    }
+  }
 
   const query = search.query.trim();
   const debounced = useDebouncedValue(query, 180);
@@ -42,6 +59,8 @@ export function useThreadFind(
             threadId: thread.threadId,
             query,
             theme: themeAppearance,
+            findSentMessages: true,
+            ...(skipCaptainWork ? { skipCaptainWork } : {}),
             ...(options.serverSkills
               ? { providerInstanceId: options.providerInstanceId }
               : {
@@ -56,16 +75,20 @@ export function useThreadFind(
       : null;
   const response = useEnvironmentQuery(atom);
   const result = response.successResult?.value ?? null;
+  if (result !== null && result.match !== search.match && searchedSkipping === skipCaptainWork) {
+    setSearch({ ...search, match: result.match });
+  }
   return {
     query: search.query,
     pending: query.length > 0 && result === null && response.error === null,
     error: response.error,
     result,
-    setQuery: (value: string) => setSearch({ query: value.slice(0, 200), navigation: null }),
+    setQuery: (value: string) =>
+      setSearch({ query: value.slice(0, 200), navigation: null, match: null }),
     step: (offset: number) => {
       if (!result?.match || result.totalMatches < 2) return;
       const { entryId, occurrence } = result.match;
-      setSearch({ query: search.query, navigation: { start: { entryId, occurrence }, offset } });
+      setSearch({ ...search, navigation: { start: { entryId, occurrence }, offset } });
     },
   };
 }

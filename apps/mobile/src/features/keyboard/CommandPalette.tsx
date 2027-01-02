@@ -104,6 +104,7 @@ const ROW_MIN_HEIGHT = 50;
 const ACTION_ICONS: Record<string, AppSymbolName> = {
   newTask: "square.and.pencil",
   newThread: "square.and.pencil",
+  newCaptain: "square.stack.3d.up",
   addProject: "folder.badge.plus",
   settings: "gearshape",
   appearance: "paintbrush",
@@ -138,6 +139,7 @@ function PaletteRow(props: {
   const mutedForegroundClassName = props.selected
     ? "text-thread-selected-foreground-muted"
     : "text-foreground-muted";
+  const gt = useGT();
   const m = useMessages();
   const detail = props.searchMatch ? (
     <ThreadSearchMatchExcerpt
@@ -228,6 +230,11 @@ function PaletteRow(props: {
         </View>
         {detail ? <View className="ps-10">{detail}</View> : null}
       </View>
+      {props.item.offline ? (
+        <Text className={cn("text-sm", mutedForegroundClassName)}>
+          {gt({ context: "connection status" })`Offline`}
+        </Text>
+      ) : null}
       {props.index < 9 ? (
         <NativeText
           numberOfLines={1}
@@ -466,25 +473,38 @@ export function CommandPalette(props: {
       ? projectByKey.get(scopedProjectKey(activeThread.environmentId, activeThread.projectId))
       : null;
     if (activeProject) {
+      const startThread = (captain?: true) => {
+        const project = readNewThreadProject(activeProject);
+        selectDetail({
+          name: "Thread",
+          params: {
+            draft: {
+              requestId: uuidv4(),
+              environmentId: project.environmentId,
+              projectId: project.id,
+              title: project.title,
+              ...(captain ? { captain } : {}),
+            },
+          },
+        });
+      };
+      if (serverConfigs.get(activeProject.environmentId)?.settings.captainsEnabled) {
+        actions.unshift({
+          key: "newCaptain",
+          kind: "action",
+          offline: activeProject.offline,
+          title: gt`New captain in ${{ project: activeProject.title }}`,
+          searchTerms: ["new captain", "orchestrate", "delegate", "agents", "threads"],
+          run: () => startThread(true),
+        });
+      }
       actions.unshift({
         key: "newThread",
         kind: "action",
+        offline: activeProject.offline,
         title: gt`New thread in ${{ project: activeProject.title }}`,
         searchTerms: ["new task", "chat", "create"],
-        run: () => {
-          const project = readNewThreadProject(activeProject);
-          selectDetail({
-            name: "Thread",
-            params: {
-              draft: {
-                requestId: uuidv4(),
-                environmentId: project.environmentId,
-                projectId: project.id,
-                title: project.title,
-              },
-            },
-          });
-        },
+        run: () => startThread(),
       });
     }
     if (activeThreadRef) {
@@ -551,6 +571,7 @@ export function CommandPalette(props: {
           key: `project:${scopedProjectKey(project.environmentId, project.id)}`,
           kind: "project",
           project,
+          offline: project.offline,
           title: project.title,
           detail: gt`New thread · ${{ environment: savedConnectionsById[project.environmentId]?.environmentLabel ?? project.environmentId }}`,
           searchTerms: [...(pathTerm ? [pathTerm] : []), "new thread", "project"],
@@ -622,6 +643,7 @@ export function CommandPalette(props: {
     runCommand,
     savedConnectionsById,
     selectDetail,
+    serverConfigs,
     startTriage,
     threads,
     triageEnvironmentId,

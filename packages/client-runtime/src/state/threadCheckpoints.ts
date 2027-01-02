@@ -11,6 +11,7 @@ import {
   findProviderHandoffAtRewindBoundary,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2CheckpointFileTotals,
+  type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ProviderTurn,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2UserMessageInputIntent,
@@ -22,6 +23,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 
 import { needsWorkspaceBasenameLookup } from "../workspaceBasenameLookup.ts";
+import { selectCaptainConversation } from "./captain.ts";
 import { threadRuntimeIsActive, type ThreadOutline, type ThreadStructure } from "./models.ts";
 import { deriveThreadStructureRuntime } from "./threadExecution.ts";
 import type { ThreadHistoryGapSeam } from "./threadHistoryMerge.ts";
@@ -253,10 +255,13 @@ type RewindTimelineEntry =
         | "event";
     };
 
-// Run ordinals keep increasing after a rewind; only visible local runs define predecessors.
+// Run ordinals keep increasing after a rewind. A predecessor is a local run that is still in the
+// thread, also one that a captain's chat leaves out.
 export function deriveRevertTurnCountByUserMessageId(input: {
   readonly timelineEntries: ReadonlyArray<RewindTimelineEntry>;
-  readonly checkpoints: ReadonlyArray<ThreadCheckpointSummary>;
+  readonly checkpoints: ReadonlyArray<
+    Pick<ThreadCheckpointSummary, "runId" | "checkpointTurnCount" | "status">
+  >;
   readonly historyGaps?: ReadonlyArray<ThreadHistoryGapSeam> | undefined;
   readonly threadStartCheckpointAvailable: boolean;
   readonly availableRevertTurnCounts?: ReadonlyMap<RunId | null, number> | undefined;
@@ -269,6 +274,16 @@ export function deriveRevertTurnCountByUserMessageId(input: {
         .filter(isRewindableCheckpoint)
         .map((checkpoint) => [checkpoint.runId, checkpoint.checkpointTurnCount]),
     );
+  // A captain's chat leaves out the turns its threads started, and an edit must not undo them.
+  // A settled run has a checkpoint even when its turn never started.
+  const turnCountBefore = new Map<RunId, number>();
+  let before = 0;
+  for (const { runId } of [...input.checkpoints].sort(
+    (a, b) => a.checkpointTurnCount - b.checkpointTurnCount,
+  )) {
+    turnCountBefore.set(runId, before);
+    before = turnCountByRunId.get(runId) ?? before;
+  }
   const targetByRunId = new Map<RunId, number | undefined>();
   const byUserMessageId = new Map<MessageId, number>();
   const historyGaps = input.historyGaps ?? [];
@@ -315,7 +330,8 @@ export function deriveRevertTurnCountByUserMessageId(input: {
     if (message.role !== "user" || message.runId === input.unsettledRunId) continue;
     if (message.inputIntent !== "turn_start" && message.inputIntent !== "queued_turn") continue;
     const target = targetByRunId.get(runId);
-    if (target !== undefined) byUserMessageId.set(message.id, target);
+    if (target === undefined) continue;
+    byUserMessageId.set(message.id, Math.max(target, turnCountBefore.get(runId) ?? 0));
   }
   return byUserMessageId;
 }
@@ -351,7 +367,12 @@ export function deriveThreadRewindTargets(
     readonly gaps?: ReadonlyArray<ThreadHistoryGapSeam> | undefined;
   },
 ) {
-  const entries = projection.visibleTurnItems.flatMap<RewindTimelineEntry>((row) => {
+  // A quiet row holds every field; its type only hides those that change while a reply streams.
+  const rows = selectCaptainConversation(
+    projection.visibleTurnItems as ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+    projection.thread.captain,
+  );
+  const entries = rows.flatMap<RewindTimelineEntry>((row) => {
     const item = row.item;
     switch (item.type) {
       case "user_message":
@@ -379,10 +400,14 @@ export function deriveThreadRewindTargets(
         return [];
     }
   });
+  const repositories = repositoryCheckpointScopeIds(projection.checkpointScopes);
   return deriveRevertTurnCountByUserMessageId({
     timelineEntries: entries,
-    // Only a fallback when no available turn counts are given, and they always are here.
-    checkpoints: [],
+    checkpoints: projection.checkpoints.flatMap(({ scopeId, runId, appRunOrdinal, status }) =>
+      runId === null || appRunOrdinal === null || status === "stale" || repositories.has(scopeId)
+        ? []
+        : [{ runId, checkpointTurnCount: appRunOrdinal, status }],
+    ),
     availableRevertTurnCounts: deriveAvailableRevertTurnCounts(projection),
     historyGaps: history.gaps,
     threadStartCheckpointAvailable: hasThreadStartCheckpoint(projection, history.hasMoreHistory),
@@ -456,6 +481,8 @@ export function deriveAvailableRevertTurnCounts(projection: ThreadOutline | null
     ) {
       available.set(run.id, run.ordinal);
     }
+    // A provider that rewinds its own thread leaves checkpoints without a snapshot as they are.
+    if (run.status === "rolled_back") continue;
     if (run.activeAttemptId === null || !captured.has(run.id)) continue;
     const attempt = attemptsById.get(run.activeAttemptId);
     const providerTurn =
