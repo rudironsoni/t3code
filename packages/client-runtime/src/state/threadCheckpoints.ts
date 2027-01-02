@@ -260,7 +260,8 @@ type RewindTimelineEntry =
 export function deriveRevertTurnCountByUserMessageId(input: {
   readonly timelineEntries: ReadonlyArray<RewindTimelineEntry>;
   readonly checkpoints: ReadonlyArray<
-    Pick<ThreadCheckpointSummary, "runId" | "checkpointTurnCount" | "status">
+    Pick<ThreadCheckpointSummary, "runId" | "checkpointTurnCount" | "status"> &
+      Partial<ThreadCheckpointSummary>
   >;
   readonly historyGaps?: ReadonlyArray<ThreadHistoryGapSeam> | undefined;
   readonly threadStartCheckpointAvailable: boolean;
