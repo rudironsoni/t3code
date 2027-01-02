@@ -416,7 +416,7 @@ export interface ThreadDetailScreenProps {
 }
 
 // About what each takes above the composer.
-const CAPTAIN_BAR_ROOM = 48;
+const CAPTAIN_BAR_ROOM = 56;
 const CAPTAIN_NOTICE_ROOM = 92;
 
 // iOS questions overlay the controls; Android questions stack with child approvals.
