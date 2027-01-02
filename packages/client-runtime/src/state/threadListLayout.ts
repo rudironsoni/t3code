@@ -32,6 +32,7 @@ import { canMarkThreadUnread } from "./threadSelection.ts";
 import { threadLimitRecoveryOwnsSnooze } from "./threadExecution.ts";
 import { threadHandoffClosesComposer } from "./peerLinks.ts";
 import {
+  captainsFirst,
   createMemoizedSectionThreadSorters,
   createMemoizedSettledThreadSorter,
   deriveThreadListShelves,
@@ -1449,8 +1450,11 @@ export function buildThreadListItems(input: {
   const orderedActive =
     projectFolders !== null || workingShelfEnabled
       ? partition.activeThreads
-      : adjacentGroupMembers(
-          applyPendingThreadOrder(partition.activeThreads, "active", pending),
+      : captainsFirst(
+          adjacentGroupMembers(
+            applyPendingThreadOrder(partition.activeThreads, "active", pending),
+            true,
+          ),
           true,
         );
   const selectedThreadKey = input.selectedThreadKey ?? null;

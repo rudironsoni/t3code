@@ -253,7 +253,7 @@ export interface ThreadListPartition<T> {
 }
 
 /** A captain in a group brings the group along, so its members stay under their heading. */
-const captainsFirst = <T extends PartitionableThread>(
+export const captainsFirst = <T extends PartitionableThread>(
   threads: readonly T[],
   showsGroups: boolean,
 ): readonly T[] => {
