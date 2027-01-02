@@ -114,6 +114,9 @@ vi.mock("./components/SourceControlWritingSections", () => ({
 }));
 vi.mock("./components/SettingSwitch", () => ({ SettingSwitch: () => null }));
 vi.mock("./components/SettingsSelectRow", () => ({ SettingsSelectRow: () => null }));
+vi.mock("../workflows/WorkflowSkippedRunsSection", () => ({
+  WorkflowSkippedRunsSection: () => null,
+}));
 vi.mock("./InstructionsSheet", () => ({ InstructionsSheet: () => null }));
 vi.mock("./components/DatabaseStorageNotice", () => ({ DatabaseStorageNotice: () => null }));
 vi.mock("./components/SettingsSection", () => ({ SettingsSection: Children }));
@@ -238,7 +241,7 @@ describe("SettingsServerControlsRouteScreen", () => {
         switches.find((button) => button.textContent === label)!.click();
         expect(mocks.updateSettings).toHaveBeenLastCalledWith({
           environmentId,
-          input: { patch: { backgroundCompactionEnabled: true } },
+          input: { patch: { workflowsEnabled: true } },
         });
       }
     });

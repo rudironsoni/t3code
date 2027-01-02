@@ -35,8 +35,8 @@ import { useEnvironmentSettingSave } from "./useSettingsWriter";
 /** `focus: "workflows"`: opened from Workflow settings, so the Workflows sections lead the page. */
 export function SettingsLabsRouteScreen({
   route,
-}: StaticScreenProps<{ readonly focus?: "workflows" } | undefined>) {
-  const workflowsFirst = route.params?.focus === "workflows";
+}: Partial<StaticScreenProps<{ readonly focus?: "workflows" } | undefined>>) {
+  const workflowsFirst = route?.params?.focus === "workflows";
   const m = useMessages();
   const gt = useGT();
   const insets = useSafeAreaInsets();
