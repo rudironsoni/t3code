@@ -26,6 +26,10 @@ import {
 } from "@t3tools/client-runtime/state/thread-list";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import {
+  formatComposerContextReference,
+  threadContextRecord,
+} from "@t3tools/shared/composerContextReferences";
 import * as Atom from "effect/reactivity/Atom";
 import * as Result from "effect/Result";
 import { msg, type M } from "gt-react-native";
@@ -40,7 +44,12 @@ import { environmentPresentations } from "../../state/presentation";
 import { relayEnvironmentDiscovery } from "../../state/relay";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
+import {
+  getComposerDraftSnapshot,
+  insertComposerDraftContext,
+} from "../../state/use-composer-drafts";
 import { rootNavigationRef, whenRootNavigationReady } from "../../lib/rootNavigation";
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import { showThreadUndoNotice } from "../home/thread-undo-notice";
 
 /** The machines that hand threads to captains on other machines. */
@@ -49,6 +58,33 @@ export const captainClaimEnvironmentsAtom = Atom.make((get) =>
 ).pipe(Atom.withLabel("mobile-captain-claim-environments"));
 
 type ThreadRef = Pick<EnvironmentThreadShell, "environmentId" | "id">;
+
+/** Ends the captain's draft with a mention of one of its threads, so the user can ask about it. */
+export function mentionThreadToCaptain(
+  captain: ScopedThreadRef,
+  thread: ScopedThreadRef,
+  title: string,
+  m: M,
+): void {
+  const draftKey = scopedThreadKey(captain.environmentId, captain.threadId);
+  const record = threadContextRecord(thread, title);
+  const { text, context } = getComposerDraftSnapshot(draftKey);
+  if (context?.records.some(({ contextId }) => contextId === record.contextId)) return;
+  const inserted = insertComposerDraftContext(
+    draftKey,
+    {
+      text: `${formatComposerContextReference(record)} `,
+      context: { version: 1, records: [record] },
+    },
+    { text, start: text.length, end: text.length },
+  );
+  if (!inserted) {
+    Dialog.alert(
+      m(msg("Too many context items")),
+      m(msg("Remove some context from the draft and try again.")),
+    );
+  }
+}
 
 async function sendCaptain(thread: ThreadRef, captain: boolean, m: M): Promise<boolean> {
   const result = await runAtomCommand(

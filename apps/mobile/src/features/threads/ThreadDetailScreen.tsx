@@ -249,7 +249,11 @@ import { CaptainRequests } from "./CaptainRequests";
 import { CaptainUndoToast } from "./CaptainUndoToast";
 import { CaptainWorkerBar } from "./CaptainWorkerBar";
 import { FreshSessionNotice } from "./FreshSessionNotice";
-import { moveThreadToCaptain, setThreadCaptain } from "./threadCaptainActions";
+import {
+  mentionThreadToCaptain,
+  moveThreadToCaptain,
+  setThreadCaptain,
+} from "./threadCaptainActions";
 import { ComposerFeedback } from "./ComposerFeedback";
 import { ComposerUsageLimits } from "./ComposerUsageLimits";
 import { PendingUserInputCard } from "./PendingUserInputCard";
@@ -2262,6 +2266,18 @@ function ThreadDetailBody(
                         maxHeight={pendingUserInputMaxHeight}
                         iconColor={themeVariables["--color-icon-subtle"]}
                         onInputFocusChange={handleOwnedInputFocusChange}
+                        onAskCaptain={(thread, title) => {
+                          mentionThreadToCaptain(
+                            {
+                              environmentId: props.environmentId,
+                              threadId: props.selectedThread.id,
+                            },
+                            thread,
+                            title,
+                            messages,
+                          );
+                          composerEditorRef.current?.focus();
+                        }}
                       />
                     ) : null}
                     <ThreadGuestShareBar
@@ -2485,12 +2501,24 @@ function ThreadDetailBody(
                                     )
                                 : undefined
                             }
-                            onOpenCaptain={() =>
+                            onAskCaptain={() => {
+                              mentionThreadToCaptain(
+                                {
+                                  environmentId: runningCaptain.environmentId,
+                                  threadId: runningCaptain.id,
+                                },
+                                {
+                                  environmentId: props.environmentId,
+                                  threadId: props.selectedThread.id,
+                                },
+                                props.selectedThread.title,
+                                messages,
+                              );
                               openLinkedThread({
                                 environmentId: String(runningCaptain.environmentId),
                                 threadId: String(runningCaptain.id),
-                              })
-                            }
+                              });
+                            }}
                           />
                         </View>
                       ) : null}

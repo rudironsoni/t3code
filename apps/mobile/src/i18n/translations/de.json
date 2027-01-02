@@ -6955,6 +6955,7 @@
   "30fce0881e60f363": ["Agent ", ["label"], " stoppen"],
   "721cb639ea5ceb9c": "Vom Anbieter verwalteter Agent. Seine Arbeit erscheint im Transkript.",
   "80c7d5ba3fa1bc47": "Öffnet den Thread dieses Agenten",
+  "c87386ccda2d1e05": ["Die Sitzung endete, bevor du geantwortet hast.", " ", { "t": "Text", "i": 1, "c": "Bitte den Captain, weiterzumachen" }],
   "1d6d80b2f96bbc4e": ["Öffnet eine schreibgeschützte Ansicht des Threads dieses Agenten auf ", ["label"]],
   "28d123ab4d64cf98": [{ "i": 1, "v": "v" }, " weitere anzeigen"],
   "9f8dd2a1ed8088ef": [["title"], " neu anordnen"],

@@ -6829,6 +6829,7 @@
   "30fce0881e60f363": ["Arrêter l’agent ", ["label"]],
   "721cb639ea5ceb9c": "Agent géré par le fournisseur. Son travail apparaît dans la transcription.",
   "80c7d5ba3fa1bc47": "Ouvre le fil de cet agent",
+  "c87386ccda2d1e05": ["Sa session s’est terminée avant votre réponse.", " ", { "t": "Text", "i": 1, "c": "Demandez au capitaine de le reprendre" }],
   "1d6d80b2f96bbc4e": ["Ouvre une vue en lecture seule du fil de cet agent sur ", ["label"]],
   "28d123ab4d64cf98": ["Afficher ", { "i": 1, "v": "v" }, " de plus"],
   "9f8dd2a1ed8088ef": ["Réordonner ", ["title"]],

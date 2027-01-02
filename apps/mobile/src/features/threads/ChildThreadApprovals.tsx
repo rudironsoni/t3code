@@ -7,7 +7,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { T, useGT, Var } from "gt-react-native";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useEnvironmentScope } from "../../state/session";
 import { ScrollView, View } from "react-native";
 import Animated, { useAnimatedStyle, type DerivedValue } from "react-native-reanimated";
@@ -22,7 +22,7 @@ export function ChildApproval({
   staleNote,
 }: {
   entry: Pick<ChildThreadApproval, "thread" | "approval">;
-  staleNote?: string;
+  staleNote?: ReactNode;
 }) {
   const gt = useGT();
   const canRespond = useEnvironmentScope(entry.thread.environmentId, AuthOrchestrationOperateScope);

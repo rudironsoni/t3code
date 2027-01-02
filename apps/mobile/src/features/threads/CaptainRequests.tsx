@@ -8,8 +8,8 @@ import {
 } from "@t3tools/client-runtime/state/captain";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
+import { T, useGT, useMessages } from "gt-react-native";
+import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View, type ColorValue } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -35,11 +35,12 @@ import { SecretRequestCard } from "./SecretRequestCard";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 
 type InputFocusChange = (focused: boolean) => void;
+type AskCaptain = (thread: ScopedThreadRef, title: string) => void;
 
 function QuestionBody(props: {
   readonly request: Extract<CaptainRequest, { readonly kind: "question" }>;
   readonly maxHeight: DerivedValue<number>;
-  readonly staleNote: string;
+  readonly staleNote: ReactNode;
   readonly onInputFocusChange: InputFocusChange;
 }) {
   const { thread, question } = props.request;
@@ -73,13 +74,23 @@ function RequestBody(props: {
   readonly maxHeight: DerivedValue<number>;
   readonly iconColor: ColorValue;
   readonly onInputFocusChange: InputFocusChange;
+  readonly onAskCaptain: AskCaptain;
 }) {
-  const gt = useGT();
   const m = useMessages();
-  const { iconColor } = props;
-  const staleNote = gt`Its session ended before you answered. Ask the captain to pick it up again.`;
-  const { request } = props;
-  const { environmentId, id: threadId } = request.thread;
+  const { iconColor, request } = props;
+  const { environmentId, id: threadId, title } = request.thread;
+  const staleNote = (
+    <T>
+      Its session ended before you answered.{" "}
+      <Text
+        accessibilityRole="button"
+        className="font-t3-medium text-sm text-primary-text"
+        onPress={() => props.onAskCaptain({ environmentId, threadId }, title)}
+      >
+        Ask the captain to pick it up again
+      </Text>
+    </T>
+  );
   if (request.kind === "question") {
     return (
       <QuestionBody
@@ -187,6 +198,7 @@ export function CaptainRequests(props: {
   readonly maxHeight: DerivedValue<number>;
   readonly iconColor: ColorValue;
   readonly onInputFocusChange: InputFocusChange;
+  readonly onAskCaptain: AskCaptain;
 }) {
   const gt = useGT();
   const openThread = useOpenLinkedThread();
@@ -203,8 +215,8 @@ export function CaptainRequests(props: {
   const pick = (next: number, fold = false) =>
     pickCaptainRequest(appAtomRegistry, props.threadRef, requests[next]!.key, fold);
   return (
-    <View className="mx-3.5 mt-1 mb-2">
-      <View className="min-h-9 flex-row items-center">
+    <View className="mx-3.5 mt-1 mb-2 gap-1.5">
+      <View className="min-h-9 flex-row items-center rounded-[20px] border border-border bg-card-alt ps-3 pe-1">
         <Pressable
           accessibilityRole={own ? "header" : "button"}
           accessibilityLabel={gt`${{ title }} needs you`}
@@ -262,6 +274,7 @@ export function CaptainRequests(props: {
             maxHeight={cardMaxHeight}
             iconColor={props.iconColor}
             onInputFocusChange={props.onInputFocusChange}
+            onAskCaptain={props.onAskCaptain}
           />
         </Animated.View>
       )}
