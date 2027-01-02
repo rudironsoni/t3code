@@ -77,11 +77,12 @@ export const THREAD_SURFACE_ORDER: ReadonlyArray<ThreadSurfaceId> = [
   "terminal",
 ];
 
-export function useThreadSurfaceLabels(): Record<ThreadSurfaceId, string> {
+/** A captain's agents are the threads it runs, so its tab is named after them. */
+export function useThreadSurfaceLabels(isCaptain: boolean): Record<ThreadSurfaceId, string> {
   const gt = useGT();
   return {
     chat: gt`Chat`,
-    agents: gt`Agents`,
+    agents: isCaptain ? gt`Threads` : gt`Agents`,
     "side-chats": gt`Side chats`,
     background: gt`Background work`,
     links: gt`Links`,

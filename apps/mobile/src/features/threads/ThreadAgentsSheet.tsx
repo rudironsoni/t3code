@@ -68,7 +68,8 @@ import {
   threadFamilies,
 } from "../../state/threads";
 import { useThreadListActions } from "../home/useThreadListActions";
-import { InspectorTabWindowContext } from "../layout/inspector-bar-store";
+import { InspectorMaximizeContext, InspectorTabWindowContext } from "../layout/inspector-bar-store";
+import { SidePanelContext } from "../layout/side-panel";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import {
   buildSubagentProviderLookup,
@@ -239,6 +240,8 @@ type AgentsTarget = { readonly environmentId: EnvironmentId; readonly threadId: 
 
 type ThreadAgentsSheetProps = StaticScreenProps<AgentsTarget> & {
   readonly presentation?: "sheet" | "inspector";
+  /** In the inspector: closes what covers the chat the list belongs to. */
+  readonly onShowChat?: () => void;
 };
 
 const EMPTY_SUBAGENTS_SOURCE_ATOM = Atom.make<Pick<
@@ -309,6 +312,10 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   const openPullRequest = useNavigateToPullRequest({ replace: !isInspector });
   // A phone's tab window shows what its lists open in place; only a sheet closes before it opens.
   const sheetToClose = use(InspectorTabWindowContext) ? null : closeInspectorSheet;
+  const maximize = use(InspectorMaximizeContext);
+  const sidePanel = use(SidePanelContext);
+  const besideChat = closeInspectorSheet === null || sidePanel?.beside === true;
+  const coversChat = !besideChat || maximize?.maximized === true;
   const insets = useSafeAreaInsets();
   const gt = useGT();
   const messages = useMessages();
@@ -450,8 +457,14 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
     onShowRequest: (request) => {
       void Haptics.selectionAsync();
       pickCaptainRequest(appAtomRegistry, target, request.key);
-      if (closeInspectorSheet !== null) closeInspectorSheet(() => {});
-      else if (!isInspector) navigation.goBack();
+      if (!isInspector) {
+        navigation.goBack();
+        return;
+      }
+      // Beside the chat the panel stays; over it, it makes way for the request.
+      if (closeInspectorSheet !== null) closeInspectorSheet();
+      else if (maximize?.maximized) maximize.toggle();
+      props.onShowChat?.();
     },
     onDelete: (child) => confirmDeleteThread(scopeThreadShell(target.environmentId, child)),
   };
@@ -547,6 +560,8 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
       <SheetPane surface="screen">
         <AppBar title={title} subtitle={subtitle} />
         <ScreenContent insetHorizontal>{content}</ScreenContent>
+        {/* The chat shows it otherwise. */}
+        {coversChat ? <CaptainUndoToast bottom={insets.bottom + 12} /> : null}
       </SheetPane>
     );
   }

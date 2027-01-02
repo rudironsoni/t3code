@@ -16,7 +16,6 @@ import { useWorkspacePaneState } from "../layout/adaptive-workspace-context";
 import {
   isThreadPreviewTabId,
   THREAD_SURFACE_ORDER,
-  useThreadSurfaceLabels,
   type ThreadPanelTabId,
   type ThreadPreviewTabId,
   type ThreadSurfaceEntries,
@@ -39,15 +38,15 @@ export function ThreadPanelTabStrip(props: {
   readonly tabs: ReadonlyArray<ThreadPanelTabId>;
   readonly active: ThreadPanelTabId;
   readonly entries: ThreadSurfaceEntries;
+  readonly labels: Readonly<Record<ThreadSurfaceId, string>>;
   readonly previews: ReadonlyMap<ThreadPreviewTabId, ThreadPreviewTab>;
   readonly onClose: (id: ThreadPanelTabId) => void;
   /** Names the open tab while it shows one thing from its list, such as a side chat. */
   readonly activeLabel?: string;
 }) {
   const gt = useGT();
-  const surfaceLabels = useThreadSurfaceLabels();
   const labelOf = (id: ThreadPanelTabId) =>
-    isThreadPreviewTabId(id) ? (props.previews.get(id)?.label ?? "") : surfaceLabels[id];
+    isThreadPreviewTabId(id) ? (props.previews.get(id)?.label ?? "") : props.labels[id];
   const iconOf = (id: ThreadPanelTabId) =>
     isThreadPreviewTabId(id)
       ? (props.previews.get(id)?.icon ?? THREAD_SURFACE_ICONS.agents)
@@ -181,7 +180,7 @@ export function ThreadPanelTabStrip(props: {
           accessibilityLabel={gt`Open a tab`}
           actions={more.map((id) => ({
             id,
-            title: surfaceLabels[id],
+            title: props.labels[id],
             image: threadSurfaceMenuIcon(id),
             attributes: { disabled: props.entries[id]?.disabled === true },
           }))}

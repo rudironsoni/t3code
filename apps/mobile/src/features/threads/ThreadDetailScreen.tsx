@@ -2606,7 +2606,10 @@ function ThreadDetailBody(
           {...(canClearGoal ? { onClear: () => void runGoalCommand("/goal clear") } : {})}
         />
       ) : null}
-      <CaptainUndoToast bottom={composerOverlapHeight + 12} besideList={isSplitLayout} />
+      <CaptainUndoToast
+        bottom={composerOverlapHeight + floatingBottomInset + 12}
+        besideList={isSplitLayout}
+      />
     </View>
   );
 }

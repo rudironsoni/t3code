@@ -170,9 +170,11 @@ function InspectorTabs(props: {
   });
   const swipeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: swipeX.get() }] }));
   if (mountedRoute === null || mountedRoute !== props.routeKey) return null;
-  // Over the page the panel slides shut as what was chosen opens there; beside it, it stays.
+  // Over the page the panel slides shut as what was chosen opens there; beside it, it stays,
+  // restored first if it was maximized over the page.
   const close = (then?: () => void) => {
     if (!panel?.beside) props.onClose();
+    else if (props.maximized) props.onToggleMaximized();
     then?.();
   };
   return (
