@@ -801,6 +801,8 @@ function ThreadDetailBody(
       : runningCaptainAtom(props.selectedThreadDetailRef),
   );
   const isCaptain = props.selectedThread.captain != null;
+  // True while this chat leaves out a captain's own work. Find then skips that work too.
+  const captainWorkHidden = isCaptain;
   const captainRequestThreads = useAtomValue(
     isCaptain && props.selectedThreadDetailRef !== null
       ? captainRequestThreadsAtom(props.selectedThreadDetailRef)
@@ -1253,6 +1255,7 @@ function ThreadDetailBody(
     serverSkills: props.serverConfig?.threadFindServerSkills === true,
     providerInstanceId: selectedInstanceId,
     skills: selectedProviderSkills,
+    skipCaptainWork: captainWorkHidden,
   });
   const foundMatch = find.result?.match ?? null;
   const [screenWidth, setScreenWidth] = useState<number | null>(null);
