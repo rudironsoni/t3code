@@ -267,6 +267,8 @@ import {
 import { ThreadGoalSheet } from "./ThreadGoalSheet";
 import { ThreadStatusLine, type ThreadStatusLineModel } from "./thread-context-divider";
 import {
+  CAPTAIN_REQUEST_FIELD_VIEWPORT,
+  deriveCaptainRequestMaxHeight,
   derivePendingUserInputMaxHeight,
   ESTIMATED_KEYBOARD_HEIGHT,
   USER_INPUT_TOGGLE_DURATION_MS,
@@ -412,6 +414,10 @@ export interface ThreadDetailScreenProps {
   readonly onDismissUserInput: () => Promise<unknown>;
   readonly showContent?: boolean;
 }
+
+// About what each takes above the composer.
+const CAPTAIN_BAR_ROOM = 48;
+const CAPTAIN_NOTICE_ROOM = 92;
 
 // iOS questions overlay the controls; Android questions stack with child approvals.
 const ComposerPanels = Platform.OS === "android" ? Animated.ScrollView : Animated.View;
@@ -1363,6 +1369,13 @@ function ThreadDetailBody(
     COMPOSER_COLLAPSED_CHROME +
       (!isProviderSubagent && (deviceType === "pad" || hasSidebarTabBar) ? 14 : 0) +
       composerBottomInset;
+  const [captainFieldFocused, setCaptainFieldFocused] = useState(false);
+  // On a sideways phone the keyboard leaves no room for both, so the field takes the composer's
+  // place until it loses focus, as the thread's own question does.
+  const captainFieldReplacesComposer =
+    captainFieldFocused &&
+    liveKeyboardHeight > 0 &&
+    windowHeight - navigationHeaderHeight - liveKeyboardHeight < CAPTAIN_REQUEST_FIELD_VIEWPORT;
   // The last collapse toggle; it only applies to the request it was made on.
   const [userInputToggle, setUserInputToggle] = useState<{
     readonly requestId: RuntimeRequestId;
@@ -1372,6 +1385,7 @@ function ThreadDetailBody(
   const questionInFlow = Platform.OS === "android" && activeUserInputRequestId !== null;
   const composerSlotHidden =
     activeUserInputRequestId !== null ||
+    captainFieldReplacesComposer ||
     props.creationState?.kind === "failed" ||
     threadHandoffClosesComposer(props.selectedThread.handoff);
   const pendingMessageEditBlocked =
@@ -1506,6 +1520,27 @@ function ThreadDetailBody(
           : null,
     }),
   );
+  const composerFocused = useSharedValue(false);
+  const captainRequestMaxHeight = useDerivedValue(() => {
+    const keyboardOffset = keyboardStickyEnabled
+      ? keyboardTranslation.value + keyboardProgress.value * composerKeyboardOffset
+      : 0;
+    return deriveCaptainRequestMaxHeight({
+      composing: composerFocused.value,
+      questionMaxHeight: pendingUserInputMaxHeight.value,
+      roomAboveComposer:
+        screenAreaHeight +
+        keyboardOffset -
+        controlInsets.bottom -
+        navigationHeaderHeight -
+        (liveComposerHeight.value || composerOverlapHeight),
+    });
+  });
+  // The rows above the composer give way when a sideways phone's keyboard leaves no room for them.
+  const roomAboveComposer =
+    draftViewportHeight -
+    composerOverlapHeight +
+    (liveKeyboardHeight > 0 ? composerKeyboardOffset : 0);
   // A question pads itself clear of the bottom inset, below the card's own height limit.
   const questionBottomInset = activeUserInputRequestId !== null ? composerBottomInset : 0;
   const composerPanelsHeightStyle = useAnimatedStyle(() => ({
@@ -2247,12 +2282,23 @@ function ThreadDetailBody(
                     ) : props.selectedThreadDetailRef !== null &&
                       props.activePendingUserInput === null ? (
                       // The captain's own question takes the composer's place, so its threads' wait.
-                      <CaptainRequests
-                        threadRef={props.selectedThreadDetailRef}
-                        maxHeight={pendingUserInputMaxHeight}
-                        iconColor={themeVariables["--color-icon-subtle"]}
-                        onInputFocusChange={handleOwnedInputFocusChange}
-                      />
+                      <View
+                        style={
+                          captainFieldReplacesComposer
+                            ? { paddingBottom: composerBottomInset }
+                            : undefined
+                        }
+                        // Focus bubbles, so this hears every kind of request's fields.
+                        onFocus={() => setCaptainFieldFocused(true)}
+                        onBlur={() => setCaptainFieldFocused(false)}
+                      >
+                        <CaptainRequests
+                          threadRef={props.selectedThreadDetailRef}
+                          maxHeight={captainRequestMaxHeight}
+                          iconColor={themeVariables["--color-icon-subtle"]}
+                          onInputFocusChange={handleOwnedInputFocusChange}
+                        />
+                      </View>
                     ) : null}
                     <ThreadGuestShareBar
                       threadRef={props.selectedThreadDetailRef}
@@ -2281,7 +2327,9 @@ function ThreadDetailBody(
                     {freshSessionAvailable ? (
                       <FreshSessionNotice threadKey={selectedThreadKey} />
                     ) : null}
-                    {captainDraftKey !== null && startsAsCaptain ? (
+                    {captainDraftKey !== null &&
+                    startsAsCaptain &&
+                    roomAboveComposer >= CAPTAIN_NOTICE_ROOM ? (
                       <CaptainDraftNotice draftKey={captainDraftKey} />
                     ) : null}
                     {props.canOperateThread ? (
@@ -2452,7 +2500,7 @@ function ThreadDetailBody(
                     </View>
                   ) : (
                     <>
-                      {runningCaptain !== null ? (
+                      {runningCaptain !== null && roomAboveComposer >= CAPTAIN_BAR_ROOM ? (
                         <View
                           className="self-center"
                           style={{ width: "100%", maxWidth: contentMaxWidth }}
@@ -2578,7 +2626,12 @@ function ThreadDetailBody(
                         onShowUsageLimits={showUsageLimits}
                         canSwitchProvider={props.canSwitchThreadProvider}
                         onHeightChange={handleComposerHeightChange}
-                        onEditorFocusChange={handleOwnedInputFocusChange}
+                        onEditorFocusChange={(focused) => {
+                          // An answered request unmounts its focused field, which then never blurs.
+                          if (focused) setCaptainFieldFocused(false);
+                          composerFocused.set(focused);
+                          handleOwnedInputFocusChange(focused);
+                        }}
                       />
                     </>
                   )}

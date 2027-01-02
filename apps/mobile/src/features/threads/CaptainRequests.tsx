@@ -11,11 +11,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, View, type ColorValue } from "react-native";
-import Animated, {
-  useAnimatedStyle,
-  useDerivedValue,
-  type DerivedValue,
-} from "react-native-reanimated";
+import Animated, { useAnimatedStyle, type DerivedValue } from "react-native-reanimated";
 
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -184,6 +180,7 @@ function DismissQuestion({
  */
 export function CaptainRequests(props: {
   readonly threadRef: ScopedThreadRef;
+  /** The most room a request may take below its title row. */
   readonly maxHeight: DerivedValue<number>;
   readonly iconColor: ColorValue;
   readonly onInputFocusChange: InputFocusChange;
@@ -192,9 +189,7 @@ export function CaptainRequests(props: {
   const openThread = useOpenLinkedThread();
   const { maxHeight } = props;
   const requests = useAtomValue(captainRequestsAtom(props.threadRef));
-  // The composer keeps its place below the card, and part of the chat stays readable above it.
-  const cardMaxHeight = useDerivedValue(() => Math.max(160, maxHeight.value - 140));
-  const heightStyle = useAnimatedStyle(() => ({ maxHeight: cardMaxHeight.value }));
+  const heightStyle = useAnimatedStyle(() => ({ maxHeight: maxHeight.value }));
   const { index, request, folded } = useAtomValue(shownCaptainRequestAtom(props.threadRef));
   if (request === undefined) return null;
   const { environmentId, id } = request.thread;
@@ -259,7 +254,7 @@ export function CaptainRequests(props: {
           <RequestBody
             key={request.key}
             request={request}
-            maxHeight={cardMaxHeight}
+            maxHeight={maxHeight}
             iconColor={props.iconColor}
             onInputFocusChange={props.onInputFocusChange}
           />
