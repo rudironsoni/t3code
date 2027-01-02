@@ -1,4 +1,11 @@
+import { useAtomValue } from "@effect/atom-react";
 import type { MenuAction } from "@react-native-menu/menu";
+import {
+  captainMoveMenu,
+  captainOfMenu,
+  captainsFor,
+  type ListedCaptain,
+} from "@t3tools/client-runtime/state/captain";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   resolveThreadListSnoozeMenuSelection,
@@ -40,12 +47,14 @@ import {
   DEFAULT_THREAD_ROW_PERMISSIONS,
   type ThreadRowPermissions,
 } from "../../state/thread-row-permissions";
+import { environmentThreadShells } from "../../state/threads";
 import { useSuppressAndroidHomeFab } from "../home/FabScrollContext";
 import {
   useHardwareKeyboardCommand,
   type HardwareKeyboardCommand,
 } from "../keyboard/hardwareKeyboardCommands";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
+import { captainClaimEnvironmentsAtom, moveThreadsToCaptain } from "./threadCaptainActions";
 
 export interface BulkThreadListHandlers {
   readonly settleThreads: (threads: ReadonlyArray<EnvironmentThreadShell>) => Promise<number>;
@@ -145,6 +154,16 @@ export function useThreadListSelection(input: {
     },
     queuedThreadKeys: input.queuedThreadKeys,
   });
+
+  const listedCaptains = useAtomValue(environmentThreadShells.listedCaptainsAtom);
+  const captainClaims = useAtomValue(captainClaimEnvironmentsAtom);
+  const canUseCaptains = selectedThreads.every(({ environmentId }) => {
+    const permissions = input.rowPermissionsByEnvironmentId.get(environmentId);
+    return permissions?.captainsEnabled === true && permissions.canOperateThread;
+  });
+  const captains = canUseCaptains
+    ? captainsFor(selectedThreads, listedCaptains, captainClaims)
+    : [];
 
   const cancelSelection = useStableCallback(() => {
     if (deleting) return;
@@ -253,6 +272,13 @@ export function useThreadListSelection(input: {
     cancelSelection();
     void input.actions.archiveThreads(plan.archive);
   };
+  const handleMoveToCaptain = (captain: ListedCaptain) => {
+    if (deleting) return;
+    // Captains in the selection stay where they are.
+    const moving = selectedThreads.filter((thread) => thread.captain == null);
+    cancelSelection();
+    void moveThreadsToCaptain(moving, captain, m);
+  };
   const handleDelete = () => {
     if (deleting || plan.delete.length === 0) return;
     input.onSelectionChange((current) => beginThreadSelectionDelete(current));
@@ -279,6 +305,8 @@ export function useThreadListSelection(input: {
       onRegenerateTitles={handleRegenerateTitles}
       onMarkUnread={handleMarkUnread}
       onArchive={handleArchive}
+      captains={captains}
+      onMoveToCaptain={handleMoveToCaptain}
       onDelete={handleDelete}
     />
   ) : null;
@@ -321,6 +349,9 @@ function ThreadListSelectionBar(props: {
   readonly onRegenerateTitles: () => void;
   readonly onMarkUnread: () => void;
   readonly onArchive: () => void;
+  /** The captains that can take over the whole selection. */
+  readonly captains: ReadonlyArray<ListedCaptain>;
+  readonly onMoveToCaptain: (captain: ListedCaptain) => void;
   readonly onDelete: () => void;
 }) {
   const m = useMessages();
@@ -426,6 +457,7 @@ function ThreadListSelectionBar(props: {
   const snoozeEnabled = !busy && plan.snooze.length > 0;
   const secondaryLabel = secondaryIsWake ? wakeLabel : snoozeLabel;
 
+  const captainMove = captainMoveMenu(props.captains, m);
   const moreMenuActions: MenuAction[] = [
     ...(plan.primaryAction !== "unsettle" && plan.unsettle.length > 0
       ? [{ id: "unsettle", title: unsettleLabel, image: "arrow.uturn.backward" }]
@@ -451,6 +483,16 @@ function ThreadListSelectionBar(props: {
     ...(plan.markUnread.length > 0
       ? [{ id: "mark-unread", title: markUnreadLabel, image: "envelope.badge" }]
       : []),
+    ...(captainMove === null
+      ? []
+      : [
+          {
+            id: captainMove.id,
+            title: captainMove.title,
+            image: "square.stack.3d.up",
+            ...(captainMove.choices.length === 0 ? {} : { subactions: [...captainMove.choices] }),
+          },
+        ]),
     ...(plan.primaryAction !== "archive" && plan.archive.length > 0
       ? [{ id: "archive", title: archiveLabel, image: "archivebox" }]
       : []),
@@ -472,7 +514,9 @@ function ThreadListSelectionBar(props: {
     readonly nativeEvent: { readonly event: string };
   }) => {
     const event = nativeEvent.event;
-    if (event === "unsettle") props.onUnsettle();
+    const captain = captainOfMenu(event, props.captains);
+    if (captain) props.onMoveToCaptain(captain);
+    else if (event === "unsettle") props.onUnsettle();
     else if (event === "unsnooze") props.onUnsnooze();
     else if (event === "pin") props.onPin();
     else if (event === "unpin") props.onUnpin();

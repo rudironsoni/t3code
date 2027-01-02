@@ -2368,6 +2368,7 @@ export function removeComposerDraftsForEnvironment(
 export function createNewTaskDraft(
   project: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId },
   group?: ThreadGroup,
+  captain?: boolean,
 ): string {
   const draftKey = newTaskDraftKey(newDraftId());
   const stamp: ComposerDraftProject = {
@@ -2377,7 +2378,12 @@ export function createNewTaskDraft(
   };
   updateComposerDrafts((current) => ({
     ...current,
-    [draftKey]: { ...EMPTY_DRAFT, project: stamp, ...(group ? { group } : {}) },
+    [draftKey]: {
+      ...EMPTY_DRAFT,
+      project: stamp,
+      ...(group ? { group } : {}),
+      ...(captain ? { captain } : {}),
+    },
   }));
   return draftKey;
 }

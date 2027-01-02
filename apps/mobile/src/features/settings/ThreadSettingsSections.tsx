@@ -85,6 +85,12 @@ export function SettingsLabsRouteScreen() {
           setting="backgroundCompactionEnabled"
           description={m(backgroundCompactionDescription)}
         />
+        <MachineBetaSection
+          title={gt`T3 Captains`}
+          icon="square.stack.3d.up"
+          setting="captainsEnabled"
+          description={gt`Let one thread run your other threads for you.`}
+        />
         {connected ? null : (
           <Text className="px-2 text-sm text-foreground-muted">
             {gt`Connect an environment to try its betas.`}
@@ -364,7 +370,8 @@ export function NewThreadSettingsSection() {
 type MachineBetaSetting =
   | "deleteOldToolCalls"
   | "threadGroupsEnabled"
-  | "backgroundCompactionEnabled";
+  | "backgroundCompactionEnabled"
+  | "captainsEnabled";
 
 /** One switch per connected machine that offers the beta, since each machine's own setting decides. */
 function MachineBetaSection({

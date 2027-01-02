@@ -16,6 +16,12 @@ const MEDIA_MENU_ACTIONS: MenuAction[] = [
 const FILES_MENU_ACTION: MenuAction = { id: "files", title: msg("Choose Files"), image: "folder" };
 const SECRET_MENU_ACTION: MenuAction = { id: "secret", title: msg("Add Secret"), image: "lock" };
 
+const CAPTAIN_MENU_ACTION: MenuAction = {
+  id: "captain",
+  title: msg("Make captain"),
+  image: "square.stack.3d.up",
+};
+
 export function ComposerAttachmentButton(props: {
   readonly disabled?: boolean;
   readonly size?: "regular" | "large";
@@ -25,6 +31,8 @@ export function ComposerAttachmentButton(props: {
   readonly onPickFiles?: () => Promise<void>;
   /** Present when the environment can keep a key out of chat. */
   readonly onAddSecret?: () => void;
+  /** Present when this thread, or the one the draft starts, can become a captain. */
+  readonly onBecomeCaptain?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -53,6 +61,7 @@ export function ComposerAttachmentButton(props: {
     ...MEDIA_MENU_ACTIONS,
     ...(props.supportsFiles && props.onPickFiles ? [FILES_MENU_ACTION] : []),
     ...(props.onAddSecret ? [SECRET_MENU_ACTION] : []),
+    ...(props.onBecomeCaptain ? [CAPTAIN_MENU_ACTION] : []),
   ];
 
   return (
@@ -82,6 +91,8 @@ export function ComposerAttachmentButton(props: {
               void props.onPickFiles?.();
             } else if (nativeEvent.event === "secret") {
               props.onAddSecret?.();
+            } else if (nativeEvent.event === "captain") {
+              props.onBecomeCaptain?.();
             }
           }}
         >

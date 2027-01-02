@@ -669,6 +669,21 @@ export function threadGroupSnoozeTargets(members: readonly EnvironmentThreadShel
   return members.filter((thread) => !effectiveSnoozed(thread, { now }));
 }
 
+/** The current threads under a group heading, in its order, so pinning keeps the group's order. */
+export function threadGroupHeadingMembers(
+  heading: Pick<ThreadListGroupHeading, "group" | "threadKeys">,
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+): EnvironmentThreadShell[] {
+  const byKey = new Map<string, EnvironmentThreadShell>(
+    threads.map((thread) => [`${thread.environmentId}:${thread.id}`, thread]),
+  );
+  // The keys date from the last render, so a thread that has since left the group is dropped.
+  return heading.threadKeys.flatMap((key) => {
+    const thread = byKey.get(key);
+    return thread?.group?.id === heading.group.id ? [thread] : [];
+  });
+}
+
 /**
  * What a group heading's menu item does to the current threads under it, as the web sidebar's
  * group menu does: Pin and Settle turn into Unpin and Reopen in their own sections.
@@ -681,15 +696,7 @@ export function resolveThreadGroupHeadingAction(input: {
   readonly now: string;
 }): ThreadGroupHeadingActionPlan {
   const { heading, action } = input;
-  const byKey = new Map<string, EnvironmentThreadShell>(
-    input.threads.map((thread) => [`${thread.environmentId}:${thread.id}`, thread]),
-  );
-  // In the heading's order, so pinning keeps the group's order. The keys date from the last
-  // render, so a thread that has since left the group is dropped.
-  const members = heading.threadKeys.flatMap((key) => {
-    const thread = byKey.get(key);
-    return thread?.group?.id === heading.group.id ? [thread] : [];
-  });
+  const members = threadGroupHeadingMembers(heading, input.threads);
   switch (action) {
     case "pin":
       return {

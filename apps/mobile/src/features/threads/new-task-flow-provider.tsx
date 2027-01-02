@@ -188,7 +188,11 @@ type NewTaskFlowContextValue = {
   readonly selectedProviderStatus: ServerProvider | null;
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
   /** Only new drafts take `group`. Returns false if a secret ties the draft to its machine. */
-  readonly setProject: (project: EnvironmentProject, group?: ThreadGroup) => boolean;
+  readonly setProject: (
+    project: EnvironmentProject,
+    group?: ThreadGroup,
+    captain?: boolean,
+  ) => boolean;
   /** The flow's project, read when a continuation resumes after an await. */
   readonly getSelectedProjectKey: () => string | null;
   /**
@@ -589,17 +593,22 @@ export function NewTaskFlowProvider(
     project: EnvironmentProject,
     options?: Parameters<typeof retargetNewTaskDraft>[2],
     group?: ThreadGroup,
+    captain?: boolean,
   ): string | null => {
     const target = { environmentId: project.environmentId, projectId: project.id };
     const current = readFlow().draftKey;
     if (current !== null && isNewTaskDraftKey(current)) {
       return retargetNewTaskDraft(current, target, options) ? current : null;
     }
-    return createNewTaskDraft(target, group);
+    return createNewTaskDraft(target, group, captain);
   };
 
-  const setProject = (project: EnvironmentProject, group?: ThreadGroup): boolean => {
-    const draftKey = carryDraftContentTo(project, undefined, group);
+  const setProject = (
+    project: EnvironmentProject,
+    group?: ThreadGroup,
+    captain?: boolean,
+  ): boolean => {
+    const draftKey = carryDraftContentTo(project, undefined, group, captain);
     if (draftKey === null) return false;
     updateFlow({
       draftKey,

@@ -122,6 +122,24 @@ export const groupThreadsFor = <Thread extends MovableThread>(
       canMoveToCaptain(thread),
   );
 
+/**
+ * The captains a group's menu offers, from what its heading knows: those that reach a machine of
+ * the group with a thread besides themselves. `groupThreadsFor` then picks the threads that go.
+ */
+export const captainsForGroup = (
+  heading: {
+    readonly environmentIds: ReadonlyArray<EnvironmentId>;
+    readonly threadKeys: ReadonlyArray<string>;
+  },
+  captains: ReadonlyArray<ListedCaptain>,
+  claims: ReadonlySet<EnvironmentId>,
+): ReadonlyArray<ListedCaptain> =>
+  captains.filter(
+    (captain) =>
+      heading.environmentIds.some((id) => reaches(captain.environmentId, id, claims)) &&
+      heading.threadKeys.some((key) => key !== `${captain.environmentId}:${captain.id}`),
+  );
+
 type GroupedThread = MovableThread &
   ThreadSnoozeShell &
   Pick<EnvironmentThreadShell, "group" | "settledOverride">;

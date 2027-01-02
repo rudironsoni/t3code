@@ -128,7 +128,7 @@ import {
   useSyncExternalStore,
   type ComponentProps,
 } from "react";
-import { useGT, useLocale, useMessages, plural, part } from "gt-react-native";
+import { msg, useGT, useLocale, useMessages, plural, part } from "gt-react-native";
 
 import {
   AppState,
@@ -213,6 +213,7 @@ import {
   threadEnvironment,
 } from "../../state/threads";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { setCaptainActivityShown, useCaptainActivityShown } from "../../state/captain-activity";
 import { threadStreamHaptics } from "./threadStreamHaptics";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { orchestrationEnvironment } from "../../state/orchestration";
@@ -565,7 +566,9 @@ function ThreadTimelineFeed(
     !projectedMessages?.some((message) => message.id === pendingCreationMessage.messageId)
       ? [pendingThreadCreationMessage(pendingCreationMessage)]
       : [];
-  const captain = structure?.projection.thread.captain ?? null;
+  const activityShown = useCaptainActivityShown(threadKey);
+  // Null for an ordinary thread, and for a captain whose hidden work the user asked to see.
+  const captain = activityShown ? null : (structure?.projection.thread.captain ?? null);
   const shownTurnItems = selectCaptainConversation(timelineVisibleTurnItems, captain);
   const baseFeed = buildThreadFeed(shownTurnItems, {
     anchoredMessages: pendingCreation,
@@ -634,6 +637,16 @@ function ThreadTimelineFeed(
                 active: status.kind === "working",
                 attention: status.kind === "threads" && status.needsYou,
                 ...(feedProps.onOpenAgents ? { onOpen: feedProps.onOpenAgents } : {}),
+                ...(status.kind === "unanswered"
+                  ? {
+                      action: {
+                        label: resolve(msg("Show its activity")),
+                        accessibilityLabel: resolve(msg("Show its activity")),
+                        disabled: false,
+                        onPress: () => setCaptainActivityShown(threadKey, true),
+                      },
+                    }
+                  : {}),
               },
             ]),
         ...(feedProps.statusLines ?? []),

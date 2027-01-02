@@ -152,6 +152,7 @@ import {
   captainRowLine,
   captainRowStatus,
   captainsFor,
+  captainsForGroup,
   linkedCaptainOf,
   captainWork,
   type CaptainWorker,
@@ -159,6 +160,7 @@ import {
 } from "@t3tools/client-runtime/state/captain";
 import {
   captainClaimEnvironmentsAtom,
+  moveThreadGroupToCaptain,
   moveThreadToCaptain,
   setThreadCaptain,
 } from "./threadCaptainActions";
@@ -787,6 +789,7 @@ const GROUP_MENU_ACTION_IDS = {
   newThread: "group:new-thread",
   edit: "group:edit",
   ungroup: "group:ungroup",
+  captain: "group:captain",
   pin: "group:pin",
   settle: "group:settle",
   wake: "group:wake",
@@ -813,6 +816,8 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   readonly sharedWakeLabelText: string | undefined;
   /** Every machine under the heading lets this connection change its threads. */
   readonly canEdit: boolean;
+  /** Some machine under the heading has captains on. */
+  readonly captainsEnabled: boolean;
   /** Every machine under the heading supports pinning and lets this connection change threads. */
   readonly canPin: boolean;
   /** Every machine under the heading supports settling and lets this connection triage. */
@@ -854,6 +859,12 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   const snoozed = heading.section === "snoozed";
   const pinned = heading.section === "pinned";
   const destinations = props.newThreadDestinations;
+  const listedCaptains = useAtomValue(environmentThreadShells.listedCaptainsAtom);
+  const captainClaims = useAtomValue(captainClaimEnvironmentsAtom);
+  const captains = props.captainsEnabled
+    ? captainsForGroup(heading, listedCaptains, captainClaims)
+    : [];
+  const captainMove = captainMoveMenu(captains, m);
   const newThreadTitle = gt`New thread in group`;
   const menuActions: MenuAction[] = [
     destinations.length > 1
@@ -916,6 +927,25 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
             },
           ],
         },
+    ...(captainMove === null
+      ? []
+      : [
+          {
+            id: captainMove.id === "captains" ? GROUP_MENU_ACTION_IDS.captain : captainMove.id,
+            title: captainMove.title,
+            image: "square.stack.3d.up",
+            attributes: { disabled: !props.canEdit },
+            ...(captainMove.choices.length === 0
+              ? {}
+              : {
+                  // Native submenus do not inherit the parent's disabled state.
+                  subactions: captainMove.choices.map((choice) => ({
+                    ...choice,
+                    attributes: { disabled: !props.canEdit },
+                  })),
+                }),
+          } satisfies MenuAction,
+        ]),
     {
       id: GROUP_MENU_ACTION_IDS.edit,
       title: gt`Edit group`,
@@ -940,6 +970,8 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
       if (destination) props.onNewThreadInGroup(heading.group, destination.projectRef);
       return;
     }
+    const captain = props.canEdit ? captainOfMenu(event, captains) : undefined;
+    if (captain) return moveThreadGroupToCaptain(heading, captain, m);
     if (event === GROUP_MENU_ACTION_IDS.edit) navigation.navigate("ThreadGroupEdit", heading.group);
     if (event === GROUP_MENU_ACTION_IDS.ungroup) ungroupThreadGroup(heading.group, m);
     if (event === GROUP_MENU_ACTION_IDS.pin && props.canPin) run("pin");

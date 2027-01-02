@@ -738,6 +738,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
               settlementEnvironmentIds,
               snoozeEnvironmentIds,
             })}
+            captainsEnabled={item.heading.environmentIds.some(
+              (id) => rowPermissionsByEnvironmentId.get(id)?.captainsEnabled === true,
+            )}
             snoozePresets={resolvedSnoozePresets.get(item.heading.environmentIds[0]!)}
             snoozePresetSettings={snoozePresetsByEnvironmentId.get(item.heading.environmentIds[0]!)}
             actions={threadListActions}

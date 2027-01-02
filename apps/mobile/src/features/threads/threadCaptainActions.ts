@@ -1,6 +1,8 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   type CaptainGroupOffer,
+  groupThreadsFor,
+  type ListedCaptain,
   makeCaptain,
   moveThreadsWithOneUndo,
 } from "@t3tools/client-runtime/state/captain";
@@ -18,6 +20,10 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import {
+  threadGroupHeadingMembers,
+  type ThreadListGroupHeading,
+} from "@t3tools/client-runtime/state/thread-list";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as Atom from "effect/reactivity/Atom";
@@ -196,4 +202,38 @@ const moveThreads = (threads: ReadonlyArray<ScopedThreadRef>, move: CaptainMove,
 /** Moves a thread to a captain, or takes it back from the one that runs it. Both can be undone. */
 export function moveThreadToCaptain(thread: ThreadRef, move: CaptainMove, m: M): Promise<void> {
   return moveThreads([{ environmentId: thread.environmentId, threadId: thread.id }], move, m);
+}
+
+/** Hands a selection to a captain as one move. */
+export function moveThreadsToCaptain(
+  threads: ReadonlyArray<ThreadRef>,
+  captain: ListedCaptain,
+  m: M,
+): Promise<void> {
+  return moveThreads(
+    threads.map(({ environmentId, id }) => ({ environmentId, threadId: id })),
+    { to: { environmentId: captain.environmentId, threadId: captain.id } },
+    m,
+  );
+}
+
+/** Hands a captain the threads of a group that it can take. The others stay where they are. */
+export function moveThreadGroupToCaptain(
+  heading: ThreadListGroupHeading,
+  captain: ListedCaptain,
+  m: M,
+) {
+  const threads = groupThreadsFor(
+    threadGroupHeadingMembers(
+      heading,
+      appAtomRegistry.get(environmentThreadShells.threadShellsAtom),
+    ),
+    captain,
+    appAtomRegistry.get(captainClaimEnvironmentsAtom),
+  );
+  if (threads.length > 0) return void moveThreadsToCaptain(threads, captain, m);
+  Dialog.alert(
+    m(msg("Could not move the group to the captain")),
+    m(msg("The captain cannot take over any of these threads.")),
+  );
 }

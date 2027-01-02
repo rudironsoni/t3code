@@ -1150,6 +1150,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 }
                 onPickMedia={props.onPickDraftMedia}
                 onPickFiles={props.onPickDraftFiles}
+                onBecomeCaptain={props.onBecomeCaptain}
                 {...(canAddSecret
                   ? {
                       onAddSecret: () =>
