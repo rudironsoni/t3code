@@ -627,6 +627,7 @@ function ThreadTimelineFeed(
       activeWorkStartedAt={null}
       runlessWorkActive={false}
       onOpenAgents={undefined}
+      sentMessagesAreReplies
       statusLines={[
         ...(status === null
           ? []

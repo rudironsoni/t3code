@@ -905,6 +905,36 @@ describe("mobile composer drafts", () => {
     expect(getComposerDraftSnapshot(draftKey).context).toBeUndefined();
   });
 
+  it("keeps a /captain draft's mark when a reply or edit is added and taken out", () => {
+    const draftKey = "new-task:captain-draft";
+    const record = {
+      version: 1 as const,
+      kind: "terminal" as const,
+      contextId: ComposerContextId.make("captain-context"),
+      label: "Reply",
+      terminalId: "main",
+      terminalLabel: "Terminal",
+      lineStart: 1,
+      lineEnd: 1,
+      text: "Reply",
+    };
+    updateComposerDraftSettings(draftKey, { captain: true });
+    insertComposerDraftContext(draftKey, {
+      text: formatComposerContextReference(record),
+      context: { version: 1, records: [record] },
+    });
+    const replying = getComposerDraftSnapshot(draftKey);
+    expect(replying).toMatchObject({ captain: true, context: { records: [record] } });
+    const edited = mergeComposerDraftContentState({ [draftKey]: replying }, draftKey, {
+      text: "Sent before",
+      attachments: [],
+      restoreFileReferences: true,
+    });
+    expect(edited[draftKey]?.captain).toBe(true);
+    setComposerDraftText(draftKey, "");
+    expect(getComposerDraftSnapshot(draftKey)).toMatchObject({ text: "", captain: true });
+  });
+
   it("keeps one photo when its cut chip is pasted back into the draft", () => {
     const key = "environment-1:cut-photo";
     const photo = {

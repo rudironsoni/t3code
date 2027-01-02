@@ -11,6 +11,7 @@ import {
   findProviderHandoffAtRewindBoundary,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2CheckpointFileTotals,
+  type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ProviderTurn,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2UserMessageInputIntent,
@@ -22,6 +23,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 
 import { needsWorkspaceBasenameLookup } from "../workspaceBasenameLookup.ts";
+import { selectCaptainConversation } from "./captain.ts";
 import { threadRuntimeIsActive, type ThreadOutline, type ThreadStructure } from "./models.ts";
 import { deriveThreadStructureRuntime } from "./threadExecution.ts";
 import type { ThreadHistoryGapSeam } from "./threadHistoryMerge.ts";
@@ -257,7 +259,10 @@ type RewindTimelineEntry =
 // thread, also one that a captain's chat leaves out.
 export function deriveRevertTurnCountByUserMessageId(input: {
   readonly timelineEntries: ReadonlyArray<RewindTimelineEntry>;
-  readonly checkpoints: ReadonlyArray<ThreadCheckpointSummary>;
+  readonly checkpoints: ReadonlyArray<
+    Pick<ThreadCheckpointSummary, "runId" | "checkpointTurnCount" | "status"> &
+      Partial<ThreadCheckpointSummary>
+  >;
   readonly historyGaps?: ReadonlyArray<ThreadHistoryGapSeam> | undefined;
   readonly threadStartCheckpointAvailable: boolean;
   readonly availableRevertTurnCounts?: ReadonlyMap<RunId | null, number> | undefined;
@@ -363,7 +368,12 @@ export function deriveThreadRewindTargets(
     readonly gaps?: ReadonlyArray<ThreadHistoryGapSeam> | undefined;
   },
 ) {
-  const entries = projection.visibleTurnItems.flatMap<RewindTimelineEntry>((row) => {
+  // A quiet row holds every field; its type only hides those that change while a reply streams.
+  const rows = selectCaptainConversation(
+    projection.visibleTurnItems as ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+    projection.thread.captain,
+  );
+  const entries = rows.flatMap<RewindTimelineEntry>((row) => {
     const item = row.item;
     switch (item.type) {
       case "user_message":
@@ -391,10 +401,14 @@ export function deriveThreadRewindTargets(
         return [];
     }
   });
+  const repositories = repositoryCheckpointScopeIds(projection.checkpointScopes);
   return deriveRevertTurnCountByUserMessageId({
     timelineEntries: entries,
-    // Only a fallback when no available turn counts are given, and they always are here.
-    checkpoints: [],
+    checkpoints: projection.checkpoints.flatMap(({ scopeId, runId, appRunOrdinal, status }) =>
+      runId === null || appRunOrdinal === null || status === "stale" || repositories.has(scopeId)
+        ? []
+        : [{ runId, checkpointTurnCount: appRunOrdinal, status }],
+    ),
     availableRevertTurnCounts: deriveAvailableRevertTurnCounts(projection),
     historyGaps: history.gaps,
     threadStartCheckpointAvailable: hasThreadStartCheckpoint(projection, history.hasMoreHistory),
