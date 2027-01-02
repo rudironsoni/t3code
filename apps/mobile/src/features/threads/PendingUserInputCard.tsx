@@ -70,7 +70,7 @@ interface PendingUserInputBodyProps {
   ) => void;
   readonly onSubmit: () => Promise<unknown>;
   /** What to do about a question nobody can answer any more. */
-  readonly staleNote?: string;
+  readonly staleNote?: ReactNode;
   /** False where a header above the questions already says whose they are. */
   readonly showHeaders?: boolean;
   /** Absent where a header above the questions already offers it. */
